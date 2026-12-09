@@ -1,0 +1,43 @@
+{
+  "name": "Jugnu AI",
+  "url": "jugnu.ai",
+  "theme": "light",
+  "colors": {
+    "bg": "#F3F6FF",
+    "bg2": "#DCE7FF",
+    "ink": "#06194A",
+    "muted": "#56658A",
+    "primary": "#2F6FED",
+    "accent": "#8BD450",
+    "accent2": "#3FB6A8",
+    "card": "#FFFFFF",
+    "danger": "#E5484D"
+  },
+  "font_display": "outfit",
+  "font_body": "inter",
+  "logo": "logo.png",
+  "mark": "mark.png",
+  "voice": "af_heart",
+  "pronounce": {
+    "Jugnu": "dʒˈʊɡnuː"
+  },
+  "tone": "Warm, confident, simple English for school principals, teachers and parents in Pakistan. No hype words.",
+  "audience": "O Level and A Level schools: principals, teachers, students and parents.",
+  "facts": [
+    "Jugnu AI does AI marking and gives insight for O and A Level schools.",
+    "Teachers build exams from real past papers by year, session and paper.",
+    "Answers are marked part by part with detailed feedback: solution check, detailed evaluation, strengths, areas for improvement, examiner recommendations and a complete solution.",
+    "Teachers see class results: submissions, class average, top score and students below 50%.",
+    "Students see their score trajectory, a topic radar and exactly where marks are being lost.",
+    "Students can generate a monthly or weekly study plan up to their exam date.",
+    "There are dashboards for principals, teachers, students and parents.",
+    "Jugnu offers free pilots for schools."
+  ],
+  "screens": {
+    "ai_feedback.png": "AI feedback on one answer part: Detailed Evaluation explains the marks given and missed. Good focus {x:0.17,y:0.40,w:0.66,h:0.31}.",
+    "exam_builder.png": "Teacher exam builder: pick past paper year/session/paper and add questions. Good focus on the question pool {x:0.2,y:0.24,w:0.43,h:0.72}.",
+    "class_results.png": "Teacher results page for one assignment: submitted, class avg, top score, below 50%, student table. Good focus on the stat cards {x:0.2,y:0.1,w:0.79,h:0.22}.",
+    "student_analytics.png": "Student analytics: score trajectory chart, topic radar, 'Where Marks Are Being Lost'. Good focus on chart + marks lost {x:0.19,y:0.17,w:0.6,h:0.6}, or only the marks-lost bar {x:0.19,y:0.58,w:0.79,h:0.18}.",
+    "study_plan.png": "Generate a monthly study plan: phases from today to exam day. Good focus {x:0.27,y:0.5,w:0.65,h:0.42}."
+  }
+}

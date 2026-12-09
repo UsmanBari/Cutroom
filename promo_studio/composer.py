@@ -1,0 +1,486 @@
+"""Storyboard -> HyperFrames project (index.html + assets) -> MP4.
+
+This is where timing, layout maths, captions, transitions and sound come together.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
+from PIL import Image
+
+from . import audio, manim_scenes, voice
+from .schema import SIZES, Brand, Storyboard
+
+ROOT = Path(__file__).resolve().parent.parent
+TPL = Path(__file__).parent / "templates"
+NODE_MODULES = ROOT / "node_modules"
+
+MIN_DUR = {"hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0, "screen": 4.6,
+           "features": 4.6, "chart": 4.8, "cta": 4.2}
+CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat"}
+# Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
+# (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
+# "full": for LinkedIn, websites and ads where no app UI covers the frame.
+SAFE = {
+    "social": {"portrait": dict(l=120, r=192, t=288, b=672, cap=150),
+               "landscape": dict(l=110, r=110, t=80, b=96, cap=130),
+               "square": dict(l=90, r=90, t=90, b=120, cap=130)},
+    "full": {"portrait": dict(l=72, r=72, t=170, b=260, cap=150),
+             "landscape": dict(l=110, r=110, t=80, b=96, cap=130),
+             "square": dict(l=80, r=80, t=80, b=110, cap=130)},
+}
+LEAD, GAP, OVERLAP, END_HOLD = 0.28, 0.42, 0.5, 1.3
+CHAR_W = 0.56  # average glyph width of the display font, in em
+
+ICONS = {
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "bolt": '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
+    "chart": '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
+    "users": '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3 3 0 010 5.6M18 14c1.6.6 2.7 2.4 3 5"/>',
+    "book": '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5v-15zM4 20.5A2.5 2.5 0 016.5 23H20"/>',
+    "target": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    "shield": '<path d="M12 3l7.5 3v6c0 4.5-3.2 7.8-7.5 9-4.3-1.2-7.5-4.5-7.5-9V6L12 3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    "spark": '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
+    "chat": '<path d="M4 5h16v11H9l-5 4V5z"/>',
+    "school": '<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c1.5 1.5 3 2 5 2s3.5-.5 5-2v-4.5"/>',
+    "parent": '<circle cx="8" cy="6.5" r="2.6"/><circle cx="17" cy="9" r="2"/><path d="M3.5 20c.4-4 2.2-6.5 4.5-6.5s4.1 2.5 4.5 6.5M13.5 20c.3-3 1.6-5 3.5-5s3.2 2 3.5 5"/>',
+}
+
+
+def _svg(inner: str) -> str:
+    return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">{inner}</svg>'
+
+
+def fit_font(lines: list[str], max_fs: float, width: float, max_h: float, lh: float = 1.06, min_fs: float = 40) -> int:
+    """Largest font size where the longest word fits and the wrapped block fits max_h."""
+    fs = max_fs
+    words = [w for l in lines for w in l.split()] or [""]
+    while fs > min_fs:
+        if max(len(w) for w in words) * CHAR_W * fs <= width * 0.98:
+            rows = 0
+            for l in lines:
+                # greedy wrap
+                cur = 0.0
+                r = 1
+                for w in l.split():
+                    ww = (len(w) + 1) * CHAR_W * fs
+                    if cur + ww > width and cur > 0:
+                        r += 1
+                        cur = ww
+                    else:
+                        cur += ww
+                rows += r
+            if rows * fs * lh <= max_h:
+                return int(fs)
+        fs -= 2
+    return int(min_fs)
+
+
+def _emph(words_list: list[str]) -> list[str]:
+    out = []
+    for p in words_list:
+        out += [w.strip(".,!?:;").lower() for w in p.split()]
+    return out
+
+
+@dataclass
+class Built:
+    project: Path
+    total: float
+    timeline: list[dict]
+
+
+def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social") -> Built:
+    fmt = sb.format
+    W, H = SIZES[fmt]
+    proj = out_dir / "project"
+    if proj.exists():
+        shutil.rmtree(proj)
+    (proj / "assets").mkdir(parents=True)
+    (proj / "vendor").mkdir()
+    (proj / "fonts").mkdir()
+    cache = out_dir.parent / ".cache" if out_dir.parent.name else out_dir / ".cache"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    shutil.copy(NODE_MODULES / "gsap/dist/gsap.min.js", proj / "vendor/gsap.min.js")
+    fonts = []
+    for fam_key, fam_name in ((brand.font_display, "Display"), (brand.font_body, "Body")):
+        pkg = NODE_MODULES / "@fontsource" / fam_key / "files"
+        for wt in (400, 500, 600, 700, 800):
+            f = pkg / f"{fam_key}-latin-{wt}-normal.woff2"
+            if f.exists():
+                shutil.copy(f, proj / "fonts" / f.name)
+                fonts.append({"family": fam_name, "src": f"fonts/{f.name}", "weight": wt})
+
+    logo_src = ""
+    if (brand.root / brand.logo).exists():
+        shutil.copy(brand.root / brand.logo, proj / "assets" / "logo.png")
+        logo_src = "assets/logo.png"
+
+    safe = SAFE[safe_zone][fmt]
+    u = min(W, H) / 1080
+    content_w = W - safe["l"] - safe["r"]
+    full_h = H - safe["t"] - safe["b"]          # scenes without captions
+    content_h = full_h - safe["cap"]            # scenes with captions
+
+    # ------------------------------------------------ voice + timing
+    vox = sb.voice or brand.voice
+    if not no_voice and any(sc.narration for sc in sb.scenes):
+        log(f"[voice] synthesizing narration ({vox})")
+    t = 0.0
+    items: list[dict] = []
+    voice_clips: list[tuple[float, Path]] = []
+    caption_words: list[tuple[str, float, float, int]] = []  # word, start, end, scene index
+    for i, sc in enumerate(sb.scenes):
+        line = voice.synth(sc.narration, vox, sb.speed, cache / "voice", brand.pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
+        if no_voice and sc.narration:  # silent preview: estimate duration from words
+            line.duration = len(sc.narration.split()) / 2.6
+            line.words = voice._word_times(sc.narration, line.duration)
+        lead = 0.12 if i == 0 else LEAD
+        dur = max(MIN_DUR[sc.type], sc.min_duration, lead + line.duration + GAP)
+        if sc.type == "cta":
+            dur += END_HOLD
+        vo_start = t + lead
+        if line.wav:
+            voice_clips.append((vo_start, line.wav))
+        if sc.type in CAPTION_TYPES and sb.captions:
+            for w, a, b in line.words:
+                caption_words.append((w, vo_start + a, vo_start + b, i))
+        items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration})
+        t += dur
+    total = round(t, 3)
+    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}")
+
+    # ------------------------------------------------ scene layout
+    env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
+    macros = env.get_template("scenes.html.j2").module
+    html_parts, js_parts, timeline = [], [], []
+    for i, it in enumerate(items):
+        sc = it["scene"]
+        s = sc.model_dump()
+        last = i == len(items) - 1
+        typ = sc.type
+        caps = sb.captions and typ in CAPTION_TYPES and bool(sc.narration)
+        s.update(id=f"s{i}", t0=it["t0"], dur=it["dur"], clipdur=it["dur"] + (0 if last else OVERLAP), z=10 + i, track=1 + i, caps=caps)
+        avail_h = content_h if caps else full_h
+        if typ == "hook":
+            s["fs"] = fit_font(sc.lines, 168 * u, content_w, avail_h * 0.9)
+            s["emph_words"] = _emph(sc.emphasis)
+        elif typ == "pain":
+            s["fs"] = fit_font([sc.title], 92 * u, content_w, 260 * u)
+            s["step"] = 0.2
+            s["strike_at"] = it["t0"] + 0.35 + len(sc.items) * 0.2 + 0.5
+        elif typ == "stat":
+            txt = f"{sc.prefix}{sc.value:.{sc.decimals}f}{sc.suffix}"
+            s["fs"] = fit_font([txt], 300 * u, content_w, 420 * u)
+        elif typ == "brand":
+            s["logo"] = logo_src
+        elif typ == "features":
+            s["fs"] = fit_font([sc.title], 86 * u, content_w, 220 * u)
+            s["icons"] = {k: _svg(v) for k, v in ICONS.items()}
+            c = brand.colors
+            s["icolors"] = [c.primary, c.accent2, c.accent, c.ink]
+        elif typ == "cta":
+            s["fs"] = fit_font([sc.headline], 110 * u, content_w, 360 * u)
+            s["logo"] = logo_src
+            s["emph_words"] = []
+            s["pulses"] = max(1, int((it["dur"] - 1.9) / 0.5) - 1)
+        elif typ == "screen":
+            s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], it["dur"] + (0 if last else OVERLAP)))
+            s["emph_words"] = []
+        elif typ == "chart":
+            s["fs"] = fit_font([sc.headline], 86 * u, content_w, 220 * u)
+            s.update(_chart_svg(sc, brand))
+        elif typ == "manim":
+            log("[manim] drawing concept scene")
+            box = dict(l=safe["l"], r=W - safe["r"], t=safe["t"], b=H - safe["b"] - (safe["cap"] if caps else 0))
+            clip = manim_scenes.render(sc, s["clipdur"], W, H, brand, cache / "manim", log=log, box=box, hold_from=it["dur"] * 0.62)
+            dst = proj / "assets" / f"manim_{i}.mp4"
+            shutil.copy(clip, dst)
+            s["src"] = f"assets/{dst.name}"
+        html_parts.append(str(getattr(macros, f"{typ}_html")(s)))
+        js = str(getattr(macros, f"{typ}_js")(s))
+        # scene entrance (on top of the per-element motion)
+        if i > 0 and sc.transition == "zoom":
+            js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.18, opacity: 0, filter: "blur(14px)" }}, {{ scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.45, ease: "power3.out" }}, {it["t0"]:.3f});'
+            js += f'\n  tl.fromTo(".flash", {{ opacity: 0.55 }}, {{ opacity: 0, duration: 0.35, immediateRender: false }}, {it["t0"]:.3f});'
+        elif i > 0 and sc.transition == "fade":
+            js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.45, ease: "power1.out" }}, {it["t0"]:.3f});'
+        js_parts.append(js)
+        timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3), "narration": sc.narration})
+
+    # opaque backgrounds so overlapping clips never show through
+    css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type != "manim")
+
+    # ------------------------------------------------ whips
+    colors = [brand.colors.primary, brand.colors.ink, brand.colors.accent2]
+    whips = []
+    for i, it in enumerate(items[1:], 1):
+        if it["scene"].transition == "whip":
+            whips.append({"start": it["t0"] - 0.24, "dur": 0.48, "color": colors[len(whips) % 3]})
+    whoosh_times = [it["t0"] for it in items[1:] if it["scene"].transition in ("whip", "zoom")]
+
+    # ------------------------------------------------ captions
+    cap_html, cap_js = _captions(caption_words, items, brand)
+
+    # ------------------------------------------------ audio
+    log("[compose] mixing audio and building project")
+    audio_src = ""
+    if voice_clips or sb.music != "none":
+        music_file = brand.root / "music" / sb.music if sb.music not in ("auto", "none") else None
+        audio.mix(total, voice_clips, whoosh_times, proj / "assets" / "mix.wav", music=sb.music, music_file=music_file)
+        audio_src = "assets/mix.wav"
+
+    base = env.get_template("base.html.j2")
+    html = base.render(
+        fmt=fmt, W=W, H=H, c=brand.colors, fonts=fonts, font_display="Display", font_body="Body",
+        safe=safe, total=total,
+        scenes_html=Markup("\n".join(str(h) for h in html_parts)), scenes_js=Markup("\n".join(str(j) for j in js_parts)),
+        captions_html=Markup(cap_html), captions_js=Markup(cap_js), whips=whips, audio=audio_src,
+    )
+    html = html.replace("</style>", css_bg + "\n</style>", 1)
+    (proj / "index.html").write_text(html, encoding="utf-8")
+    (proj / "meta.json").write_text(json.dumps({"id": "promo", "name": sb.title}), encoding="utf-8")
+    (proj / "hyperframes.json").write_text(json.dumps({"name": "promo"}), encoding="utf-8")
+    (out_dir / "timeline.json").write_text(json.dumps({"total": total, "scenes": timeline}, indent=1), encoding="utf-8")
+    return Built(proj, total, timeline)
+
+
+def _screen_layout(sc, brand: Brand, proj: Path, W, H, u, content_w, content_h, fmt, t0, clipdur) -> dict:
+    src_path = brand.root / "screens" / sc.asset
+    if not src_path.exists():
+        raise FileNotFoundError(f"screen asset not found: {src_path}")
+    dst = proj / "assets" / sc.asset
+    shutil.copy(src_path, dst)
+    iw, ih = Image.open(src_path).size
+
+    if fmt == "landscape":
+        head_w = 640 * u
+        fs = fit_font([sc.headline], 92 * u, head_w, content_h * 0.6)
+        cw = min(W - 2 * 70 * u - head_w - 80 * u, 1120 * u)
+        vh = min(content_h - 58 * u, cw * 0.66)
+    else:
+        fs = fit_font([sc.headline], 84 * u, content_w, 260 * u)
+        rows = max(1, math.ceil(len(sc.headline) * CHAR_W * fs / content_w))
+        head_h = (70 * u + 26 * u if sc.eyebrow else 0) + rows * fs * 1.04 + 44 * u
+        cw = min(content_w + 20 * u, 980 * u)
+        vh = max(420 * u, min(content_h - head_h - 58 * u - 10 * u, 1000 * u))
+
+    # camera: fit whole screenshot to width first, then push into the focus region
+    s0 = cw / iw
+    x0, y0 = 0.0, (vh - ih * s0) / 2
+    d = {"fs": fs, "cw": round(cw), "vh": round(vh), "iw": iw, "ih": ih, "src": f"assets/{sc.asset}",
+         "url": brand.url or brand.name, "s0": round(s0, 4), "x0": round(x0, 1), "y0": round(y0, 1),
+         "has_focus": bool(sc.focus), "cam_at": t0 + 1.05, "callout": sc.callout}
+    if sc.focus:
+        f = sc.focus
+        fw, fh = f.w * iw, f.h * ih
+        s1 = min(cw / fw, vh / fh) * 0.84
+        s1 = max(s0, min(s1, 1.75))
+        cxf, cyf = (f.x + f.w / 2) * iw, (f.y + f.h / 2) * ih
+        x1 = cw / 2 - cxf * s1
+        y1 = vh / 2 - cyf * s1
+        # keep the image covering the viewport where it can
+        x1 = min(0, max(cw - iw * s1, x1)) if iw * s1 >= cw else (cw - iw * s1) / 2
+        y1 = min(0, max(vh - ih * s1, y1)) if ih * s1 >= vh else (vh - ih * s1) / 2
+        drift = max(0.5, clipdur - (d["cam_at"] - t0) - 1.25)
+        s2 = s1 * 1.035
+        x2 = x1 - cxf * (s2 - s1)
+        y2 = y1 - cyf * (s2 - s1)
+        pad = 14 / s1
+        rx, ry, rw, rh = f.x * iw - pad, f.y * ih - pad, fw + 2 * pad, fh + 2 * pad
+        # callout above the ring (or below if no room), clamped to the viewport
+        ring_top = y1 + ry * s1
+        ring_bottom = y1 + (ry + rh) * s1
+        callout_h = 70 * u
+        cy = ring_top - callout_h - 18 * u if ring_top - callout_h - 18 * u > 16 * u else min(vh - callout_h - 16 * u, ring_bottom + 18 * u)
+        est_w = len(sc.callout) * 0.6 * 34 * u + 56 * u
+        cx = min(max(16 * u, x1 + rx * s1), cw - est_w - 16 * u)
+        d.update(s1=round(s1, 4), x1=round(x1, 1), y1=round(y1, 1), s2=round(s2, 4), x2=round(x2, 1), y2=round(y2, 1),
+                 drift=drift, rx=round(rx, 1), ry=round(ry, 1), rw=round(rw, 1), rh=round(rh, 1),
+                 rb=round(7 / s1, 2), rr=round(22 / s1, 1), cx=round(cx), cy=round(max(16 * u, cy)))
+    return d
+
+
+def _chart_svg(sc, brand: Brand) -> dict:
+    Wc, Hc, pl, pb, pt = 848, 520, 20, 70, 60
+    vals = sc.values
+    vmax = max(vals) * 1.15 or 1
+    n = len(vals)
+    c = brand.colors
+    out = [f'<svg viewBox="0 0 {Wc} {Hc}" xmlns="http://www.w3.org/2000/svg">',
+           f'<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{c.primary}" stop-opacity=".28"/><stop offset="1" stop-color="{c.primary}" stop-opacity="0"/></linearGradient></defs>']
+    for k in range(4):
+        y = pt + (Hc - pb - pt) * k / 3
+        out.append(f'<line x1="{pl}" x2="{Wc - pl}" y1="{y:.1f}" y2="{y:.1f}" stroke="{c.ink}" stroke-opacity=".08" stroke-width="2"/>')
+    xs = [pl + 40 + (Wc - 2 * pl - 80) * (k / (n - 1) if n > 1 else 0.5) for k in range(n)]
+    ys = [Hc - pb - (Hc - pb - pt) * v / vmax for v in vals]
+    fmtv = lambda v: (f"{v:.0f}" if float(v).is_integer() else f"{v:.1f}") + sc.unit
+    plen = 0.0
+    if sc.kind == "line":
+        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys))
+        plen = sum(math.dist((xs[k], ys[k]), (xs[k + 1], ys[k + 1])) for k in range(n - 1)) + 2
+        out.append(f'<path class="area" d="{d} L{xs[-1]:.1f},{Hc - pb} L{xs[0]:.1f},{Hc - pb} Z" fill="url(#ga)"/>')
+        out.append(f'<path class="line" d="{d}" fill="none" stroke="{c.primary}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="{plen:.1f}"/>')
+        for x, y, v in zip(xs, ys, vals):
+            out.append(f'<circle class="pt" cx="{x:.1f}" cy="{y:.1f}" r="13" fill="{c.card}" stroke="{c.primary}" stroke-width="7"/>')
+            out.append(f'<text class="vl" x="{x:.1f}" y="{y - 30:.1f}" text-anchor="middle" font-family="Display" font-weight="700" font-size="34" fill="{c.ink}">{fmtv(v)}</text>')
+    else:
+        bw = (Wc - 2 * pl - 80) / n * 0.62
+        for k, (x, y, v) in enumerate(zip(xs, ys, vals)):
+            col = c.accent if k == n - 1 else c.primary
+            out.append(f'<rect class="bar" x="{x - bw / 2:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{Hc - pb - y:.1f}" rx="14" fill="{col}"/>')
+            out.append(f'<text class="vl" x="{x:.1f}" y="{y - 18:.1f}" text-anchor="middle" font-family="Display" font-weight="700" font-size="34" fill="{c.ink}">{fmtv(v)}</text>')
+    for x, lab in zip(xs, sc.labels):
+        out.append(f'<text x="{x:.1f}" y="{Hc - pb + 46}" text-anchor="middle" font-family="Body" font-weight="500" font-size="28" fill="{c.muted}">{_esc(lab)}</text>')
+    out.append("</svg>")
+    return {"svg": "".join(out), "plen": round(plen, 1)}
+
+
+def _esc(t: str) -> str:
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _captions(words: list[tuple[str, float, float, int]], items, brand: Brand) -> tuple[str, str]:
+    """Group words into 1-3 word chunks; show each chunk while it is spoken, highlight the active word."""
+    chunks: list[list[tuple[str, float, float, int]]] = []
+    cur: list = []
+    for w in words:
+        if cur and (len(cur) >= 3 or sum(len(x[0]) for x in cur) + len(w[0]) > 17 or w[3] != cur[-1][3]
+                    or re.search(r"[.!?,;:]$", cur[-1][0])):
+            chunks.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        chunks.append(cur)
+    html, js = [], []
+    c = brand.colors
+    for k, ch in enumerate(chunks):
+        start, end = max(0.1, ch[0][1] - 0.02), ch[-1][2] + 0.15
+        scene_end = items[ch[0][3]]["t0"] + items[ch[0][3]]["dur"]
+        hard_stop = scene_end - 0.05
+        if k + 1 < len(chunks):  # strictly one group on screen at a time
+            hard_stop = min(hard_stop, max(0.1, chunks[k + 1][0][1] - 0.02) - 0.01)
+        end = min(end, hard_stop) if k + 1 == len(chunks) or chunks[k + 1][0][3] != ch[0][3] else hard_stop
+        end = max(end, start + 0.12)
+        spans = "".join(f'<span id="c{k}w{j}">{_esc(w[0].strip(",;:"))}</span>' for j, w in enumerate(ch))
+        html.append(f'    <div class="cap" id="c{k}">{spans}</div>')
+        js.append(f'  tl.fromTo("#c{k}", {{ opacity: 0, y: 24, scale: 0.92 }}, {{ opacity: 1, y: 0, scale: 1, duration: 0.12, ease: "back.out(2)" }}, {start:.3f});')
+        fade = min(0.08, max(0.0, end - start - 0.12))
+        if fade > 0.02:
+            js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
+        js.append(f'  tl.set("#c{k}", {{ opacity: 0, visibility: "hidden" }}, {end:.3f});')
+        for j, w in enumerate(ch):
+            js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "{c.primary}", color: "#ffffff" }}, {max(start, w[1]):.3f});')
+            if j < len(ch) - 1:
+                js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "rgba(0,0,0,0)", color: "{c.ink}" }}, {ch[j + 1][1]:.3f});')
+    return "\n".join(html), "\n".join(js)
+
+
+def _hf_bin() -> str:
+    """Local HyperFrames CLI (hyperframes.cmd on Windows)."""
+    import os
+    name = "hyperframes.cmd" if os.name == "nt" else "hyperframes"
+    p = NODE_MODULES / ".bin" / name
+    if not p.exists():
+        raise FileNotFoundError(f"{p} not found. Run `npm install` in the project folder.")
+    return str(p)
+
+
+def render(built: Built, out_mp4: Path, quality: str = "looks", log=print, progress=None) -> Path:
+    hf = _hf_bin()
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [str(hf), "render", str(built.project.resolve()), "-o", str(out_mp4.resolve()), "--quality", quality]
+    if progress is None:
+        cmd.append("--quiet")
+    log("[render] " + " ".join(cmd[1:]))
+    if progress is None:
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=built.project)
+        if p.returncode != 0 or not out_mp4.exists():
+            raise RuntimeError("HyperFrames render failed:\n" + (p.stderr or p.stdout)[-4000:])
+        return out_mp4
+
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+        cwd=built.project,
+    )
+    tail: list[str] = []
+    last_pct = -1
+    assert proc.stdout is not None
+    for raw_line in proc.stdout:
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("@hf-progress "):
+            try:
+                data = json.loads(line[len("@hf-progress "):])
+                pct = int(data.get("pct", -1))
+                if 0 <= pct <= 100 and pct != last_pct:
+                    last_pct = pct
+                    progress(pct / 100.0)
+            except Exception:
+                pass
+            continue
+        m = re.search(r"\b(\d{1,3})%", line)
+        if m:
+            pct = int(m.group(1))
+            if 0 <= pct <= 100 and pct != last_pct:
+                last_pct = pct
+                progress(pct / 100.0)
+        tail.append(line)
+        if len(tail) > 80:
+            tail = tail[-80:]
+        log(f"[render] {line}")
+    rc = proc.wait()
+    if rc != 0 or not out_mp4.exists():
+        raise RuntimeError("HyperFrames render failed:\n" + "\n".join(tail)[-4000:])
+    progress(1.0)
+    return out_mp4
+
+
+def check(built: Built) -> dict:
+    hf = _hf_bin()
+    p = subprocess.run([str(hf), "check", str(built.project.resolve()), "--json", "--samples", "16", "--no-cache"],
+                       capture_output=True, text=True, cwd=built.project)
+    try:
+        return json.loads(p.stdout[p.stdout.find("{"):])
+    except Exception:
+        return {"raw": (p.stdout + p.stderr)[-3000:]}
+
+
+def contact_sheet(mp4: Path, timeline: list[dict], out_png: Path, W: int, H: int) -> Path:
+    """One frame per scene (at 70% of the scene) tiled into one image, for review."""
+    tmp = out_png.parent / ".frames"
+    tmp.mkdir(exist_ok=True)
+    frames = []
+    for sc in timeline:
+        ts = sc["t0"] + sc["dur"] * 0.72
+        f = tmp / f"f{sc['i']:02d}.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ts:.2f}", "-i", str(mp4), "-frames:v", "1",
+                        "-vf", f"scale={360 if H > W else 640}:-2", str(f)], check=True)
+        frames.append(f)
+    cols = min(len(frames), 5 if H > W else 3)
+    ims = [Image.open(f) for f in frames]
+    fw, fh = ims[0].size
+    rows = math.ceil(len(ims) / cols)
+    sheet = Image.new("RGB", (cols * fw + (cols + 1) * 12, rows * fh + (rows + 1) * 12), (30, 30, 36))
+    for k, im in enumerate(ims):
+        sheet.paste(im, (12 + (k % cols) * (fw + 12), 12 + (k // cols) * (fh + 12)))
+    sheet.save(out_png)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out_png

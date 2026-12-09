@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cutroom</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/fonts/@fontsource-variable/anybody/wdth.css" />
+  <link rel="stylesheet" href="/fonts/@fontsource/schibsted-grotesk/400.css" />
+  <link rel="stylesheet" href="/fonts/@fontsource/schibsted-grotesk/500.css" />
+  <link rel="stylesheet" href="/fonts/@fontsource/schibsted-grotesk/600.css" />
+  <link rel="stylesheet" href="/fonts/@fontsource/schibsted-grotesk/700.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/" data-nav="/">Cutroom</a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="/library" data-nav="/library">Library</a>
+        <a href="/brands" data-nav="/brands">Brands</a>
+        <button type="button" class="btn-link passcode-trigger" id="passcode-btn" hidden>Passcode</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== WORKSPACE (/) ==================== -->
+    <section id="view-workspace" class="view workspace-grid" aria-label="Video studio">
+      <div class="composer-col">
+        <h1 class="hero-title">Turn product notes into a short ad.</h1>
+
+        <div id="health-banner" class="notice-banner" role="status" hidden>
+          <span id="health-text"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="load-example-banner">Open the Jugnu example plan</button>
+        </div>
+
+        <form id="plan-form" class="composer-form" novalidate>
+          <div class="field-row">
+            <div class="field grow">
+              <label for="brand-select">Brand</label>
+              <div class="inline-control">
+                <select id="brand-select" name="brand_id"></select>
+                <a class="btn btn-secondary" href="/brands" data-nav="/brands">New brand</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="content-input">Product notes</label>
+              <button type="button" class="btn-link" id="load-example-link">Open the Jugnu example plan</button>
+            </div>
+            <textarea
+              id="content-input"
+              name="content"
+              rows="5"
+              placeholder="Paste what the product does, who it's for, and any real numbers…"
+            ></textarea>
+          </div>
+
+          <div class="controls-bar">
+            <fieldset class="seg-group">
+              <legend>Length</legend>
+              <div class="seg" role="radiogroup" aria-label="Target length in seconds">
+                <button type="button" class="seg-btn" data-duration="30" aria-pressed="false">30 s</button>
+                <button type="button" class="seg-btn is-active" data-duration="45" aria-pressed="true">45 s</button>
+                <button type="button" class="seg-btn" data-duration="60" aria-pressed="false">60 s</button>
+              </div>
+            </fieldset>
+
+            <fieldset class="seg-group">
+              <legend>Format</legend>
+              <div class="seg" role="radiogroup" aria-label="Video format">
+                <button type="button" class="seg-btn is-active" data-format="portrait" aria-pressed="true">9:16</button>
+                <button type="button" class="seg-btn" data-format="landscape" aria-pressed="false">16:9</button>
+                <button type="button" class="seg-btn" data-format="square" aria-pressed="false">1:1</button>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="action-row">
+            <div class="field voice-field">
+              <label for="voice-select">Voice</label>
+              <select id="voice-select" name="voice"></select>
+            </div>
+            <button type="submit" class="btn btn-primary" id="plan-btn">Plan video</button>
+          </div>
+
+          <div id="plan-error" class="error-banner" role="alert" hidden></div>
+        </form>
+      </div>
+
+      <aside class="preview-col" aria-label="Video preview">
+        <div class="phone-stage">
+          <div class="phone-frame portrait" id="phone-frame">
+            <video id="preview-video" controls playsinline preload="metadata"></video>
+            <div id="preview-empty" class="phone-empty">
+              <p class="phone-empty-title">Preview frame</p>
+              <p class="phone-empty-sub">Load the Jugnu example or render a storyboard to play it here.</p>
+            </div>
+          </div>
+          <div class="preview-meta" id="preview-meta" hidden>
+            <div class="preview-title" id="preview-title"></div>
+            <div class="preview-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="preview-copy-btn">Copy link</button>
+              <a class="btn btn-secondary btn-sm" id="preview-download-btn" href="#" download>Download MP4</a>
+              <a class="btn-link" id="preview-share-link" href="#">Open share page</a>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ==================== STORYBOARD STRIP (HERO) ==================== -->
+      <section class="strip-section" aria-label="Storyboard timeline">
+        <div class="strip-head">
+          <div class="strip-title-group">
+            <h2 class="section-heading">Storyboard</h2>
+            <span class="timecode" id="strip-total">00:00</span>
+          </div>
+          <div class="strip-status" id="strip-status" aria-live="polite"></div>
+        </div>
+
+        <div class="strip-scroller" id="strip-scroller">
+          <div class="strip-canvas" id="strip-canvas">
+            <div class="strip-ruler" id="strip-ruler" aria-hidden="true"></div>
+            <div class="strip-track" id="strip-track" role="region" aria-label="Scene blocks"></div>
+            <div class="playhead" id="playhead" aria-hidden="true">
+              <span class="playhead-cap"></span>
+              <span class="playhead-label" id="playhead-label"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="strip-legend" id="strip-legend" aria-label="Scene types"></div>
+      </section>
+
+      <!-- ==================== SCENE EDITOR ==================== -->
+      <section class="editor-section" id="editor-section" aria-label="Scene editor">
+        <div class="editor-head">
+          <div>
+            <h2 class="section-heading" id="editor-title">Scene editor</h2>
+            <p class="voice-meter" id="voice-meter">No storyboard loaded yet.</p>
+          </div>
+          <div class="editor-head-actions">
+            <button type="button" class="btn btn-primary" id="make-video-btn" disabled>Make video</button>
+          </div>
+        </div>
+
+        <div id="render-error" class="error-banner" role="alert" hidden></div>
+        <div id="editor-body" class="editor-body">
+          <p class="empty-copy">Select a scene block above to edit its wording, voice-over, or screenshot focus box.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== LIBRARY (/library) ==================== -->
+    <section id="view-library" class="view" aria-label="Video library" hidden>
+      <div class="page-head">
+        <h1 class="hero-title">Library</h1>
+        <a class="btn btn-secondary" href="/" data-nav="/">Back to editor</a>
+      </div>
+      <div id="library-list" class="library-list"></div>
+    </section>
+
+    <!-- ==================== BRAND BUILDER (/brands) ==================== -->
+    <section id="view-brands" class="view" aria-label="Brand builder" hidden>
+      <div class="page-head">
+        <h1 class="hero-title">Brands</h1>
+        <div class="page-head-actions">
+          <button type="button" class="btn btn-secondary" id="brand-new-btn">New brand</button>
+          <a class="btn btn-secondary" href="/" data-nav="/">Back to editor</a>
+        </div>
+      </div>
+
+      <div class="brands-layout">
+        <aside class="brands-sidebar" aria-label="Saved brands">
+          <ul id="brands-nav-list" class="brands-nav-list"></ul>
+        </aside>
+
+        <form id="brand-form" class="brand-form" novalidate>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="bf-name">Brand name</label>
+              <input id="bf-name" type="text" required placeholder="Jugnu AI" />
+            </div>
+            <div class="field">
+              <label for="bf-url">Website URL</label>
+              <input id="bf-url" type="text" placeholder="jugnu.ai" />
+            </div>
+          </div>
+
+          <div class="colour-section">
+            <div class="colour-pickers">
+              <div class="field">
+                <label for="bf-bg">Background</label>
+                <div class="colour-input-wrap">
+                  <input id="bf-bg" type="color" value="#F3F6FF" />
+                  <span class="colour-hex" data-for="bf-bg">#F3F6FF</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="bf-ink">Ink</label>
+                <div class="colour-input-wrap">
+                  <input id="bf-ink" type="color" value="#06194A" />
+                  <span class="colour-hex" data-for="bf-ink">#06194A</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="bf-primary">Primary</label>
+                <div class="colour-input-wrap">
+                  <input id="bf-primary" type="color" value="#2F6FED" />
+                  <span class="colour-hex" data-for="bf-primary">#2F6FED</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="bf-accent">Accent</label>
+                <div class="colour-input-wrap">
+                  <input id="bf-accent" type="color" value="#8BD450" />
+                  <span class="colour-hex" data-for="bf-accent">#8BD450</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="brand-swatch" id="brand-swatch" aria-label="Live scene colour preview">
+              <div class="swatch-headline">See every <span class="swatch-hl">mark</span> clearly</div>
+              <div class="swatch-cta">Book a free pilot</div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="bf-logo">Logo PNG</label>
+              <input id="bf-logo" type="file" accept="image/png" />
+              <div class="logo-preview-row">
+                <img id="bf-logo-preview" class="logo-thumb" alt="Brand logo preview" hidden />
+                <span id="bf-logo-warning" class="field-warning" hidden>Logo PNG has no transparent background. A transparent PNG looks cleaner on light and dark scenes.</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="bf-voice">Default voice</label>
+              <select id="bf-voice"></select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="bf-tone">Tone</label>
+              <input id="bf-tone" type="text" placeholder="Warm, confident, simple English." />
+            </div>
+            <div class="field">
+              <label for="bf-audience">Audience</label>
+              <input id="bf-audience" type="text" placeholder="School principals, teachers and parents" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="bf-facts">Approved facts (one per line)</label>
+            <textarea id="bf-facts" rows="4" placeholder="Write claims and numbers the director is allowed to use."></textarea>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label>Pronunciation pairs (word to IPA)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="bf-add-pron">Add word</button>
+            </div>
+            <div id="bf-pron-list" class="pron-list"></div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="bf-screens">Product screenshots</label>
+              <input id="bf-screens" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+            </div>
+            <div id="bf-screens-list" class="screens-list"></div>
+          </div>
+
+          <div id="brand-error" class="error-banner" role="alert" hidden></div>
+          <div id="brand-status" class="notice-banner" role="status" hidden></div>
+
+          <div class="brand-actions">
+            <button type="submit" class="btn btn-primary" id="brand-save-btn">Save brand</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Passcode dialog -->
+  <dialog id="passcode-dialog" class="modal-dialog" aria-labelledby="passcode-title">
+    <form method="dialog" id="passcode-form" class="dialog-form">
+      <h2 id="passcode-title" class="section-heading">Enter passcode</h2>
+      <p class="dialog-copy">This server requires a passcode to plan, render, or manage brands and videos.</p>
+      <div class="field">
+        <label for="passcode-input">Passcode</label>
+        <input id="passcode-input" type="password" autocomplete="current-password" required />
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="passcode-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save passcode</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+models/
+out/
+data/videos/
+data/jobs/
+data/work/
+data/brands/
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env

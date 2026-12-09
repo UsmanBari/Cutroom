@@ -1,0 +1,83 @@
+{
+  "title": "Jugnu AI — marketing short",
+  "format": "portrait",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "scenes": [
+    {
+      "type": "hook",
+      "lines": ["Still marking", "every paper", "by hand?"],
+      "emphasis": ["by hand?"],
+      "narration": "Still marking every single paper by hand?"
+    },
+    {
+      "type": "pain",
+      "title": "Here's the problem",
+      "items": ["Feedback comes too late", "Nobody sees why marks are lost", "Same mistakes, next exam"],
+      "narration": "Feedback comes late. Nobody sees where the marks are lost. And the same mistakes come back."
+    },
+    {
+      "type": "brand",
+      "transition": "zoom",
+      "pre": "Meet",
+      "tagline": "AI marking and insight for O & A Level schools",
+      "narration": "Meet Jugnu AI."
+    },
+    {
+      "type": "manim",
+      "template": "flow",
+      "title": "How it works",
+      "steps": ["Student answers", "AI marks each part", "Feedback on every mark", "Insight for everyone"],
+      "narration": "Jugnu marks every answer part by part, explains each mark, and turns the results into insight."
+    },
+    {
+      "type": "screen",
+      "asset": "ai_feedback.png",
+      "eyebrow": "For students",
+      "headline": "Know why every mark was lost",
+      "callout": "Detailed evaluation",
+      "focus": {"x": 0.17, "y": 0.40, "w": 0.66, "h": 0.31},
+      "narration": "Students see what they got right, and exactly what they missed."
+    },
+    {
+      "type": "screen",
+      "asset": "exam_builder.png",
+      "eyebrow": "For teachers",
+      "headline": "Build exams from real past papers",
+      "callout": "Year, session, paper",
+      "focus": {"x": 0.2, "y": 0.24, "w": 0.43, "h": 0.72},
+      "narration": "Teachers build exams straight from real past papers, in a few clicks."
+    },
+    {
+      "type": "screen",
+      "transition": "zoom",
+      "asset": "student_analytics.png",
+      "eyebrow": "Insight",
+      "headline": "See where marks are lost",
+      "callout": "Score trajectory",
+      "focus": {"x": 0.19, "y": 0.17, "w": 0.6, "h": 0.6},
+      "narration": "And everyone can see where marks are being lost, long before the real exam."
+    },
+    {
+      "type": "features",
+      "title": "One platform for everyone",
+      "items": [
+        {"icon": "school", "title": "Principals", "text": "School-wide view"},
+        {"icon": "book", "title": "Teachers", "text": "Exams and results"},
+        {"icon": "target", "title": "Students", "text": "Feedback and study plans"},
+        {"icon": "parent", "title": "Parents", "text": "Progress at a glance"}
+      ],
+      "narration": "One platform for principals, teachers, students and parents."
+    },
+    {
+      "type": "cta",
+      "headline": "Free pilots for schools",
+      "sub": "Start yours today",
+      "button": "Book a free pilot",
+      "url": "jugnu.ai",
+      "narration": "Free pilots are open for schools. Start yours at jugnu.ai."
+    }
+  ]
+}
