@@ -47,6 +47,10 @@ export function initLibrary({ onOpenStoryboard }) {
       safeZone.className = "library-cell";
       safeZone.textContent = vid.safe_zone === "full" ? "WhatsApp / LinkedIn / website" : "Reels / TikTok / Shorts";
 
+      const modelCell = document.createElement("div");
+      modelCell.className = "library-cell";
+      modelCell.textContent = [vid.llm_provider, vid.llm_model].filter(Boolean).join(" / ") || "Server default";
+
       const dur = document.createElement("div");
       dur.className = "library-cell";
       dur.textContent = `${Number(vid.duration || 0).toFixed(1)} s`;
@@ -104,7 +108,7 @@ export function initLibrary({ onOpenStoryboard }) {
       });
 
       actions.append(copyBtn, dl, openBtn, delBtn);
-      row.append(img, title, brand, styleCell, safeZone, dur, date, actions);
+      row.append(img, title, brand, styleCell, safeZone, modelCell, dur, date, actions);
       listEl.appendChild(row);
     }
   }

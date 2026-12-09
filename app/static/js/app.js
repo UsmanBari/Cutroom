@@ -1,7 +1,8 @@
-import { apiFetch, pollJob, readError, setPasscode, setPasscodeRequester } from "./api.js";
+import { apiFetch, getLLMSettings, llmHeaders, pollJob, readError, setPasscode, setPasscodeRequester } from "./api.js";
 import { initBrands } from "./brands.js";
 import { renderEditor } from "./editor.js";
 import { initLibrary } from "./library.js";
+import { initSettings } from "./settings.js";
 import { estimateSceneTimings, renderLegend, renderStrip } from "./strip.js";
 
 const state = {
@@ -15,6 +16,7 @@ const state = {
   safeZone: "social",
   style: "clear",
   voice: "af_heart",
+  lastPlanLLM: { provider: "", model: "" },
   storyboard: null,
   selectedScene: 0,
   stripMode: "idle", // idle | planning | rendering | scrubber
@@ -30,6 +32,7 @@ const els = {
     "/": document.getElementById("view-workspace"),
     "/library": document.getElementById("view-library"),
     "/brands": document.getElementById("view-brands"),
+    "/settings": document.getElementById("view-settings"),
   },
   navLinks: document.querySelectorAll(".topnav a[data-nav]"),
   passcodeBtn: document.getElementById("passcode-btn"),
@@ -105,7 +108,7 @@ function activeBrand() {
   return state.brands.find((b) => b.id === state.brandId) || state.brands[0] || null;
 }
 
-function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null, styleLabel = "" }) {
+function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null, styleLabel = "", llmProvider = "", llmModel = "" }) {
   els.phoneFrame.className = `phone-frame ${format}`;
   if (!url) {
     els.previewVideo.hidden = true;
@@ -125,6 +128,12 @@ function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", 
     const pill = document.createElement("span");
     pill.className = "meta-pill";
     pill.textContent = `Style: ${styleLabel}`;
+    els.previewBadges.appendChild(pill);
+  }
+  if (llmProvider || llmModel) {
+    const pill = document.createElement("span");
+    pill.className = "meta-pill";
+    pill.textContent = [llmProvider, llmModel].filter(Boolean).join(" / ");
     els.previewBadges.appendChild(pill);
   }
   if (shareUrl) {
@@ -314,8 +323,8 @@ els.planForm.addEventListener("submit", async (ev) => {
     els.planError.hidden = false;
     return;
   }
-  if (!state.health.llm) {
-    els.planError.textContent = "The planner needs an AI key. Add GEMINI_API_KEY to the .env file and restart.";
+  if (!state.health.llm && !getLLMSettings().api_key) {
+    els.planError.textContent = "The planner needs an AI key. Add GEMINI_API_KEY to .env or save your own key in Settings.";
     els.planError.hidden = false;
     return;
   }
@@ -329,7 +338,7 @@ els.planForm.addEventListener("submit", async (ev) => {
 
   const resp = await apiFetch("/api/plan", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...llmHeaders() },
     body: JSON.stringify({
       brand_id: state.brandId,
       content,
@@ -355,11 +364,15 @@ els.planForm.addEventListener("submit", async (ev) => {
     state.queuePosition = job.queue_position || 0;
     if (job.state === "done" && job.storyboard) {
       state.storyboard = job.storyboard;
+      state.lastPlanLLM = { provider: job.llm_provider || "", model: job.llm_model || "" };
       state.selectedScene = 0;
       state.stripMode = "idle";
       els.planBtn.disabled = false;
       refreshStrip({ reveal: true });
       refreshEditor();
+      if (state.lastPlanLLM.provider) {
+        els.stripStatus.textContent = `Planned with ${[state.lastPlanLLM.provider, state.lastPlanLLM.model].filter(Boolean).join(" / ")}`;
+      }
     } else if (job.state === "failed") {
       state.stripMode = "idle";
       els.planBtn.disabled = false;
@@ -400,6 +413,8 @@ els.makeVideoBtn.addEventListener("click", async () => {
       storyboard: state.storyboard,
       safe_zone: state.safeZone,
       style: state.style,
+      llm_provider: state.lastPlanLLM.provider || state.health.llm || "",
+      llm_model: state.lastPlanLLM.model || state.health.llm_model || "",
     }),
   });
 
@@ -438,6 +453,8 @@ els.makeVideoBtn.addEventListener("click", async () => {
           shareUrl: detail.share_url,
           videoId: detail.meta.id,
           styleLabel: detail.meta.style_label || detail.meta.style || "",
+          llmProvider: detail.meta.llm_provider || "",
+          llmModel: detail.meta.llm_model || "",
         });
       }
       refreshStrip();
@@ -477,6 +494,8 @@ const libraryCtrl = initLibrary({
       shareUrl: detail.share_url,
       videoId: detail.meta.id,
       styleLabel: detail.meta.style_label || detail.meta.style || "",
+      llmProvider: detail.meta.llm_provider || "",
+      llmModel: detail.meta.llm_model || "",
     });
     navigate("/");
     refreshStrip();
@@ -494,8 +513,14 @@ const brandsCtrl = initBrands({
   },
 });
 
+const settingsCtrl = initSettings({
+  onChanged: () => {
+    refreshHealthBanner();
+  },
+});
+
 function navigate(path, push = true) {
-  const clean = path === "/brands" || path === "/library" ? path : "/";
+  const clean = path === "/brands" || path === "/library" || path === "/settings" ? path : "/";
   if (push && window.location.pathname !== clean) {
     window.history.pushState({}, "", clean);
   }
@@ -509,6 +534,8 @@ function navigate(path, push = true) {
     libraryCtrl.refresh();
   } else if (clean === "/brands") {
     brandsCtrl.refresh(state.brandId);
+  } else if (clean === "/settings") {
+    settingsCtrl.refresh();
   }
 }
 
@@ -601,6 +628,8 @@ async function loadInitialPreview() {
         shareUrl: latest.share_url,
         videoId: latest.id,
         styleLabel: latest.style_label || latest.style || "",
+        llmProvider: latest.llm_provider || "",
+        llmModel: latest.llm_model || "",
       });
       return;
     }
@@ -611,6 +640,18 @@ async function loadInitialPreview() {
     if (ex.video_url) {
       setPreviewVideo({ url: ex.video_url, format: "portrait", title: "Jugnu AI example" });
     }
+  }
+}
+
+function refreshHealthBanner() {
+  if (!state.health.llm && !getLLMSettings().api_key) {
+    els.healthText.textContent = "The planner needs an AI key. Add GEMINI_API_KEY to .env or save your own key in Settings.";
+    els.healthBanner.hidden = false;
+  } else if (!state.health.voice_model) {
+    els.healthText.textContent = "The Kokoro voice model is missing. Run scripts/download_models.ps1 and restart.";
+    els.healthBanner.hidden = false;
+  } else {
+    els.healthBanner.hidden = true;
   }
 }
 
@@ -627,13 +668,7 @@ async function boot() {
   if (healthResp.ok) {
     state.health = await healthResp.json();
     els.passcodeBtn.hidden = !state.health.passcode_required;
-    if (!state.health.llm) {
-      els.healthText.textContent = "The planner needs an AI key. Add GEMINI_API_KEY to the .env file and restart.";
-      els.healthBanner.hidden = false;
-    } else if (!state.health.voice_model) {
-      els.healthText.textContent = "The Kokoro voice model is missing. Run scripts/download_models.ps1 and restart.";
-      els.healthBanner.hidden = false;
-    }
+    refreshHealthBanner();
   }
 
   await loadInitialPreview();

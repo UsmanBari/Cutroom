@@ -927,10 +927,42 @@ textarea {
 
 .library-row {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1.5fr) 100px 100px 170px 68px 100px auto;
+  grid-template-columns: 54px minmax(0, 1.4fr) 96px 90px 150px 140px 64px 96px auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 14px 18px;
+}
+
+.settings-card {
+  max-width: 720px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-note {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--table);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.field-hint {
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.settings-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .library-row + .library-row {

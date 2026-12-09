@@ -16,6 +16,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
 from promo_studio import llm, styles, voice
+from promo_studio.config import PROVIDER_DEFAULTS
 from promo_studio.schema import SIZES, Brand, Format, Storyboard
 
 from .jobs import JobManager
@@ -148,6 +149,43 @@ def _passcode_guard(x_passcode: str | None = Header(default=None, alias="X-Passc
         raise HTTPException(status_code=401, detail="Passcode required. Enter the app passcode to continue.")
 
 
+def _extract_llm_config(
+    request: Request,
+    x_llm_key: str | None = None,
+    x_llm_provider: str | None = None,
+    x_llm_model: str | None = None,
+    x_llm_base_url: str | None = None,
+) -> llm.LLMConfig | None:
+    api_key = (x_llm_key or "").strip()
+    if api_key:
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+        raw_host = (
+            request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.hostname or ""
+        ).split(",")[0].strip().lower()
+        if raw_host.startswith("["):
+            host_only = raw_host[1: raw_host.find("]")]
+        else:
+            host_only = raw_host.split(":", 1)[0]
+        if proto != "https" and host_only not in ("localhost", "127.0.0.1", "::1"):
+            raise HTTPException(
+                status_code=400,
+                detail="Refusing API key over plain HTTP. Use HTTPS or localhost so your key stays encrypted in transit.",
+            )
+        return llm.LLMConfig(
+            provider=(x_llm_provider or "gemini").strip().lower(),
+            model=(x_llm_model or "").strip(),
+            api_key=api_key,
+            base_url=(x_llm_base_url or "").strip(),
+        )
+    if x_llm_provider or x_llm_model:
+        return llm.LLMConfig(
+            provider=(x_llm_provider or "").strip().lower(),
+            model=(x_llm_model or "").strip(),
+            base_url=(x_llm_base_url or "").strip(),
+        )
+    return None
+
+
 class PlanRequest(BaseModel):
     brand_id: str
     content: str = Field(..., min_length=1)
@@ -162,6 +200,14 @@ class RenderRequest(BaseModel):
     storyboard: dict[str, Any]
     safe_zone: Literal["social", "full"] = "social"
     style: str | None = None
+    llm_provider: str = ""
+    llm_model: str = ""
+
+
+class KeyTestRequest(BaseModel):
+    provider: str = "gemini"
+    model: str = ""
+    base_url: str = ""
 
 
 class TTSPreviewRequest(BaseModel):
@@ -197,12 +243,42 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
 
     @app.get("/api/health")
     def api_health() -> dict[str, Any]:
+        server_model = ""
+        try:
+            server_model = llm.resolve_config(None).model
+        except llm.LLMError:
+            server_model = ""
         return {
             "ok": True,
             "llm": llm.provider_name(),
+            "llm_model": server_model,
             "voice_model": _voice_model_ready(),
             "passcode_required": bool(os.environ.get("APP_PASSCODE", "").strip()),
         }
+
+    @app.get("/api/llm/defaults")
+    def api_llm_defaults() -> dict[str, dict[str, str]]:
+        return PROVIDER_DEFAULTS
+
+    @app.post("/api/llm/test", dependencies=[Depends(_passcode_guard)])
+    def api_llm_test(
+        req: KeyTestRequest,
+        request: Request,
+        x_llm_key: str | None = Header(default=None, alias="X-LLM-Key"),
+    ) -> Any:
+        cfg = _extract_llm_config(
+            request,
+            x_llm_key=x_llm_key,
+            x_llm_provider=req.provider,
+            x_llm_model=req.model,
+            x_llm_base_url=req.base_url,
+        )
+        if not cfg or not cfg.api_key:
+            raise HTTPException(status_code=400, detail="Enter an API key first to test it.")
+        try:
+            return llm.test_key(cfg)
+        except llm.LLMError as exc:
+            raise HTTPException(status_code=400, detail=llm.redact_secret(str(exc), cfg.api_key)) from exc
 
     @app.get("/api/voices")
     def api_voices() -> list[dict[str, str]]:
@@ -327,14 +403,34 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         return FileResponse(sample_mp4, media_type="video/mp4")
 
     @app.post("/api/plan", dependencies=[Depends(_passcode_guard)])
-    def api_plan(req: PlanRequest) -> dict[str, Any]:
+    def api_plan(
+        req: PlanRequest,
+        request: Request,
+        x_llm_key: str | None = Header(default=None, alias="X-LLM-Key"),
+        x_llm_provider: str | None = Header(default=None, alias="X-LLM-Provider"),
+        x_llm_model: str | None = Header(default=None, alias="X-LLM-Model"),
+        x_llm_base_url: str | None = Header(default=None, alias="X-LLM-Base-Url"),
+    ) -> dict[str, Any]:
         _brand_folder(req.brand_id)
         try:
             chosen_style = styles.get_style(req.style).id
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        cfg = _extract_llm_config(
+            request,
+            x_llm_key=x_llm_key,
+            x_llm_provider=x_llm_provider,
+            x_llm_model=x_llm_model,
+            x_llm_base_url=x_llm_base_url,
+        )
         job = jobs.enqueue_plan(
-            _slug(req.brand_id), req.content.strip(), req.duration, req.format, req.voice, style=chosen_style
+            _slug(req.brand_id),
+            req.content.strip(),
+            req.duration,
+            req.format,
+            req.voice,
+            style=chosen_style,
+            llm_config=cfg,
         )
         return {"job_id": job["id"], "job": job}
 
@@ -348,7 +444,14 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             return JSONResponse(status_code=422, content={"detail": json.loads(exc.json())})
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        job = jobs.enqueue_render(_slug(req.brand_id), sb, safe_zone=req.safe_zone, style=chosen_style)
+        job = jobs.enqueue_render(
+            _slug(req.brand_id),
+            sb,
+            safe_zone=req.safe_zone,
+            style=chosen_style,
+            llm_provider=req.llm_provider.strip(),
+            llm_model=req.llm_model.strip(),
+        )
         return {"job_id": job["id"], "job": job}
 
     @app.get("/api/jobs/{job_id}")
@@ -448,6 +551,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
     @app.get("/", response_class=HTMLResponse)
     @app.get("/brands", response_class=HTMLResponse)
     @app.get("/library", response_class=HTMLResponse)
+    @app.get("/settings", response_class=HTMLResponse)
     def index_page() -> HTMLResponse:
         return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
 

@@ -30,10 +30,10 @@ STAGE_LABELS = {
 _NUM_ERR = re.compile(r'Number "([^"]+)" in "([^"]*)" is not in the source content')
 
 
-def _friendly_error(exc: Exception) -> str:
-    msg = str(exc)
+def _friendly_error(exc: Exception, secret: str = "") -> str:
+    msg = llm.redact_secret(str(exc), secret)
     if "No LLM configured" in msg:
-        return "The planner needs an AI key. Add GEMINI_API_KEY to the .env file and restart."
+        return "The planner needs an AI key. Add GEMINI_API_KEY to .env or save your own key in Settings."
     if "429" in msg or "rate limit" in msg.lower() or "quota" in msg.lower():
         return "The AI provider rate limit was reached (429). Wait a minute and try again."
     m = _NUM_ERR.search(msg)
@@ -43,7 +43,7 @@ def _friendly_error(exc: Exception) -> str:
             "Edit the scene or add the number to your notes."
         )
     first_line = msg.strip().splitlines()[0] if msg.strip() else exc.__class__.__name__
-    return first_line[:240]
+    return llm.redact_secret(first_line[:240], secret)
 
 
 def _make_thumb(mp4_path: Path, thumb_path: Path) -> None:
@@ -132,16 +132,17 @@ class JobManager:
                 data["stage_label"] = STAGE_LABELS.get(fields["state"], fields["state"])
             self._save_job(data)
 
-    def _append_log(self, job_id: str, line: str) -> None:
+    def _append_log(self, job_id: str, line: str, secret: str = "") -> None:
+        clean = llm.redact_secret(str(line), secret)
         with self._lock:
             p = self._job_path(job_id)
             data = json.loads(p.read_text(encoding="utf-8"))
             logs = data.get("logs", [])
-            logs.append(str(line))
+            logs.append(clean)
             data["logs"] = logs[-40:]
             self._save_job(data)
 
-    def _enqueue(self, job_type: str, fn: Callable[[str], None], **extra: Any) -> dict[str, Any]:
+    def _enqueue(self, job_type: str, fn: Callable[[str], None], secret: str = "", **extra: Any) -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
         data = {
             "id": job_id,
@@ -162,18 +163,18 @@ class JobManager:
             data["queue_position"] = self._pending.index(job_id)
             self._save_job(data)
         if self.sync:
-            self._execute(job_id, fn)
+            self._execute(job_id, fn, secret=secret)
             return self.get(job_id) or data
         self._ensure_worker()
-        self._queue.put((job_id, fn))
+        self._queue.put((job_id, fn, secret))
         return data
 
-    def _execute(self, job_id: str, fn: Callable[[str], None]) -> None:
+    def _execute(self, job_id: str, fn: Callable[[str], None], secret: str = "") -> None:
         try:
             fn(job_id)
         except Exception as exc:
-            self._append_log(job_id, f"[error] {exc}")
-            self._update(job_id, state="failed", error=_friendly_error(exc))
+            self._append_log(job_id, f"[error] {exc}", secret=secret)
+            self._update(job_id, state="failed", error=_friendly_error(exc, secret=secret))
         finally:
             with self._lock:
                 if job_id in self._pending:
@@ -181,9 +182,9 @@ class JobManager:
 
     def _run_loop(self) -> None:
         while True:
-            job_id, fn = self._queue.get()
+            job_id, fn, secret = self._queue.get()
             try:
-                self._execute(job_id, fn)
+                self._execute(job_id, fn, secret=secret)
             finally:
                 self._queue.task_done()
 
@@ -195,15 +196,23 @@ class JobManager:
         fmt: str,
         voice_id: str = "",
         style: str = styles.DEFAULT_STYLE,
+        llm_config: llm.LLMConfig | None = None,
     ) -> dict[str, Any]:
         style_profile = styles.get_style(style)
+        secret = llm_config.api_key if llm_config else ""
+        try:
+            resolved = llm.resolve_config(llm_config)
+            used_provider, used_model = resolved.provider, resolved.model
+        except llm.LLMError:
+            used_provider = (llm_config.provider if llm_config else "") or (llm.provider_name() or "")
+            used_model = (llm_config.model if llm_config else "") or ""
 
         def task(job_id: str) -> None:
             self._update(job_id, state="planning", progress=0.15)
             brand = Brand.load(self.brands_dir / brand_id)
 
             def on_log(msg: str) -> None:
-                self._append_log(job_id, msg)
+                self._append_log(job_id, msg, secret=secret)
                 if "rewrite" in msg:
                     self._update(job_id, progress=0.25, stage_label=f"Rewriting copy ({style_profile.label})")
                 elif "claim check" in msg:
@@ -214,7 +223,13 @@ class JobManager:
                     self._update(job_id, progress=0.55)
 
             sb = director.generate(
-                content, brand, duration=duration, fmt=fmt, style=style_profile.id, log=on_log
+                content,
+                brand,
+                duration=duration,
+                fmt=fmt,
+                style=style_profile.id,
+                log=on_log,
+                llm_config=llm_config,
             )
             if voice_id:
                 sb.voice = voice_id
@@ -225,7 +240,15 @@ class JobManager:
                 storyboard=json.loads(sb.model_dump_json()),
             )
 
-        return self._enqueue("plan", task, style=style_profile.id, style_label=style_profile.label)
+        return self._enqueue(
+            "plan",
+            task,
+            secret=secret,
+            style=style_profile.id,
+            style_label=style_profile.label,
+            llm_provider=used_provider,
+            llm_model=used_model,
+        )
 
     def enqueue_render(
         self,
@@ -233,6 +256,8 @@ class JobManager:
         sb: Storyboard,
         safe_zone: str = "social",
         style: str | None = None,
+        llm_provider: str = "",
+        llm_model: str = "",
     ) -> dict[str, Any]:
         sb_copy = Storyboard.model_validate(sb.model_dump())
         style_profile = styles.get_style(style or sb_copy.style)
@@ -295,6 +320,8 @@ class JobManager:
                 "safe_zone": safe_zone,
                 "style": style_profile.id,
                 "style_label": style_profile.label,
+                "llm_provider": llm_provider,
+                "llm_model": llm_model,
                 "width": W,
                 "height": H,
                 "duration": round(built.total, 2),
@@ -312,4 +339,11 @@ class JobManager:
                 storyboard=json.loads(sb_copy.model_dump_json()),
             )
 
-        return self._enqueue("render", task, style=style_profile.id, style_label=style_profile.label)
+        return self._enqueue(
+            "render",
+            task,
+            style=style_profile.id,
+            style_label=style_profile.label,
+            llm_provider=llm_provider,
+            llm_model=llm_model,
+        )

@@ -19,6 +19,7 @@
       <nav class="topnav" aria-label="Primary">
         <a href="/library" data-nav="/library">Library</a>
         <a href="/brands" data-nav="/brands">Brands</a>
+        <a href="/settings" data-nav="/settings">Settings</a>
         <button type="button" class="btn-link passcode-trigger" id="passcode-btn" hidden>Passcode</button>
       </nav>
     </div>
@@ -301,6 +302,53 @@
           </div>
         </form>
       </div>
+    </section>
+
+    <!-- ==================== SETTINGS (/settings) ==================== -->
+    <section id="view-settings" class="view" aria-label="API settings" hidden>
+      <div class="page-head">
+        <h1 class="hero-title">Settings</h1>
+        <a class="btn btn-secondary" href="/" data-nav="/">Back to editor</a>
+      </div>
+
+      <form id="settings-form" class="settings-card" novalidate>
+        <p class="settings-note">
+          This needs an API key from your provider's developer console. A Claude Pro or ChatGPT Plus subscription won't work here.
+        </p>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="st-provider">Provider</label>
+            <select id="st-provider"></select>
+          </div>
+          <div class="field">
+            <label for="st-model">Model</label>
+            <input id="st-model" type="text" placeholder="gemini-flash-latest" />
+          </div>
+        </div>
+
+        <div class="field" id="st-base-url-wrap" hidden>
+          <label for="st-base-url">Base URL</label>
+          <input id="st-base-url" type="text" placeholder="https://api.openai.com/v1" />
+        </div>
+
+        <div class="field">
+          <label for="st-key">API key</label>
+          <input id="st-key" type="password" autocomplete="off" placeholder="Paste your API key" />
+          <div class="label-row">
+            <span class="field-hint" id="st-key-state"></span>
+            <button type="button" class="btn-link" id="st-clear-key" hidden>Clear saved key</button>
+          </div>
+        </div>
+
+        <div id="settings-error" class="error-banner" role="alert" hidden></div>
+        <div id="settings-status" class="notice-banner" role="status" hidden></div>
+
+        <div class="settings-actions">
+          <button type="button" class="btn btn-secondary" id="st-test-btn">Test key</button>
+          <button type="submit" class="btn btn-primary" id="st-save-btn">Save settings</button>
+        </div>
+      </form>
     </section>
   </main>
 

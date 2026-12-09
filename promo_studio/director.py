@@ -141,7 +141,7 @@ def rewrite_copy(source: str, brand: Brand, profile: styles.StyleProfile, durati
     )
     facts = "\n".join(f"- {f}" for f in brand.facts) or "- (none)"
     user = f"SOURCE CONTENT:\n<<<\n{source}\n>>>\n\nAPPROVED FACTS:\n{facts}\n\nWrite the copy brief JSON."
-    reply = llm.complete(system, user, max_tokens=2500)
+    reply = llm.complete(system, user, max_tokens=2500, config=llm_config)
     try:
         brief = llm.extract_json(reply)
         lines = [
@@ -166,6 +166,7 @@ def claim_check(sb: Storyboard, brand: Brand, source: str, style: str = styles.D
         f"STYLE: {style}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
         + f"\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
         max_tokens=2000,
+        config=llm_config,
     )
     try:
         verdict = llm.extract_json(reply)
@@ -222,7 +223,7 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
     last_err = ""
     for r in range(1, rounds + 1):
         log(f"[director] draft {r}")
-        reply = llm.complete(system, user + feedback)
+        reply = llm.complete(system, user + feedback, config=llm_config)
         try:
             sb = Storyboard.model_validate(llm.extract_json(reply))
         except (ValidationError, llm.LLMError) as e:
@@ -242,6 +243,7 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
                 f"TARGET: {duration}s {fmt} | STYLE: {profile.id}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
                 + f"\n\nSCREENS:\n{json.dumps(brand.screens, indent=1)}\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
                 max_tokens=2000,
+                config=llm_config,
             )
             try:
                 verdict = llm.extract_json(crit)

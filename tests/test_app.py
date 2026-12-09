@@ -186,3 +186,134 @@ def test_brand_creation_and_passcode_guard(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_PASSCODE", "secret123")
     unauth = client.post("/api/render", json={"brand_id": "jugnu", "storyboard": {}})
     assert unauth.status_code == 401
+
+
+def test_llm_defaults_and_plain_http_key_rejection(tmp_path, monkeypatch):
+    app = create_app(data_dir=tmp_path, sync_jobs=True)
+    local_client = TestClient(app, base_url="http://localhost")
+    defs = local_client.get("/api/llm/defaults")
+    assert defs.status_code == 200
+    assert defs.json()["anthropic"]["model"] == "claude-sonnet-5-5"
+
+    remote_http = TestClient(app, base_url="http://example.com")
+    r1 = remote_http.post(
+        "/api/llm/test",
+        json={"provider": "anthropic"},
+        headers={"X-LLM-Key": "sk-ant-plain-http-blocked"},
+    )
+    assert r1.status_code == 400
+    assert "plain HTTP" in r1.json()["detail"]
+
+    r2 = remote_http.post(
+        "/api/plan",
+        json={"brand_id": "jugnu", "content": "Product notes"},
+        headers={"X-LLM-Key": "sk-ant-plain-http-blocked"},
+    )
+    assert r2.status_code == 400
+    assert "plain HTTP" in r2.json()["detail"]
+
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: "OK")
+    https_remote = TestClient(app, base_url="https://cutroom.example.com")
+    r3 = https_remote.post(
+        "/api/llm/test",
+        json={"provider": "anthropic"},
+        headers={"X-LLM-Key": "sk-ant-https-ok"},
+    )
+    assert r3.status_code == 200
+    assert r3.json()["model"] == "claude-sonnet-5-5"
+
+
+def test_key_redaction_in_jobs_logs_and_errors(tmp_path, monkeypatch):
+    app = create_app(data_dir=tmp_path, sync_jobs=True)
+    client = TestClient(app, base_url="http://localhost")
+    secret = "sk-ant-TESTKEY-998877665544"
+
+    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
+    source = (ROOT / "examples/jugnu/content.md").read_text(encoding="utf-8")
+    seen_configs = []
+
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        seen_configs.append(config)
+        if "copy brief" in user:
+            return '{"hook": ["Still marking"], "tagline": "AI marking", "beats": []}'
+        if "STORYBOARD:" in user:
+            return '{"ok": true, "problems": [], "unsupported": []}'
+        return json.dumps(good)
+
+    monkeypatch.setattr(llm, "complete", fake_complete)
+    ok_resp = client.post(
+        "/api/plan",
+        json={"brand_id": "jugnu", "content": source, "duration": 40, "format": "portrait"},
+        headers={"X-LLM-Key": secret, "X-LLM-Provider": "anthropic"},
+    )
+    assert ok_resp.status_code == 200
+    assert seen_configs and seen_configs[0].api_key == secret
+    assert seen_configs[0].provider == "anthropic"
+
+    job = client.get(f"/api/jobs/{ok_resp.json()['job_id']}").json()
+    assert job["llm_provider"] == "anthropic"
+    assert job["llm_model"] == "claude-sonnet-5-5"
+
+    # Now test failure redaction when upstream error leaks the key
+    def failing_complete(*args, **kwargs):
+        raise llm.LLMError(f"Auth failed using key {secret}")
+
+    monkeypatch.setattr(llm, "complete", failing_complete)
+    fail_resp = client.post(
+        "/api/plan",
+        json={"brand_id": "jugnu", "content": source, "duration": 40, "format": "portrait"},
+        headers={"X-LLM-Key": secret, "X-LLM-Provider": "anthropic"},
+    )
+    assert fail_resp.status_code == 200
+    fail_job = client.get(f"/api/jobs/{fail_resp.json()['job_id']}").json()
+    assert fail_job["state"] == "failed"
+    assert secret not in (fail_job.get("error") or "")
+
+    # Grep every persisted file under data_dir for the secret key: expect zero matches
+    for p in tmp_path.rglob("*"):
+        if p.is_file():
+            content = p.read_text(encoding="utf-8", errors="ignore")
+            assert secret not in content, f"Secret key leaked into {p}"
+
+
+def test_fallback_to_server_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("PROMO_LLM", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "server-env-key-9999")
+
+    app = create_app(data_dir=tmp_path, sync_jobs=True)
+    client = TestClient(app, base_url="http://localhost")
+
+    resolved = llm.resolve_config(None)
+    assert resolved.provider == "gemini"
+    assert resolved.api_key == "server-env-key-9999"
+
+    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
+    source = (ROOT / "examples/jugnu/content.md").read_text(encoding="utf-8")
+
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        assert config is None
+        if "copy brief" in user:
+            return '{"hook": ["Still marking"], "tagline": "AI marking", "beats": []}'
+        if "STORYBOARD:" in user:
+            return '{"ok": true, "problems": [], "unsupported": []}'
+        return json.dumps(good)
+
+    monkeypatch.setattr(llm, "complete", fake_complete)
+    resp = client.post("/api/plan", json={"brand_id": "jugnu", "content": source, "duration": 40})
+    assert resp.status_code == 200
+    job = client.get(f"/api/jobs/{resp.json()['job_id']}").json()
+    assert job["state"] == "done"
+    assert job["llm_provider"] == "gemini"
+    for p in tmp_path.rglob("*"):
+        if p.is_file():
+            assert "server-env-key-9999" not in p.read_text(encoding="utf-8", errors="ignore")
+
+
+def test_key_error_classification():
+    assert "Invalid key" in llm.classify_error(RuntimeError("401 invalid_api_key sk-secret-123"), "sk-secret-123")
+    assert "sk-secret-123" not in llm.classify_error(RuntimeError("401 sk-secret-123"), "sk-secret-123")
+    assert "No credit" in llm.classify_error(RuntimeError("insufficient_quota / billing"))
+    assert "Model not found" in llm.classify_error(RuntimeError("404 model_not_found"))
+

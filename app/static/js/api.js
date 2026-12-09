@@ -1,6 +1,32 @@
 const PASSCODE_KEY = "cutroom_passcode";
+const LLM_SETTINGS_KEY = "cutroom_llm_settings";
 
 let _passcodeRequester = null;
+
+export function getLLMSettings() {
+  try {
+    const raw = window.localStorage.getItem(LLM_SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveLLMSettings(cfg) {
+  window.localStorage.setItem(LLM_SETTINGS_KEY, JSON.stringify(cfg || {}));
+}
+
+export function llmHeaders() {
+  const s = getLLMSettings();
+  if (!s.api_key) return {};
+  const h = {
+    "X-LLM-Key": s.api_key,
+    "X-LLM-Provider": s.provider || "gemini",
+  };
+  if (s.model) h["X-LLM-Model"] = s.model;
+  if (s.base_url) h["X-LLM-Base-Url"] = s.base_url;
+  return h;
+}
 
 export function setPasscodeRequester(fn) {
   _passcodeRequester = fn;

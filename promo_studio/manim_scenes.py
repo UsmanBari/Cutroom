@@ -155,11 +155,11 @@ Return only the Python code in one ```python block."""
 
 
 def custom_code(scene: ManimScene, duration: float, w: int, h: int, brand: Brand, error: str = "", prev: str = "",
-                box: dict | None = None) -> str:
+                box: dict | None = None, llm_config=None) -> str:
     user = f"BRIEF: {scene.brief}\nTITLE: {scene.title}\nDUR = {duration:.2f} seconds\nFrame: {'portrait' if h > w else 'landscape'}"
     if error:
         user += f"\n\nYour previous code failed:\n```python\n{prev}\n```\nError:\n{error[-2500:]}\nFix it."
-    code = llm.extract_code(llm.complete(CODER_SYSTEM, user, max_tokens=6000))
+    code = llm.extract_code(llm.complete(CODER_SYSTEM, user, max_tokens=6000, config=llm_config))
     return _header(w, h, brand, brand.colors.ink, box) + f"\nDUR = {duration:.3f}\n" + code
 
 
@@ -177,7 +177,7 @@ def _render(code: str, scene_cls: str, work: Path) -> tuple[Path | None, str]:
 
 
 def render(scene: ManimScene, duration: float, w: int, h: int, brand: Brand, cache: Path,
-           tries: int = 3, log=print, box: dict | None = None, hold_from: float | None = None) -> Path:
+           tries: int = 3, log=print, box: dict | None = None, hold_from: float | None = None, llm_config=None) -> Path:
     """Render a manim scene to an mp4 of ~duration seconds; cached by content."""
     cache.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha1(f"{scene.model_dump_json()}|{duration:.2f}|{w}x{h}|{brand.colors.model_dump_json()}|{box}|{hold_from}|v6".encode()).hexdigest()[:14]
@@ -193,12 +193,12 @@ def render(scene: ManimScene, duration: float, w: int, h: int, brand: Brand, cac
         code, err, clip = scene.code and (_header(w, h, brand, brand.colors.ink, box) + f"\nDUR = {duration:.3f}\n" + scene.code) or "", "", None
         for t in range(1, tries + 1):
             if not code:
-                code = custom_code(scene, duration, w, h, brand, box=box)
+                code = custom_code(scene, duration, w, h, brand, box=box, llm_config=llm_config)
             log(f"[manim] custom scene attempt {t}")
             clip, err = _render(code, "Custom", work)
             if clip:
                 break
-            code = custom_code(scene, duration, w, h, brand, error=err, prev=code, box=box)
+            code = custom_code(scene, duration, w, h, brand, error=err, prev=code, box=box, llm_config=llm_config)
         if not clip:
             raise RuntimeError(f"Manim custom scene failed after {tries} tries:\n{err}")
     shutil.copy(clip, out)
