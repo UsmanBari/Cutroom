@@ -191,3 +191,39 @@ def test_claim_check_allows_metaphor_rejects_invented_claim(monkeypatch):
     rejected = director.claim_check(Storyboard.model_validate(invented_sb), brand, source, style="witty")
     assert len(rejected) == 1 and "500 schools" in rejected[0]
     assert any("Figurative language" in p for p in claim_system_prompts)
+
+
+def test_visual_presets_applied_per_style(tmp_path, monkeypatch):
+    from promo_studio import audio, composer
+    from promo_studio.schema import Storyboard
+
+    brand = Brand.load(ROOT / "brands/jugnu")
+    sb_data = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
+    sb_data["scenes"] = [s for s in sb_data["scenes"] if s["type"] != "manim"]
+    sb = Storyboard.model_validate(sb_data)
+
+    mix_calls = []
+    monkeypatch.setattr(
+        audio,
+        "mix",
+        lambda total, voice_clips, whoosh_times, out_wav, **kw: mix_calls.append(kw) or out_wav,
+    )
+
+    built_witty = composer.build(sb, brand, tmp_path / "witty", no_voice=True, safe_zone="full", style="witty")
+    built_story = composer.build(sb, brand, tmp_path / "story", no_voice=True, safe_zone="social", style="story")
+
+    witty_html = (built_witty.project / "index.html").read_text(encoding="utf-8")
+    story_html = (built_story.project / "index.html").read_text(encoding="utf-8")
+
+    assert "style-witty" in witty_html
+    assert "--cap-scale: 1.08;" in witty_html
+    assert "--trans-dur: 0.32s;" in witty_html
+
+    assert "style-story" in story_html
+    assert "--cap-scale: 0.96;" in story_html
+    assert "--trans-dur: 0.6s;" in story_html
+
+    assert built_witty.total < built_story.total
+    assert mix_calls[0]["music_level"] == 0.68
+    assert mix_calls[1]["music_level"] == 0.45
+

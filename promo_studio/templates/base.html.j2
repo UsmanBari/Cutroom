@@ -15,6 +15,7 @@
   --display: "{{ font_display }}", system-ui, sans-serif;
   --body: "{{ font_body }}", system-ui, sans-serif;
   --sl: {{ safe.l }}px; --sr: {{ safe.r }}px; --st: {{ safe.t }}px; --sb: {{ safe.b }}px; --capres: {{ safe.cap }}px;
+  --cap-scale: {{ style.caption_scale if style else 1 }}; --trans-dur: {{ style.transition_dur if style else 0.45 }}s;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: {{ W }}px; height: {{ H }}px; overflow: hidden; background: var(--bg); }
@@ -120,14 +121,17 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
 .whip { position: absolute; top: -10%; bottom: -10%; width: 160%; left: -20%; z-index: 1000; transform: translateX(-110%) skewX(-12deg); }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 990; pointer-events: none; }
 .caps { position: absolute; top: auto; left: var(--sl); right: var(--sr); bottom: var(--sb); height: calc(var(--capres) - 12px); z-index: 900; overflow: visible; }
-.cap { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; width: max-content; max-width: 100%; display: flex; justify-content: center; gap: calc(var(--u)*14); opacity: 0; font: 800 calc(var(--u)*58)/1.1 var(--display); letter-spacing: -0.01em; padding: calc(var(--u)*16) calc(var(--u)*30); border-radius: calc(var(--u)*24);
+.cap { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; width: max-content; max-width: 100%; display: flex; justify-content: center; gap: calc(var(--u)*14); opacity: 0; font: 800 calc(var(--u)*58*var(--cap-scale, 1))/1.1 var(--display); letter-spacing: -0.01em; padding: calc(var(--u)*16) calc(var(--u)*30); border-radius: calc(var(--u)*24);
   background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink); box-shadow: 0 calc(var(--u)*12) calc(var(--u)*36) color-mix(in srgb, var(--ink) 18%, transparent); white-space: nowrap; }
 .cap span { display: inline-block; padding: 0 calc(var(--u)*8); border-radius: calc(var(--u)*12); }
 .on-dark .cap { background: rgba(255,255,255,.96); }
+.style-witty .cap { border: calc(var(--u)*3) solid var(--accent); }
+.style-story .blob { opacity: .45; }
+.style-as_written .blob { opacity: .35; }
 </style>
 </head>
 <body>
-<div id="root" class="{{ fmt }}" data-composition-id="main" data-start="0" data-duration="{{ '%.3f' % total }}" data-width="{{ W }}" data-height="{{ H }}">
+<div id="root" class="{{ fmt }}{% if style %} style-{{ style.id }}{% endif %}" data-composition-id="main" data-start="0" data-duration="{{ '%.3f' % total }}" data-width="{{ W }}" data-height="{{ H }}">
   <div class="bgl clip" data-start="0" data-duration="{{ '%.3f' % total }}" data-track-index="0">
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="dots"></div>
   </div>

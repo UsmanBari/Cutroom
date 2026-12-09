@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 from PIL import Image
 
-from . import audio, manim_scenes, voice
+from . import audio, manim_scenes, styles, voice
 from .schema import SIZES, Brand, Storyboard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -112,6 +112,7 @@ class Built:
 
 
 def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social", style: str | None = None) -> Built:
+    profile = styles.get_style(style or sb.style)
     fmt = sb.format
     W, H = SIZES[fmt]
     proj = out_dir / "project"
@@ -146,21 +147,24 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     # ------------------------------------------------ voice + timing
     vox = sb.voice or brand.voice
+    eff_speed = max(0.7, min(1.4, profile.voice_speed if sb.speed == 1.05 or style is not None else sb.speed))
     if not no_voice and any(sc.narration for sc in sb.scenes):
-        log(f"[voice] synthesizing narration ({vox})")
+        log(f"[voice] synthesizing narration ({vox}, speed={eff_speed:.2f})")
     t = 0.0
     items: list[dict] = []
     voice_clips: list[tuple[float, Path]] = []
     caption_words: list[tuple[str, float, float, int]] = []  # word, start, end, scene index
     for i, sc in enumerate(sb.scenes):
-        line = voice.synth(sc.narration, vox, sb.speed, cache / "voice", brand.pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
+        line = voice.synth(sc.narration, vox, eff_speed, cache / "voice", brand.pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
         if no_voice and sc.narration:  # silent preview: estimate duration from words
-            line.duration = len(sc.narration.split()) / 2.6
+            line.duration = len(sc.narration.split()) / (2.6 * eff_speed)
             line.words = voice._word_times(sc.narration, line.duration)
-        lead = 0.12 if i == 0 else LEAD
-        dur = max(MIN_DUR[sc.type], sc.min_duration, lead + line.duration + GAP)
+        lead = (0.12 if i == 0 else LEAD) * profile.duration_mult
+        gap = GAP * profile.duration_mult
+        min_d = MIN_DUR[sc.type] * profile.duration_mult
+        dur = max(min_d, sc.min_duration, lead + line.duration + gap)
         if sc.type == "cta":
-            dur += END_HOLD
+            dur += END_HOLD * profile.duration_mult
         vo_start = t + lead
         if line.wav:
             voice_clips.append((vo_start, line.wav))
@@ -170,7 +174,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration})
         t += dur
     total = round(t, 3)
-    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}")
+    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}")
 
     # ------------------------------------------------ scene layout
     env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
@@ -185,7 +189,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         s.update(id=f"s{i}", t0=it["t0"], dur=it["dur"], clipdur=it["dur"] + (0 if last else OVERLAP), z=10 + i, track=1 + i, caps=caps)
         avail_h = content_h if caps else full_h
         if typ == "hook":
-            s["fs"] = fit_font(sc.lines, 168 * u, content_w, avail_h * 0.9, lh=1.18, min_fs=36, single_line=True)
+            s["fs"] = fit_font(sc.lines, 168 * u * profile.hook_scale, content_w, avail_h * 0.9, lh=1.18, min_fs=36, single_line=True)
             s["emph_words"] = _emph(sc.emphasis)
         elif typ == "pain":
             s["fs"] = fit_font([sc.title], 92 * u, content_w, 260 * u)
@@ -222,13 +226,15 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         html_parts.append(str(getattr(macros, f"{typ}_html")(s)))
         js = str(getattr(macros, f"{typ}_js")(s))
         # scene entrance (on top of the per-element motion)
-        if i > 0 and sc.transition == "zoom":
-            js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.18, opacity: 0, filter: "blur(14px)" }}, {{ scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.45, ease: "power3.out" }}, {it["t0"]:.3f});'
-            js += f'\n  tl.fromTo(".flash", {{ opacity: 0.55 }}, {{ opacity: 0, duration: 0.35, immediateRender: false }}, {it["t0"]:.3f});'
-        elif i > 0 and sc.transition == "fade":
-            js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.45, ease: "power1.out" }}, {it["t0"]:.3f});'
+        eff_trans = profile.default_transition if (style is not None and sc.transition == "whip" and profile.default_transition != "whip") else sc.transition
+        tdur = profile.transition_dur
+        if i > 0 and eff_trans == "zoom":
+            js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.18, opacity: 0, filter: "blur(14px)" }}, {{ scale: 1, opacity: 1, filter: "blur(0px)", duration: {tdur:.2f}, ease: "power3.out" }}, {it["t0"]:.3f});'
+            js += f'\n  tl.fromTo(".flash", {{ opacity: 0.55 }}, {{ opacity: 0, duration: {tdur * 0.78:.2f}, immediateRender: false }}, {it["t0"]:.3f});'
+        elif i > 0 and eff_trans == "fade":
+            js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {tdur:.2f}, ease: "power1.out" }}, {it["t0"]:.3f});'
         js_parts.append(js)
-        timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3), "narration": sc.narration})
+        timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3), "narration": sc.narration, "transition": eff_trans})
 
     # opaque backgrounds so overlapping clips never show through
     css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type != "manim")
@@ -237,25 +243,35 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     colors = [brand.colors.primary, brand.colors.ink, brand.colors.accent2]
     whips = []
     for i, it in enumerate(items[1:], 1):
-        if it["scene"].transition == "whip":
-            whips.append({"start": it["t0"] - 0.24, "dur": 0.48, "color": colors[len(whips) % 3]})
-    whoosh_times = [it["t0"] for it in items[1:] if it["scene"].transition in ("whip", "zoom")]
+        eff_trans = timeline[i]["transition"]
+        if eff_trans == "whip":
+            whips.append({"start": it["t0"] - profile.transition_dur / 2, "dur": profile.transition_dur, "color": colors[len(whips) % 3]})
+    whoosh_times = [it["t0"] for i, it in enumerate(items[1:], 1) if timeline[i]["transition"] in ("whip", "zoom")]
 
     # ------------------------------------------------ captions
-    cap_html, cap_js = _captions(caption_words, items, brand)
+    cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim, trans_dur=profile.transition_dur)
 
     # ------------------------------------------------ audio
     log("[compose] mixing audio and building project")
     audio_src = ""
     if voice_clips or sb.music != "none":
         music_file = brand.root / "music" / sb.music if sb.music not in ("auto", "none") else None
-        audio.mix(total, voice_clips, whoosh_times, proj / "assets" / "mix.wav", music=sb.music, music_file=music_file)
+        audio.mix(
+            total,
+            voice_clips,
+            whoosh_times,
+            proj / "assets" / "mix.wav",
+            music=sb.music,
+            music_file=music_file,
+            music_level=profile.music_level,
+            duck_to=profile.duck_to,
+        )
         audio_src = "assets/mix.wav"
 
     base = env.get_template("base.html.j2")
     html = base.render(
         fmt=fmt, W=W, H=H, c=brand.colors, fonts=fonts, font_display="Display", font_body="Body",
-        safe=safe, total=total,
+        safe=safe, total=total, style=profile,
         scenes_html=Markup("\n".join(str(h) for h in html_parts)), scenes_js=Markup("\n".join(str(j) for j in js_parts)),
         captions_html=Markup(cap_html), captions_js=Markup(cap_js), whips=whips, audio=audio_src,
     )
@@ -362,7 +378,13 @@ def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _captions(words: list[tuple[str, float, float, int]], items, brand: Brand) -> tuple[str, str]:
+def _captions(
+    words: list[tuple[str, float, float, int]],
+    items,
+    brand: Brand,
+    cap_anim: str = "pop",
+    trans_dur: float = 0.45,
+) -> tuple[str, str]:
     """Group words into 1-3 word chunks; show each chunk while it is spoken, highlight the active word."""
     chunks: list[list[tuple[str, float, float, int]]] = []
     cur: list = []
@@ -376,6 +398,15 @@ def _captions(words: list[tuple[str, float, float, int]], items, brand: Brand) -
         chunks.append(cur)
     html, js = [], []
     c = brand.colors
+    if cap_anim == "fade":
+        enter_from, enter_ease, enter_dur = "{ opacity: 0, y: 8, scale: 0.98 }", "power1.out", 0.16
+    elif cap_anim == "slide":
+        enter_from, enter_ease, enter_dur = "{ opacity: 0, y: 16, scale: 1 }", "power2.out", 0.12
+    else:
+        snappy = trans_dur < 0.4
+        enter_from = "{ opacity: 0, y: 24, scale: 0.90 }"
+        enter_ease = "back.out(2.2)" if snappy else "back.out(2)"
+        enter_dur = 0.09 if snappy else 0.12
     for k, ch in enumerate(chunks):
         start, end = max(0.1, ch[0][1] - 0.02), ch[-1][2] + 0.15
         scene_end = items[ch[0][3]]["t0"] + items[ch[0][3]]["dur"]
@@ -386,7 +417,7 @@ def _captions(words: list[tuple[str, float, float, int]], items, brand: Brand) -
         end = max(end, start + 0.12)
         spans = "".join(f'<span id="c{k}w{j}">{_esc(w[0].strip(",;:"))}</span>' for j, w in enumerate(ch))
         html.append(f'    <div class="cap" id="c{k}">{spans}</div>')
-        js.append(f'  tl.fromTo("#c{k}", {{ opacity: 0, y: 24, scale: 0.92 }}, {{ opacity: 1, y: 0, scale: 1, duration: 0.12, ease: "back.out(2)" }}, {start:.3f});')
+        js.append(f'  tl.fromTo("#c{k}", {enter_from}, {{ opacity: 1, y: 0, scale: 1, duration: {enter_dur:.2f}, ease: "{enter_ease}" }}, {start:.3f});')
         fade = min(0.08, max(0.0, end - start - 0.12))
         if fade > 0.02:
             js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
