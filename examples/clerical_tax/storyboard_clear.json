@@ -1,0 +1,70 @@
+{
+  "title": "Avoiding the Clerical Tax",
+  "format": "portrait",
+  "style": "clear",
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "scenes": [
+    {
+      "narration": "Submissions arrive everywhere. Teams waste time sorting files and chasing missing details.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "hook",
+      "lines": [
+        "Stop sorting",
+        "messy files."
+      ],
+      "emphasis": [
+        "messy files"
+      ]
+    },
+    {
+      "narration": "Before pricing any risk, valuable hours are lost on manual intake work.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "pain",
+      "title": "The clerical tax",
+      "items": [
+        "Sorting emails and PDFs",
+        "Chasing missing details",
+        "Manual intake work"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "Intake evaluates completeness, complexity, and urgency upfront.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "brand",
+      "pre": "Introducing",
+      "tagline": "Avoiding the Clerical Tax routes every commercial submission to the right desk."
+    },
+    {
+      "narration": "Every submission routes to the right desk so simple renewals move without delay.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "manim",
+      "template": "flow",
+      "title": "Smart routing pipeline",
+      "steps": [
+        "Evaluate",
+        "Route",
+        "Underwrite"
+      ],
+      "brief": "",
+      "code": ""
+    },
+    {
+      "narration": "Let your underwriters spend their time actually underwriting.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "cta",
+      "headline": "Underwrite more",
+      "sub": "Let your team focus on risk.",
+      "button": "Learn more",
+      "url": ""
+    }
+  ]
+}

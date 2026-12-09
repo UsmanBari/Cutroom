@@ -45,18 +45,46 @@ npm install
 cp .env.example .env                  # then add a key (Gemini is free)
 ```
 
-For the AI director, put one key in `.env`:
+For the AI director, put one key in `.env` (or bring your own API key in the web app's **Settings** page):
 - `GEMINI_API_KEY`: free at aistudio.google.com/apikey
-- `ANTHROPIC_API_KEY`: Claude
+- `ANTHROPIC_API_KEY`: Claude (`claude-sonnet-5-5` default)
 - `OPENAI_API_KEY` (+ `PROMO_LLM=openai`, optional `OPENAI_BASE_URL`): OpenAI or any compatible API
 
 `PROMO_MODEL` overrides the model.
+
+## Output styles
+
+Pick a style with `--style` on the CLI or the **Style** selector in the web app (`clear` is the default):
+
+| Style | Copy behaviour | Visual & audio feel |
+|---|---|---|
+| `as_written` | Keeps your exact words verbatim, split into scenes (skips copy rewrite) | Calm voice (`1.02x`), cut transitions, softer music |
+| `clear` | Rewrites into plain, direct English | Balanced voice (`1.05x`), whip transitions |
+| `witty` | Rewrites with a punchy hook, short rhythmic lines, and light wordplay | Faster voice (`1.12x`), snappy pacing (`0.88x`), larger hook & captions, energetic music |
+| `story` | Rewrites into a 3-act arc: relatable tension, turn, and resolution | Measured voice (`0.98x`), fade transitions, extra breathing room (`1.08x`) |
+
+Numeric and factual claim checks (`prompts/claims.md`) run on every style—metaphors are allowed in `witty`/`story`, while invented numbers, guarantees, and unstated capabilities are rejected across all styles. In `as_written` mode, a deterministic verbatim check verifies every narration line is a substring of your source text.
+
+To add a fifth style:
+1. Add one `StyleProfile` entry to `STYLES` in `promo_studio/styles.py`.
+2. Add the matching `promo_studio/prompts/style_<id>.md` prompt file. No director changes are needed.
+
+## Bring-your-own API key (Settings page)
+
+Open **Settings** (`/settings`) in the web app to pick a provider (`Gemini`, `Anthropic (Claude)`, `OpenAI-compatible`), adjust the model or base URL, and paste your developer API key.
+- Keys are stored in `localStorage` in your browser only and sent per request via `X-LLM-Key`.
+- The server holds the key in memory only for the duration of the planning job, never writes it to disk/logs/errors, and refuses keys sent over plain HTTP unless the host is `localhost`.
+- If no browser key is sent, Cutroom falls back to the server `.env` key.
+- Provider defaults live in one place: `promo_studio/config.py`.
 
 ## Use
 
 ```bash
 # Full auto: content -> video
 python -m promo_studio make --brand brands/jugnu --content examples/jugnu/content.md --duration 35 --out out/jugnu
+
+# Plan with a specific style (as_written | clear | witty | story)
+python -m promo_studio make --brand brands/jugnu --content examples/jugnu/content.md --style witty --duration 35 --out out/jugnu
 
 # Plan only (review or edit the storyboard first)
 python -m promo_studio plan --brand brands/jugnu --content examples/jugnu/content.md --out out/jugnu
@@ -70,6 +98,7 @@ Useful flags:
 | Flag | What it does |
 |---|---|
 | `--format portrait\|landscape\|square` | 9:16 Reels/Shorts, 16:9 YouTube/LinkedIn, 1:1 feed |
+| `--style as_written\|clear\|witty\|story` | copy rewrite + visual/pacing preset (default `clear`) |
 | `--safe-zone social\|full` | `social` keeps text clear of app UI. `full` uses more of the frame (LinkedIn, website, ads) |
 | `--quality draft\|looks\|delivery` | faster previews, or higher quality |
 | `--no-voice` | silent preview, with timing estimated from the words |
@@ -131,8 +160,10 @@ To add a scene type:
 
 | File | Job |
 |---|---|
+| `promo_studio/config.py` | central LLM provider defaults (`PROVIDER_DEFAULTS`) |
+| `promo_studio/styles.py` | output style registry (`StyleProfile`: copy prompts + visual/audio presets) |
 | `promo_studio/schema.py` | Storyboard + Brand models (the contract between the LLM and the renderer) |
-| `promo_studio/director.py` | LLM director: draft → validate → fact check → critic → fix |
+| `promo_studio/director.py` | LLM director: copy rewrite → draft → validate → verbatim/fact/claim check → critic → fix |
 | `promo_studio/voice.py` | Kokoro TTS, durations, word timings |
 | `promo_studio/manim_scenes.py` | Manim flow template + custom coder agent with a repair loop |
 | `promo_studio/composer.py` | timing, layout maths, camera moves, captions, transitions → HyperFrames project |

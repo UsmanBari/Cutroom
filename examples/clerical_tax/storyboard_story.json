@@ -1,0 +1,89 @@
+{
+  "title": "Avoiding the Clerical Tax",
+  "format": "portrait",
+  "style": "story",
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "scenes": [
+    {
+      "narration": "Endless emails and scattered PDFs slow down your team.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "hook",
+      "lines": [
+        "Endless emails.",
+        "Scattered PDFs."
+      ],
+      "emphasis": [
+        "Endless emails",
+        "Scattered PDFs"
+      ]
+    },
+    {
+      "narration": "Teams pay a heavy clerical tax sorting files before pricing risk.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "pain",
+      "title": "The clerical tax",
+      "items": [
+        "Sorting messy files",
+        "Chasing missing details"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "Intake evaluates completeness, complexity, and urgency upfront.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "manim",
+      "template": "flow",
+      "title": "Smart intake pipeline",
+      "steps": [
+        "Completeness",
+        "Complexity",
+        "Urgency"
+      ],
+      "brief": "",
+      "code": ""
+    },
+    {
+      "narration": "Every submission routes to the right desk so renewals move without delay.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "features",
+      "title": "Workflow routing",
+      "items": [
+        {
+          "icon": "check",
+          "title": "Right desk",
+          "text": "Every submission gets routed."
+        },
+        {
+          "icon": "clock",
+          "title": "Clean renewals",
+          "text": "Simple renewals move without delay."
+        }
+      ]
+    },
+    {
+      "narration": "Avoid the clerical tax and get back to underwriting.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Avoid the clerical tax and get back to underwriting."
+    },
+    {
+      "narration": "Stop sorting attachments and let your team focus on underwriting.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "cta",
+      "headline": "Focus on risk",
+      "sub": "Let your underwriters finally spend their time underwriting.",
+      "button": "Get started",
+      "url": ""
+    }
+  ]
+}

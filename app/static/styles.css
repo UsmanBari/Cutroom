@@ -269,6 +269,9 @@ textarea {
 
 .seg {
   display: inline-flex;
+  align-self: flex-start;
+  width: fit-content;
+  flex-wrap: wrap;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--paper);

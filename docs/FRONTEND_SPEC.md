@@ -37,8 +37,11 @@ data/
 | GET | `/api/brands` | list brands (id, name, colors, logo url, screens with descriptions) |
 | POST | `/api/brands` | create/update a brand (multipart: `brand` JSON + `logo` + `screens[]` + per-screen description and focus box) |
 | GET | `/api/voices` | Kokoro voice ids with a friendly label |
-| POST | `/api/plan` | `{brand_id, content, duration, format}` → job. Runs the director only and returns `storyboard` |
-| POST | `/api/render` | `{brand_id, storyboard}` → job. Validates with `Storyboard.model_validate` first and returns 422 with field errors |
+| POST | `/api/plan` | `{brand_id, content, duration, format, style}` (+ optional `X-LLM-Key`, `X-LLM-Provider`, `X-LLM-Model`, `X-LLM-Base-Url` headers) → job |
+| POST | `/api/render` | `{brand_id, storyboard, safe_zone, style, llm_provider, llm_model}` → job. Validates with `Storyboard.model_validate` first and returns 422 with field errors |
+| GET | `/api/styles` | style registry (`as_written`, `clear`, `witty`, `story`) with descriptions |
+| GET | `/api/llm/defaults` | central provider defaults from `promo_studio/config.py` |
+| POST | `/api/llm/test` | test a browser-supplied API key (`X-LLM-Key` header; refused over plain HTTP unless localhost) |
 | GET | `/api/jobs/{id}` | `{state, progress, queue_position, storyboard?, video_id?, error?}` (the UI polls every 1 s) |
 | GET | `/api/videos` | library, newest first |
 | GET | `/api/videos/{id}` | meta + storyboard |
@@ -137,6 +140,10 @@ features `#B7791F`, chart `#2B6CB0`, cta `#BE185D`.
   audience, approved facts (one per line), pronunciation pairs (word → IPA, with a "Hear it" button
   that calls `/api/tts-preview`).
 - Screens: upload several; each gets a description field and the same drag-to-draw focus box.
+
+### Settings (`/settings`)
+- Provider (`Gemini`, `Anthropic (Claude)`, `OpenAI-compatible` with base URL), editable model prefilled from `promo_studio/config.py` (`claude-sonnet-5-5` for Anthropic), password API key field (stored only in browser `localStorage`, never echoed back), **Test key** button, and plain-English note explaining that a developer console API key is required (not a Claude Pro or ChatGPT Plus subscription).
+- Chosen style and `provider / model` are shown on the job/preview card, in `/library`, and chosen style is shown on `/v/{id}`.
 
 ### Library (`/library`)
 - A list, not a card grid: thumbnail (9:16 crop), title, brand, length, date, Copy link, Download.

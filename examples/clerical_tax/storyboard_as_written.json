@@ -1,0 +1,90 @@
+{
+  "title": "Avoiding the Clerical Tax",
+  "format": "portrait",
+  "style": "as_written",
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "scenes": [
+    {
+      "narration": "Underwriting submissions arrive in emails, PDFs, spreadsheets, and scanned attachments.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "hook",
+      "lines": [
+        "avoiding the",
+        "clerical tax"
+      ],
+      "emphasis": [
+        "clerical tax"
+      ]
+    },
+    {
+      "narration": "Teams pay a clerical tax sorting files and chasing missing details before pricing a risk.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "pain",
+      "title": "the clerical tax",
+      "items": [
+        "sorting files",
+        "chasing missing details",
+        "before pricing a risk"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Avoiding the Clerical Tax"
+    },
+    {
+      "narration": "When intake evaluates completeness, complexity, and urgency upfront, every submission gets routed to the right desk.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "manim",
+      "template": "flow",
+      "title": "smart intake",
+      "steps": [
+        "evaluate completeness",
+        "check complexity",
+        "assess urgency",
+        "route submission"
+      ],
+      "brief": "",
+      "code": ""
+    },
+    {
+      "narration": "Simple renewals move without delay, and underwriters spend their time underwriting.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "features",
+      "title": "underwrite without delay",
+      "items": [
+        {
+          "icon": "bolt",
+          "title": "simple renewals",
+          "text": "move without delay"
+        },
+        {
+          "icon": "check",
+          "title": "underwriters",
+          "text": "spend their time underwriting"
+        }
+      ]
+    },
+    {
+      "narration": "",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "cta",
+      "headline": "avoiding the clerical tax",
+      "sub": "let underwriters spend their time underwriting.",
+      "button": "learn more",
+      "url": ""
+    }
+  ]
+}

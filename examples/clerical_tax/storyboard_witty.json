@@ -1,0 +1,90 @@
+{
+  "title": "Avoiding the Clerical Tax",
+  "format": "portrait",
+  "style": "witty",
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "scenes": [
+    {
+      "narration": "Stop paying the clerical tax.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "hook",
+      "lines": [
+        "Stop paying",
+        "the clerical tax."
+      ],
+      "emphasis": [
+        "clerical tax"
+      ]
+    },
+    {
+      "narration": "Teams waste hours chasing missing details across endless emails and spreadsheets.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "pain",
+      "title": "Submission chaos",
+      "items": [
+        "Scattered emails and PDFs",
+        "Chasing missing details",
+        "Stuck before pricing risk"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Evaluate completeness and route every submission."
+    },
+    {
+      "narration": "Intake evaluates completeness, complexity, and urgency upfront.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "manim",
+      "template": "flow",
+      "title": "Intake pipeline",
+      "steps": [
+        "Evaluate completeness",
+        "Check complexity",
+        "Assess urgency",
+        "Route submission"
+      ],
+      "brief": "",
+      "code": ""
+    },
+    {
+      "narration": "Every submission routes to the right desk so underwriters focus on underwriting.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "features",
+      "title": "Seamless routing",
+      "items": [
+        {
+          "icon": "target",
+          "title": "Right desk",
+          "text": "Every submission goes where it belongs"
+        },
+        {
+          "icon": "bolt",
+          "title": "Clear renewals",
+          "text": "Simple policies move without delay"
+        }
+      ]
+    },
+    {
+      "narration": "Stop paying the clerical tax today.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "type": "cta",
+      "headline": "Ready to stop paying the clerical tax?",
+      "sub": "Evaluate completeness and route every submission.",
+      "button": "Get started",
+      "url": ""
+    }
+  ]
+}

@@ -200,6 +200,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             s["fs"] = fit_font([txt], 300 * u, content_w, 420 * u)
         elif typ == "brand":
             s["logo"] = logo_src
+            s["brand_name"] = brand.name
         elif typ == "features":
             s["fs"] = fit_font([sc.title], 86 * u, content_w, 220 * u)
             s["icons"] = {k: _svg(v) for k, v in ICONS.items()}

@@ -1,0 +1,30 @@
+{
+  "name": "Avoiding the Clerical Tax",
+  "url": "",
+  "theme": "light",
+  "colors": {
+    "bg": "#F7F9FA",
+    "bg2": "#E6EBEF",
+    "ink": "#16202C",
+    "muted": "#5A6675",
+    "primary": "#2B6CB0",
+    "accent": "#8BD450",
+    "accent2": "#0E7490",
+    "card": "#FFFFFF",
+    "danger": "#C2410C"
+  },
+  "font_display": "outfit",
+  "font_body": "inter",
+  "logo": "logo.png",
+  "voice": "am_michael",
+  "tone": "Clear, grounded, practical English for commercial underwriting leaders.",
+  "audience": "Commercial insurance underwriting teams and operations leads.",
+  "facts": [
+    "Underwriting submissions arrive in emails, PDFs, spreadsheets, and scanned attachments.",
+    "Teams pay a clerical tax sorting files and chasing missing details before pricing a risk.",
+    "Intake evaluates completeness, complexity, and urgency upfront.",
+    "Every submission gets routed to the right desk.",
+    "Simple renewals move without delay, and underwriters spend their time underwriting."
+  ],
+  "screens": {}
+}

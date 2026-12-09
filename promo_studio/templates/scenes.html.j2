@@ -71,7 +71,7 @@
 {% macro brand_html(s) -%}
 {{ open(s) }}
   {% if s.pre %}<div class="pre">{{ s.pre }}</div>{% endif %}
-  <div class="logo-wrap"><div class="ring"></div><div class="ring r2"></div><img class="logo" src="{{ s.logo }}" alt="" /></div>
+  <div class="logo-wrap"><div class="ring"></div><div class="ring r2"></div>{% if s.logo %}<img class="logo" src="{{ s.logo }}" alt="" />{% else %}<div class="disp" style="font-size: 96px; font-weight: 800; position: relative; z-index: 2;">{{ s.brand_name }}</div>{% endif %}</div>
   {% if s.tagline %}<div class="tag">{{ words(s.tagline) }}</div>{% endif %}
 </div>
 {%- endmacro %}
@@ -161,7 +161,7 @@
 {# ================================================================ CTA #}
 {% macro cta_html(s) -%}
 {{ open(s) }}
-  <img class="logo" src="{{ s.logo }}" alt="" />
+  {% if s.logo %}<img class="logo" src="{{ s.logo }}" alt="" />{% endif %}
   <h2 class="disp" style="font-size: {{ s.fs }}px">{{ words_hl(s.headline, s.emph_words) }}</h2>
   {% if s.sub %}<div class="sub">{{ s.sub }}</div>{% endif %}
   {% if s.button %}<div class="btn">{{ s.button }}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>{% endif %}

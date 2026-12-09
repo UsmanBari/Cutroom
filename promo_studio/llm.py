@@ -144,7 +144,7 @@ def complete(
         if prov == "anthropic":
             import anthropic
 
-            client = anthropic.Anthropic(api_key=resolved.api_key, timeout=60.0)
+            client = anthropic.Anthropic(api_key=resolved.api_key, timeout=120.0)
             content: list = []
             for img in images:
                 content.append({
@@ -170,7 +170,7 @@ def complete(
             base_url = resolved.base_url
             if prov == "gemini":
                 base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-            client = OpenAI(api_key=resolved.api_key, base_url=base_url or None, timeout=60.0)
+            client = OpenAI(api_key=resolved.api_key, base_url=base_url or None, timeout=120.0)
             parts: list = [{"type": "text", "text": user}]
             for img in images:
                 mime = "image/jpeg" if img.suffix.lower() in (".jpg", ".jpeg") else "image/png"
@@ -191,7 +191,7 @@ def complete(
 
 def test_key(config: LLMConfig) -> dict[str, object]:
     resolved = resolve_config(config)
-    complete("Reply with OK.", "ping", max_tokens=16, config=resolved)
+    complete("Reply with OK.", "ping", max_tokens=128, config=resolved)
     return {"ok": True, "provider": resolved.provider, "model": resolved.model}
 
 
