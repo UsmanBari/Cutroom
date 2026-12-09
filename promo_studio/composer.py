@@ -60,12 +60,24 @@ def _svg(inner: str) -> str:
     return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">{inner}</svg>'
 
 
-def fit_font(lines: list[str], max_fs: float, width: float, max_h: float, lh: float = 1.06, min_fs: float = 40) -> int:
-    """Largest font size where the longest word fits and the wrapped block fits max_h."""
+def fit_font(
+    lines: list[str],
+    max_fs: float,
+    width: float,
+    max_h: float,
+    lh: float = 1.06,
+    min_fs: float = 40,
+    single_line: bool = False,
+) -> int:
+    """Largest font size where text fits within width and max_h."""
     fs = max_fs
     words = [w for l in lines for w in l.split()] or [""]
     while fs > min_fs:
-        if max(len(w) for w in words) * CHAR_W * fs <= width * 0.98:
+        if single_line:
+            longest = max((len(l) for l in lines), default=0)
+            if longest * CHAR_W * fs <= width * 0.92 and len(lines) * fs * lh <= max_h:
+                return int(fs)
+        elif max(len(w) for w in words) * CHAR_W * fs <= width * 0.98:
             rows = 0
             for l in lines:
                 # greedy wrap
@@ -173,7 +185,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         s.update(id=f"s{i}", t0=it["t0"], dur=it["dur"], clipdur=it["dur"] + (0 if last else OVERLAP), z=10 + i, track=1 + i, caps=caps)
         avail_h = content_h if caps else full_h
         if typ == "hook":
-            s["fs"] = fit_font(sc.lines, 168 * u, content_w, avail_h * 0.9)
+            s["fs"] = fit_font(sc.lines, 168 * u, content_w, avail_h * 0.9, lh=1.18, min_fs=36, single_line=True)
             s["emph_words"] = _emph(sc.emphasis)
         elif typ == "pain":
             s["fs"] = fit_font([sc.title], 92 * u, content_w, 260 * u)

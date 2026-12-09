@@ -47,3 +47,12 @@ def test_schema_rejects_missing_cta():
     except ValidationError:
         return
     raise AssertionError("storyboard without a CTA should be invalid")
+
+
+def test_fit_font_single_line_shrinks_long_hook():
+    from promo_studio.composer import CHAR_W, fit_font
+
+    lines = ["Still marking past papers", "by hand?"]
+    fs = fit_font(lines, 168, 768, 864, lh=1.18, min_fs=36, single_line=True)
+    assert fs < 100
+    assert max(len(l) for l in lines) * CHAR_W * fs <= 768 * 0.92 + 1e-6
