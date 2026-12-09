@@ -116,30 +116,36 @@ def _check_verbatim(sb: Storyboard, source: str) -> list[str]:
     return problems
 
 
+def _canon_num(raw: str) -> str:
+    s = raw.replace(",", "")
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s
+
+
 def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE,
           intensity: str = styles.DEFAULT_INTENSITY) -> list[str]:
     """Deterministic checks that an LLM cannot be trusted to do alone."""
     problems: list[str] = []
     inten = styles.get_intensity(intensity)
     allowed = source + "\n" + "\n".join(brand.facts)
-    allowed_nums = {n.replace(",", "") for n in _NUM.findall(allowed)}
-    norm_allowed = {a.rstrip("0").rstrip(".") for a in allowed_nums}
+    norm_allowed = {_canon_num(n) for n in _NUM.findall(allowed)}
 
     for t in (getattr(sb, "rail", []) or []):
         for n in _NUM.findall(t):
-            if n.replace(",", "").rstrip("0").rstrip(".") not in norm_allowed:
+            if _canon_num(n) not in norm_allowed:
                 problems.append(f'Number "{n}" in rail "{t[:40]}" is not in the source content.')
 
     for idx, s in enumerate(sb.scenes, 1):
         # Narration is ALWAYS strictly checked for invented numbers regardless of illustrative flag.
         for n in _NUM.findall(s.narration):
-            if n.replace(",", "").rstrip("0").rstrip(".") not in norm_allowed:
+            if _canon_num(n) not in norm_allowed:
                 problems.append(f'Number "{n}" in scene {idx} narration "{s.narration[:60]}" is not in the source content. Remove it or use a real one.')
         is_illus = bool(getattr(s, "illustrative", False)) and s.type in ("ui", "chaos")
         if not is_illus:
             for t in _scene_on_screen_texts(s):
                 for n in _NUM.findall(t):
-                    if n.replace(",", "").rstrip("0").rstrip(".") not in norm_allowed:
+                    if _canon_num(n) not in norm_allowed:
                         hint = " or mark illustrative=true" if s.type in ("ui", "chaos") else ""
                         problems.append(f'Number "{n}" in scene {idx} ({s.type}) "{t[:50]}" is not in the source content{hint}.')
 

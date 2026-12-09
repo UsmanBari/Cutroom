@@ -50,7 +50,7 @@ body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: anti
     linear-gradient(to bottom, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
   background-size: 100% 100%, calc(var(--u)*64) calc(var(--u)*64), calc(var(--u)*64) calc(var(--u)*64);
 }
-.intensity-cinematic .scene > * { position: relative; z-index: 2; }
+.intensity-cinematic .scene > :not(.sample-tag) { position: relative; z-index: 2; }
 .theme-light.intensity-cinematic .vignette { background: radial-gradient(ellipse at 50% 48%, transparent 58%, color-mix(in srgb, var(--ink) 10%, transparent) 100%); }
 .theme-dark .blob { opacity: .42; }
 .progress { position: absolute; left: 0; top: 0; height: calc(var(--u) * 8); width: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); transform-origin: 0 50%; z-index: 950; }
@@ -227,18 +227,20 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
 .statement-sub { margin-top: calc(var(--u)*28); font: 500 calc(var(--u)*32)/1.35 var(--body); color: var(--muted); max-width: calc(var(--u)*920); }
 
 /* chapter HUD & progress rail */
-.hud { position: absolute; left: var(--sl); right: var(--sr); bottom: var(--sb); height: calc(var(--u)*54);
-  display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*28);
+.hud { position: absolute; top: auto; left: var(--sl); right: var(--sr); bottom: var(--sb); height: calc(var(--u)*54);
+  display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*24); padding: 0 calc(var(--u)*20);
+  border-radius: calc(var(--u)*14); background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: calc(var(--u)*1.5) solid color-mix(in srgb, var(--ink) 14%, transparent);
   font: 500 calc(var(--u)*20)/1 var(--mono); color: var(--muted); z-index: 910; pointer-events: none; }
 .hud-ch { display: inline-flex; align-items: center; gap: calc(var(--u)*10); white-space: nowrap; }
 .hud-num { color: var(--accent); font-weight: 600; }
 .hud-slash { opacity: .45; }
-.hud-label { color: var(--ink); opacity: .88; }
-.hud-rail { position: relative; flex: 1; max-width: calc(var(--u)*620); height: calc(var(--u)*24); display: flex; align-items: center; justify-content: space-between; }
-.hud-track { position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--u)*2); background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.hud-fill { position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--u)*2); background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
-.hud-head { position: absolute; left: 0%; top: 50%; width: calc(var(--u)*10); height: calc(var(--u)*10); border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); box-shadow: 0 0 calc(var(--u)*10) var(--accent); }
-.hud-m { position: relative; z-index: 2; font-size: calc(var(--u)*14); letter-spacing: .06em; padding: 0 calc(var(--u)*8); background: var(--bg); color: var(--muted); }
+.hud-label { color: var(--ink); opacity: .92; }
+.hud-rail { position: relative; flex: 1; max-width: calc(var(--u)*580); height: calc(var(--u)*28); display: flex; align-items: flex-start; justify-content: space-between; }
+.hud-track { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*5); height: calc(var(--u)*2); background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.hud-fill { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*5); height: calc(var(--u)*2); background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+.hud-head { position: absolute; left: 0%; bottom: calc(var(--u)*1); width: calc(var(--u)*10); height: calc(var(--u)*10); border-radius: 50%; background: var(--accent); transform: translateX(-50%); box-shadow: 0 0 calc(var(--u)*10) var(--accent); }
+.hud-m { position: relative; z-index: 2; font-size: calc(var(--u)*13); letter-spacing: .06em; color: var(--muted); }
 
 /* landscape adjustments */
 .landscape .screen { flex-direction: row; justify-content: center; gap: calc(var(--u)*80); text-align: left; }

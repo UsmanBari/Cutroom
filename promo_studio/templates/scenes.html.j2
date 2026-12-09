@@ -341,7 +341,7 @@
     {% if s.resolve == "grid" %}
       tl.to("#{{ s.id }}_ch{{ loop.index0 }}", { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.75, ease: "power3.inOut" }, {{ '%.3f' % set_at }});
     {% elif s.resolve == "collapse" %}
-      tl.to("#{{ s.id }}_ch{{ loop.index0 }}", { x: 0, y: 0, rotation: 0, scale: {{ 0.35 if s.title else 0.72 }}, opacity: {{ 0.2 if s.title else 0.9 }}, duration: 0.75, ease: "power3.in" }, {{ '%.3f' % set_at }});
+      tl.to("#{{ s.id }}_ch{{ loop.index0 }}", { x: 0, y: 0, rotation: 0, scale: {{ 0.85 if s.title else 0.92 }}, opacity: {{ 0.82 if s.title else 0.95 }}, duration: 0.75, ease: "power3.inOut" }, {{ '%.3f' % set_at }});
     {% else %}
       tl.to("#{{ s.id }}_ch{{ loop.index0 }}", { x: {{ (ch.dx * 0.65)|round(1) }}, y: {{ (ch.dy * 0.65)|round(1) }}, duration: {{ '%.2f' % (s.clipdur * 0.7) }}, ease: "sine.inOut" }, {{ '%.3f' % (s.t0 + 0.5) }});
     {% endif %}

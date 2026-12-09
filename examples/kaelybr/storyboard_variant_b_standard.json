@@ -1,0 +1,121 @@
+{
+  "title": "Kaelybr — Anyone can claim it. Prove it.",
+  "format": "landscape",
+  "style": "witty",
+  "intensity": "standard",
+  "fps": null,
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": [
+    "HOOK",
+    "PROBLEM",
+    "PROOF",
+    "CTA"
+  ],
+  "scenes": [
+    {
+      "narration": "Your AI assistant just promised to check a balance it cannot access.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the polite failure",
+      "type": "hook",
+      "lines": [
+        "AI assistants lie.",
+        "Politely."
+      ],
+      "emphasis": [
+        "lie.",
+        "Politely."
+      ]
+    },
+    {
+      "narration": "On paper, every candidate looks ready to build with AI.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the resume trap",
+      "type": "pain",
+      "title": "Credentials beat capability?",
+      "items": [
+        "Shiny degrees on paper",
+        "Untested prompt habits",
+        "Blind faith in resumes"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "Kaelybr replaces empty claims with actual demonstrated performance.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the fix",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Stop reading resumes. Start testing."
+    },
+    {
+      "narration": "Candidates build a precise context bundle of goals, facts, and assumptions.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "context lab",
+      "type": "ui",
+      "title": "Context Lab challenge",
+      "illustrative": false,
+      "surface": "dark",
+      "components": [
+        {
+          "kind": "fields",
+          "title": "Session Specs",
+          "status": "Active",
+          "rows": [
+            {
+              "label": "Duration",
+              "value": "120 minutes",
+              "badge": "3 rounds",
+              "tone": "default"
+            },
+            {
+              "label": "Word limit",
+              "value": "500 words",
+              "badge": "",
+              "tone": "ok"
+            },
+            {
+              "label": "Token cap",
+              "value": "50,000 tokens",
+              "badge": "",
+              "tone": "ok"
+            }
+          ]
+        }
+      ],
+      "connections": [],
+      "active": 0
+    },
+    {
+      "narration": "Assistant Nova faces hidden tests while an Oracle checks the receipts.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "hidden tests",
+      "type": "stat",
+      "value": 120.0,
+      "decimals": 0,
+      "prefix": "",
+      "suffix": " min",
+      "label": "Session length across 3 rigorous rounds",
+      "kicker": "Context Lab"
+    },
+    {
+      "narration": "Anyone can claim it. Prove it with Kaelybr.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "proof",
+      "type": "cta",
+      "headline": "Claim versus proof",
+      "sub": "Anyone can claim it. Prove it.",
+      "button": "Start testing",
+      "url": "kaelybr.com"
+    }
+  ]
+}

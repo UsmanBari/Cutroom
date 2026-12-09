@@ -1,0 +1,147 @@
+{
+  "title": "Kaelybr Narrative Arc",
+  "format": "landscape",
+  "style": "story",
+  "intensity": "cinematic",
+  "fps": 60,
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": [
+    "FAILURE",
+    "CLAIM",
+    "CHALLENGE",
+    "PROOF"
+  ],
+  "scenes": [
+    {
+      "narration": "An assistant promises to check your balance, even when it has zero account access.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the polite failure",
+      "type": "hook",
+      "lines": [
+        "Polite.",
+        "Helpful.",
+        "Completely blind."
+      ],
+      "emphasis": [
+        "Completely blind."
+      ]
+    },
+    {
+      "narration": "On paper every team looks ready for AI. Credentials alone prove nothing about actual execution.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "credentials",
+      "type": "pain",
+      "title": "Credentials vs reality",
+      "items": [
+        "On paper every team looks ready",
+        "Credentials prove nothing",
+        "Zero execution verification"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "Kaelybr measures true performance through a 120 minute context engineering challenge across three rounds.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the turn",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Anyone can claim it. Prove it."
+    },
+    {
+      "narration": "Candidates build a structured bundle within 500 words and 50,000 tokens, handing it to Nova.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "challenge",
+      "type": "ui",
+      "title": "Context Lab session",
+      "illustrative": true,
+      "surface": "dark",
+      "components": [
+        {
+          "kind": "fields",
+          "title": "Challenge parameters",
+          "status": "active",
+          "rows": [
+            {
+              "label": "Session",
+              "value": "120 minutes",
+              "badge": "",
+              "tone": "default"
+            },
+            {
+              "label": "Rounds",
+              "value": "3 rounds",
+              "badge": "",
+              "tone": "default"
+            },
+            {
+              "label": "Word limit",
+              "value": "500 words",
+              "badge": "",
+              "tone": "default"
+            },
+            {
+              "label": "Token limit",
+              "value": "50,000 tokens",
+              "badge": "",
+              "tone": "default"
+            }
+          ]
+        },
+        {
+          "kind": "chat",
+          "title": "Nova assistant",
+          "messages": [
+            {
+              "role": "user",
+              "text": "Context bundle handed to Nova",
+              "tag": "bundle"
+            }
+          ],
+          "floating_tags": []
+        }
+      ],
+      "connections": [
+        [
+          0,
+          1
+        ]
+      ],
+      "active": 0
+    },
+    {
+      "narration": "Nova faces hidden questions while an Oracle answers strictly from sealed source documents.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "proof",
+      "type": "chaos",
+      "title": "Hidden validation",
+      "labels": [
+        "Hidden questions",
+        "Sealed sources",
+        "Oracle grounding",
+        "Source limits"
+      ],
+      "resolve": "grid",
+      "illustrative": true
+    },
+    {
+      "narration": "Claim versus proof. Can you actually work with AI?",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "resolution",
+      "type": "statement",
+      "text": "Can you actually work with AI?",
+      "highlight": "work with AI",
+      "sub": "Claim versus proof",
+      "brackets": true
+    }
+  ]
+}
