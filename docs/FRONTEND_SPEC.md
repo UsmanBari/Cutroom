@@ -145,6 +145,12 @@ features `#B7791F`, chart `#2B6CB0`, cta `#BE185D`.
 - Provider (`Gemini`, `Anthropic (Claude)`, `OpenAI-compatible` with base URL), editable model prefilled from `promo_studio/config.py` (`claude-sonnet-5-5` for Anthropic), password API key field (stored only in browser `localStorage`, never echoed back), **Test key** button, and plain-English note explaining that a developer console API key is required (not a Claude Pro or ChatGPT Plus subscription).
 - Chosen style and `provider / model` are shown on the job/preview card, in `/library`, and chosen style is shown on `/v/{id}`.
 
+### Controls on Make a video
+- **Posting to**: `Reels / TikTok / Shorts` (`social`) or `WhatsApp / LinkedIn / website` (`full`).
+- **Style**: `As written`, `Clear`, `Witty`, `Story` with plain one-line descriptions.
+- **Intensity**: `Calm`, `Standard`, `Cinematic` with plain one-line descriptions, paired with **Frame rate** (`Auto`, `30 fps`, `60 fps`) — shows a plain note whenever 60 fps is active ("60 fps is smoother, but renders take about twice as long.").
+- Chosen style, intensity, frame rate, and `provider / model` are shown on the preview/job badges, `/library`, and `/v/{id}`.
+
 ### Library (`/library`)
 - A list, not a card grid: thumbnail (9:16 crop), title, brand, length, date, Copy link, Download.
 

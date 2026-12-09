@@ -227,3 +227,98 @@ def test_visual_presets_applied_per_style(tmp_path, monkeypatch):
     assert mix_calls[0]["music_level"] == 0.68
     assert mix_calls[1]["music_level"] == 0.45
 
+
+def test_intensity_profiles_and_fps_resolution():
+    from promo_studio import composer, schema
+
+    assert styles.DEFAULT_INTENSITY == "standard"
+    assert set(styles.INTENSITIES.keys()) == {"calm", "standard", "cinematic"}
+    assert styles.get_intensity("calm").atmosphere == "off"
+    assert styles.get_intensity("calm").kinetic_effects == ("reveal", "strike")
+    assert styles.get_intensity("cinematic").fps == 60
+    assert styles.combine("witty", "standard") == styles.get_style("witty")
+
+    calm_witty = styles.combine("witty", "calm")
+    assert calm_witty.duration_mult > styles.get_style("witty").duration_mult
+    assert calm_witty.music_level < styles.get_style("witty").music_level
+
+    sb_cin = schema.Storyboard(
+        title="Test",
+        intensity="cinematic",
+        scenes=[
+            schema.KineticScene(text="CONTEXT", effect="split"),
+            schema.ChaosScene(labels=["a", "b", "c"], resolve="grid"),
+            schema.StatementScene(text="Prove it?"),
+        ],
+    )
+    assert composer.resolve_fps(sb_cin) == 60
+    assert composer.resolve_fps(sb_cin, fps=30) == 30
+
+
+def test_new_scenes_schema_and_illustrative_rule(tmp_path):
+    from pydantic import ValidationError
+    from promo_studio import composer, schema
+
+    brand = Brand.load(ROOT / "brands/jugnu")
+    source = "Teachers check exams in 3 rounds with 500 words max."
+
+    # Invents 98% inside UI mockup WITHOUT illustrative=True -> rejected
+    sb_unmarked = schema.Storyboard(
+        title="Mock",
+        format="landscape",
+        intensity="cinematic",
+        chapter_hud=True,
+        rail=["CLAIM", "PROOF"],
+        scenes=[
+            schema.KineticScene(text="CLAIM", effect="outline", chapter="the claim"),
+            schema.UIScene(
+                title="Extraction",
+                illustrative=False,
+                chapter="the proof",
+                components=[
+                    schema.UIFields(
+                        title="Check",
+                        rows=[schema.UIFieldRow(label="Carrier", value="Acme", badge="98%", tone="ok")],
+                    )
+                ],
+                narration="Teachers check exams with clear criteria.",
+            ),
+            schema.ChaosScene(labels=["doc one", "doc two", "doc three"], resolve="grid", narration="Inputs settle in order.", chapter="the proof"),
+            schema.StatementScene(text="Can you prove it?", highlight="prove it", narration="Can you prove it?", chapter="close"),
+        ],
+    )
+    probs = director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic")
+    assert any("98" in p and "illustrative" in p for p in probs)
+
+    # Marking illustrative=True allows mockup sample number & renders sample data badge + HUD
+    sb_unmarked.scenes[1].illustrative = True
+    assert director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic") == []
+
+    # Calm intensity forbids outline kinetic + chapter_hud
+    sb_unmarked.chapter_hud = True
+    calm_probs = director.check(sb_unmarked, brand, source, duration=10, intensity="calm")
+    assert any("outline" in p for p in calm_probs)
+    assert any("chapter_hud" in p for p in calm_probs)
+
+    # Composer renders both HUD on (cinematic) and HUD off (calm) cleanly
+    built_cin = composer.build(sb_unmarked, brand, tmp_path / "cin", no_voice=True, safe_zone="full", intensity="cinematic")
+    html_cin = (built_cin.project / "index.html").read_text(encoding="utf-8")
+    assert "hud-ch" in html_cin and "sample data" in html_cin and 'data-fps="60"' in html_cin
+
+    sb_unmarked.chapter_hud = False
+    sb_unmarked.scenes[0].effect = "reveal"
+    built_calm = composer.build(sb_unmarked, brand, tmp_path / "calm", no_voice=True, safe_zone="social", intensity="calm")
+    html_calm = (built_calm.project / "index.html").read_text(encoding="utf-8")
+    assert 'class="hud-ch"' not in html_calm and 'data-fps="30"' in html_calm
+
+    # Schema rejects >4 UI components or statement without text
+    with pytest.raises(ValidationError):
+        schema.UIScene(components=[
+            schema.UIChips(tags=["a", "b"]),
+            schema.UIChips(tags=["c", "d"]),
+            schema.UIChips(tags=["e", "f"]),
+            schema.UIChips(tags=["g", "h"]),
+            schema.UIChips(tags=["i", "j"]),
+        ])
+
+
