@@ -82,7 +82,10 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     assert bad_resp.status_code == 422
     assert "detail" in bad_resp.json()
 
+    seen_safe_zones = []
+
     def fake_build(sb, brand, out_dir, log=print, no_voice=False, safe_zone="social"):
+        seen_safe_zones.append(safe_zone)
         log("[voice] fake")
         log("[manim] fake")
         log("[compose] fake")
@@ -108,18 +111,20 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     monkeypatch.setattr(composer, "contact_sheet", fake_sheet)
     monkeypatch.setattr("app.jobs._make_thumb", lambda mp4, thumb: thumb.write_bytes(b"fake-jpg"))
 
-    ok_resp = client.post("/api/render", json={"brand_id": "jugnu", "storyboard": good})
+    ok_resp = client.post("/api/render", json={"brand_id": "jugnu", "storyboard": good, "safe_zone": "full"})
     assert ok_resp.status_code == 200
     job_id = ok_resp.json()["job_id"]
 
     job = client.get(f"/api/jobs/{job_id}").json()
     assert job["state"] == "done"
+    assert seen_safe_zones == ["full"]
     vid = job["video_id"]
     assert vid
 
     videos = client.get("/api/videos").json()
     assert len(videos) == 1
     assert videos[0]["id"] == vid
+    assert videos[0]["safe_zone"] == "full"
 
     share = client.get(f"/v/{vid}")
     assert share.status_code == 200

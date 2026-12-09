@@ -92,6 +92,26 @@ def _system(brand: Brand, duration: float, fmt: str) -> str:
     )
 
 
+def claim_check(sb: Storyboard, brand: Brand, source: str) -> list[str]:
+    """Ask the LLM to flag any on-screen line or narration sentence not supported by source/facts."""
+    reply = llm.complete(
+        (PROMPTS / "claims.md").read_text(encoding="utf-8"),
+        f"SOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
+        + f"\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
+        max_tokens=2000,
+    )
+    try:
+        verdict = llm.extract_json(reply)
+    except llm.LLMError:
+        return []
+    raw = verdict.get("unsupported") or verdict.get("claims") or verdict.get("problems") or []
+    return [
+        str(c) if str(c).lower().startswith("unsupported") else f"Unsupported claim: {c}"
+        for c in raw
+        if str(c).strip()
+    ]
+
+
 def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portrait",
              rounds: int = 3, critic: bool = True, log=print) -> Storyboard:
     system = _system(brand, duration, fmt)
@@ -109,6 +129,9 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
             continue
         sb.format = fmt  # type: ignore[assignment]
         problems = check(sb, brand, source, duration)
+        if not problems:
+            log("[director] claim check")
+            problems = claim_check(sb, brand, source)
         if critic and not problems:
             log("[director] critic review")
             crit = llm.complete(

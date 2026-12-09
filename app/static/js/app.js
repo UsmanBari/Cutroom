@@ -11,6 +11,7 @@ const state = {
   brandId: "jugnu",
   duration: 45,
   format: "portrait",
+  safeZone: "social",
   voice: "af_heart",
   storyboard: null,
   selectedScene: 0,
@@ -207,8 +208,9 @@ els.previewVideo.addEventListener("timeupdate", () => {
 });
 
 function setSegmentActive(attr, value) {
+  const prop = attr.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
   document.querySelectorAll(`.seg-btn[data-${attr}]`).forEach((btn) => {
-    const active = btn.dataset[attr] === String(value);
+    const active = btn.dataset[prop] === String(value);
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
@@ -230,6 +232,13 @@ document.querySelectorAll(".seg-btn[data-format]").forEach((btn) => {
     if (!state.renderedVideoId) {
       els.phoneFrame.className = `phone-frame ${state.format}`;
     }
+  });
+});
+
+document.querySelectorAll(".seg-btn[data-safe-zone]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.safeZone = btn.dataset.safeZone;
+    setSegmentActive("safe-zone", state.safeZone);
   });
 });
 
@@ -375,6 +384,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
     body: JSON.stringify({
       brand_id: state.brandId,
       storyboard: state.storyboard,
+      safe_zone: state.safeZone,
     }),
   });
 
@@ -437,6 +447,8 @@ const libraryCtrl = initLibrary({
     state.storyboard = detail.storyboard;
     state.format = detail.meta.format || "portrait";
     setSegmentActive("format", state.format);
+    state.safeZone = detail.meta.safe_zone || "social";
+    setSegmentActive("safe-zone", state.safeZone);
     state.selectedScene = 0;
     state.stripMode = "scrubber";
     state.renderProgress = 0;

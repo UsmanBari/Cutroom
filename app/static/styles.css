@@ -899,9 +899,9 @@ textarea {
 
 .library-row {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1.8fr) 120px 80px 140px auto;
+  grid-template-columns: 54px minmax(0, 1.6fr) 110px 180px 72px 110px auto;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 14px 18px;
 }
 

@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -159,6 +159,7 @@ class PlanRequest(BaseModel):
 class RenderRequest(BaseModel):
     brand_id: str
     storyboard: dict[str, Any]
+    safe_zone: Literal["social", "full"] = "social"
 
 
 class TTSPreviewRequest(BaseModel):
@@ -332,7 +333,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             sb = Storyboard.model_validate(req.storyboard)
         except ValidationError as exc:
             return JSONResponse(status_code=422, content={"detail": json.loads(exc.json())})
-        job = jobs.enqueue_render(_slug(req.brand_id), sb)
+        job = jobs.enqueue_render(_slug(req.brand_id), sb, safe_zone=req.safe_zone)
         return {"job_id": job["id"], "job": job}
 
     @app.get("/api/jobs/{job_id}")

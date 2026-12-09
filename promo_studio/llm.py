@@ -67,7 +67,7 @@ def complete(system: str, user: str, images: list[Path] | None = None, max_token
     if prov == "anthropic":
         import anthropic
 
-        client = anthropic.Anthropic()
+        client = anthropic.Anthropic(timeout=60.0)
         content: list = []
         for img in images:
             content.append({
@@ -89,10 +89,11 @@ def complete(system: str, user: str, images: list[Path] | None = None, max_token
 
         if prov == "gemini":
             client = OpenAI(api_key=os.environ["GEMINI_API_KEY"],
-                            base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+                            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                            timeout=60.0)
             default_model = "gemini-flash-latest"
         else:
-            client = OpenAI(base_url=os.environ.get("OPENAI_BASE_URL") or None)
+            client = OpenAI(base_url=os.environ.get("OPENAI_BASE_URL") or None, timeout=60.0)
             default_model = "gpt-5-mini"
         parts: list = [{"type": "text", "text": user}]
         for img in images:

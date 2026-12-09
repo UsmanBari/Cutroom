@@ -28,8 +28,9 @@ professionally designed templates. A renderer turns it into the video.
    content and the approved facts. If there is no number, do not use a stat or chart scene.
 6. Vary the scene types; never two of the same type in a row except `screen`.
 7. 6-9 scenes total for 30-45 seconds. Every scene needs narration except optionally the brand reveal.
-8. Tone: {tone}
-9. Audience: {audience}
+8. Write all on-screen text (hook lines, pain titles and items, headlines, eyebrows, callouts, button text, step labels) in sentence case. Never use ALL CAPS or Title Case.
+9. Tone: {tone}
+10. Audience: {audience}
 
 ## Brand
 Name: {brand_name}   URL: {url}

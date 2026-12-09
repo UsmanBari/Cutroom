@@ -34,6 +34,8 @@ def _friendly_error(exc: Exception) -> str:
     msg = str(exc)
     if "No LLM configured" in msg:
         return "The planner needs an AI key. Add GEMINI_API_KEY to the .env file and restart."
+    if "429" in msg or "rate limit" in msg.lower() or "quota" in msg.lower():
+        return "The AI provider rate limit was reached (429). Wait a minute and try again."
     m = _NUM_ERR.search(msg)
     if m:
         return (
@@ -215,7 +217,7 @@ class JobManager:
 
         return self._enqueue("plan", task)
 
-    def enqueue_render(self, brand_id: str, sb: Storyboard) -> dict[str, Any]:
+    def enqueue_render(self, brand_id: str, sb: Storyboard, safe_zone: str = "social") -> dict[str, Any]:
         sb_copy = Storyboard.model_validate(sb.model_dump())
 
         def task(job_id: str) -> None:
@@ -233,7 +235,7 @@ class JobManager:
                 elif msg.startswith("[compose]"):
                     self._update(job_id, state="composing", progress=0.4)
 
-            built = composer.build(sb_copy, brand, run_dir, log=on_log)
+            built = composer.build(sb_copy, brand, run_dir, log=on_log, safe_zone=safe_zone)
             self._update(job_id, state="rendering", progress=0.45)
 
             def on_progress(frac: float) -> None:
@@ -270,6 +272,7 @@ class JobManager:
                 "brand": brand_id,
                 "brand_name": brand.name,
                 "format": sb_copy.format,
+                "safe_zone": safe_zone,
                 "width": W,
                 "height": H,
                 "duration": round(built.total, 2),
