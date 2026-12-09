@@ -1,0 +1,38 @@
+{
+  "name": "Kaelybr",
+  "url": "kaelybr.com",
+  "theme": "dark",
+  "colors": {
+    "bg": "#0E1721",
+    "bg2": "#16202B",
+    "ink": "#E8EEF3",
+    "muted": "#8B9AA8",
+    "primary": "#3BC9DB",
+    "accent": "#3BC9DB",
+    "accent2": "#6FD9E6",
+    "card": "#101A24",
+    "danger": "#F0776A"
+  },
+  "font_display": "archivo",
+  "font_body": "ibm-plex-sans",
+  "font_mono": "ibm-plex-mono",
+  "logo": "logo.png",
+  "wordmark": "kaelybr.",
+  "mark": "",
+  "voice": "bm_daniel",
+  "pronounce": {
+    "Kaelybr": "ˈkeɪlɪbər",
+    "kaelybr.": "ˈkeɪlɪbər"
+  },
+  "tone": "Sharp, technical, unsentimental, proof-first. No hype or marketing buzzwords.",
+  "audience": "Engineering leaders, hiring teams, and engineers building with AI.",
+  "facts": [
+    "[CONFIRM BEFORE PUBLIC USE] Kaelybr measures whether people can actually work with AI, through demonstrated performance, not credentials.",
+    "[CONFIRM BEFORE PUBLIC USE] Claim versus proof: anyone can claim to be good at AI, and Kaelybr tests it.",
+    "[CONFIRM BEFORE PUBLIC USE] In the Context Lab context engineering challenge, the candidate builds a context bundle (goals, instructions, facts, assumptions) within a word limit, hands it to an assistant called Nova, and is tested on hidden questions they never see.",
+    "[CONFIRM BEFORE PUBLIC USE] The shown challenge is a 120 minute session with 3 rounds, up to 500 words, and 50,000 tokens.",
+    "[CONFIRM BEFORE PUBLIC USE] An Oracle answers from hidden documents and states when the sources do not specify something.",
+    "[CONFIRM BEFORE PUBLIC USE] Polite-failure example: an assistant replies 'Of course, let me look up your balance' even when it has no account access."
+  ],
+  "screens": {}
+}

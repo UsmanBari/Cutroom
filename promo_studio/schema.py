@@ -320,6 +320,7 @@ class Brand(BaseModel):
     font_body: str = "inter"
     font_mono: str = "ibm-plex-mono"
     logo: str = "logo.png"
+    wordmark: str = ""
     mark: str = ""
     voice: str = "af_heart"
     pronounce: dict[str, str] = Field(default_factory=dict, description="Name -> IPA for words the voice says wrong, e.g. {'Jugnu': 'dʒˈʊɡnuː'}")

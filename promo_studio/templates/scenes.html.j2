@@ -71,13 +71,13 @@
 {% macro brand_html(s) -%}
 {{ open(s) }}
   {% if s.pre %}<div class="pre">{{ s.pre }}</div>{% endif %}
-  <div class="logo-wrap"><div class="ring"></div><div class="ring r2"></div>{% if s.logo %}<img class="logo" src="{{ s.logo }}" alt="" />{% else %}<div class="disp" style="font-size: 96px; font-weight: 800; position: relative; z-index: 2;">{{ s.brand_name }}</div>{% endif %}</div>
+  <div class="logo-wrap"><div class="ring"></div><div class="ring r2"></div>{% if s.logo %}<img class="logo" src="{{ s.logo }}" alt="" />{% else %}<div class="disp wordmark" style="font-size: calc(var(--u)*96); font-weight: 700; position: relative; z-index: 2;">{% if s.wordmark %}<span style="color: var(--accent); font-family: var(--mono);">[</span> {{ s.wordmark }} <span style="color: var(--accent); font-family: var(--mono);">]</span>{% else %}{{ s.brand_name }}{% endif %}</div>{% endif %}</div>
   {% if s.tagline %}<div class="tag">{{ words(s.tagline) }}</div>{% endif %}
 </div>
 {%- endmacro %}
 {% macro brand_js(s) -%}
   tl.fromTo("#{{ s.id }} .pre", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.05) }});
-  tl.fromTo("#{{ s.id }} .logo", { scale: 0.55, opacity: 0, filter: "blur(18px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.8, ease: "expo.out" }, {{ '%.3f' % (s.t0 + 0.3) }});
+  tl.fromTo("#{{ s.id }} .logo, #{{ s.id }} .wordmark", { scale: 0.55, opacity: 0, filter: "blur(18px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.8, ease: "expo.out" }, {{ '%.3f' % (s.t0 + 0.3) }});
   tl.fromTo("#{{ s.id }} .ring", { scale: 0.3, opacity: 0.9 }, { scale: 2.3, opacity: 0, duration: 1.1, ease: "power2.out", stagger: 0.16 }, {{ '%.3f' % (s.t0 + 0.32) }});
   tl.fromTo("#{{ s.id }} .tag .mask > span", { yPercent: 115 }, { yPercent: 0, duration: 0.5, ease: "power4.out", stagger: 0.05 }, {{ '%.3f' % (s.t0 + 0.9) }});
   tl.fromTo("#{{ s.id }} .logo-wrap", { scale: 1 }, { scale: 1.05, duration: {{ '%.3f' % s.clipdur }}, ease: "none" }, {{ '%.3f' % s.t0 }});
