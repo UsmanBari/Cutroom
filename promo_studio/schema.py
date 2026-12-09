@@ -12,6 +12,8 @@ from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from . import styles
+
 Transition = Literal["whip", "zoom", "fade", "cut"]
 
 
@@ -153,11 +155,17 @@ SIZES = {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": (1080, 1
 class Storyboard(BaseModel):
     title: str
     format: Format = "portrait"
+    style: str = Field(styles.DEFAULT_STYLE, description="Copy and visual style id (as_written, clear, witty, story).")
     voice: str = Field("", description="Kokoro voice id; empty = brand default.")
     speed: float = Field(1.05, ge=0.7, le=1.4)
     captions: bool = True
     music: str = Field("auto", description="'auto' (generated bed), 'none', or a file in the brand's music/ folder.")
     scenes: list[Scene] = Field(..., min_length=3, max_length=12)
+
+    @field_validator("style")
+    @classmethod
+    def _valid_style(cls, v: str) -> str:
+        return styles.get_style(v).id
 
     @model_validator(mode="after")
     def _shape(self):

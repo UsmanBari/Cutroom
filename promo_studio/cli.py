@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import composer, director, llm
+from . import composer, director, llm, styles
 from .schema import SIZES, Brand, Storyboard
 
 
@@ -43,13 +43,15 @@ def run(args) -> int:
     else:
         source = _read_content(args.content)
         sb = director.generate(source, brand, duration=args.duration, fmt=args.format or "portrait",
-                               rounds=args.rounds, critic=not args.no_critic)
+                               style=args.style or styles.DEFAULT_STYLE, rounds=args.rounds, critic=not args.no_critic)
+    if args.style and args.storyboard:
+        sb.style = styles.get_style(args.style).id
     sb.save(out / "storyboard.json")
     print(f"[plan] storyboard -> {out / 'storyboard.json'}")
     if args.cmd == "plan":
         return 0
 
-    built = composer.build(sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone)
+    built = composer.build(sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone, style=args.style or sb.style)
     if args.check:
         res = composer.check(built)
         (out / "check.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
@@ -74,6 +76,8 @@ def main(argv=None) -> int:
     ap.add_argument("--storyboard", help="skip the director and render this storyboard JSON")
     ap.add_argument("--duration", type=float, default=35)
     ap.add_argument("--format", choices=["portrait", "landscape", "square"])
+    ap.add_argument("--style", choices=list(styles.STYLES.keys()), default=None,
+                    help="copy and visual style (as_written, clear, witty, story)")
     ap.add_argument("--out", default="out/run")
     ap.add_argument("--quality", default="looks", choices=["draft", "looks", "delivery"])
     ap.add_argument("--rounds", type=int, default=3)

@@ -7,11 +7,13 @@ import { estimateSceneTimings, renderLegend, renderStrip } from "./strip.js";
 const state = {
   brands: [],
   voices: [],
+  styles: [],
   health: { ok: true, llm: null, voice_model: true, passcode_required: false },
   brandId: "jugnu",
   duration: 45,
   format: "portrait",
   safeZone: "social",
+  style: "clear",
   voice: "af_heart",
   storyboard: null,
   selectedScene: 0,
@@ -50,6 +52,9 @@ const els = {
   previewEmpty: document.getElementById("preview-empty"),
   previewMeta: document.getElementById("preview-meta"),
   previewTitle: document.getElementById("preview-title"),
+  previewBadges: document.getElementById("preview-badges"),
+  styleSeg: document.getElementById("style-seg"),
+  styleDesc: document.getElementById("style-desc"),
   previewCopyBtn: document.getElementById("preview-copy-btn"),
   previewDownloadBtn: document.getElementById("preview-download-btn"),
   previewShareLink: document.getElementById("preview-share-link"),
@@ -100,7 +105,7 @@ function activeBrand() {
   return state.brands.find((b) => b.id === state.brandId) || state.brands[0] || null;
 }
 
-function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null }) {
+function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null, styleLabel = "" }) {
   els.phoneFrame.className = `phone-frame ${format}`;
   if (!url) {
     els.previewVideo.hidden = true;
@@ -115,6 +120,13 @@ function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", 
     els.previewVideo.src = url;
   }
   state.renderedVideoId = videoId;
+  els.previewBadges.replaceChildren();
+  if (styleLabel) {
+    const pill = document.createElement("span");
+    pill.className = "meta-pill";
+    pill.textContent = `Style: ${styleLabel}`;
+    els.previewBadges.appendChild(pill);
+  }
   if (shareUrl) {
     els.previewMeta.hidden = false;
     els.previewTitle.textContent = title || "Rendered video";
@@ -323,6 +335,7 @@ els.planForm.addEventListener("submit", async (ev) => {
       content,
       duration: state.duration,
       format: state.format,
+      style: state.style,
       voice: state.voice,
     }),
   });
@@ -372,6 +385,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
   }
 
   state.storyboard.format = state.format;
+  state.storyboard.style = state.style;
   state.storyboard.voice = state.voice;
 
   if (state.stopPoll) state.stopPoll();
@@ -385,6 +399,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
       brand_id: state.brandId,
       storyboard: state.storyboard,
       safe_zone: state.safeZone,
+      style: state.style,
     }),
   });
 
@@ -422,6 +437,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
           title: detail.meta.title,
           shareUrl: detail.share_url,
           videoId: detail.meta.id,
+          styleLabel: detail.meta.style_label || detail.meta.style || "",
         });
       }
       refreshStrip();
@@ -449,6 +465,8 @@ const libraryCtrl = initLibrary({
     setSegmentActive("format", state.format);
     state.safeZone = detail.meta.safe_zone || "social";
     setSegmentActive("safe-zone", state.safeZone);
+    state.style = detail.meta.style || detail.storyboard?.style || "clear";
+    updateStyleSelection();
     state.selectedScene = 0;
     state.stripMode = "scrubber";
     state.renderProgress = 0;
@@ -458,6 +476,7 @@ const libraryCtrl = initLibrary({
       title: detail.meta.title,
       shareUrl: detail.share_url,
       videoId: detail.meta.id,
+      styleLabel: detail.meta.style_label || detail.meta.style || "",
     });
     navigate("/");
     refreshStrip();
@@ -534,6 +553,41 @@ async function loadVoices() {
   els.voiceSelect.value = state.voice;
 }
 
+function updateStyleSelection() {
+  const active = state.styles.find((s) => s.id === state.style) || state.styles[0];
+  if (active) {
+    state.style = active.id;
+    els.styleDesc.textContent = active.description;
+  }
+  els.styleSeg.querySelectorAll(".seg-btn").forEach((btn) => {
+    const on = btn.dataset.style === state.style;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+async function loadStyles() {
+  const resp = await apiFetch("/api/styles");
+  if (!resp.ok) return;
+  state.styles = await resp.json();
+  els.styleSeg.replaceChildren();
+  for (const s of state.styles) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-btn";
+    btn.dataset.style = s.id;
+    btn.textContent = s.label;
+    btn.setAttribute("aria-pressed", s.id === state.style ? "true" : "false");
+    btn.addEventListener("click", () => {
+      state.style = s.id;
+      if (state.storyboard) state.storyboard.style = state.style;
+      updateStyleSelection();
+    });
+    els.styleSeg.appendChild(btn);
+  }
+  updateStyleSelection();
+}
+
 async function loadInitialPreview() {
   const videosResp = await apiFetch("/api/videos");
   if (videosResp.ok) {
@@ -546,6 +600,7 @@ async function loadInitialPreview() {
         title: latest.title,
         shareUrl: latest.share_url,
         videoId: latest.id,
+        styleLabel: latest.style_label || latest.style || "",
       });
       return;
     }
@@ -566,6 +621,7 @@ async function boot() {
     apiFetch("/api/health"),
     loadBrands(),
     loadVoices(),
+    loadStyles(),
   ]);
 
   if (healthResp.ok) {

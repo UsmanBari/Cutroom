@@ -1,8 +1,9 @@
-"""Director agent: content -> validated Storyboard.
+"""Director agent: content -> optional copy rewrite -> validated Storyboard.
 
-Loop: draft -> schema validation -> deterministic checks (facts, assets, length)
--> LLM critic -> revise. Up to `rounds` passes; only a storyboard that passes
-the checks is returned.
+Loop: copy rewrite (for clear/witty/story) -> draft -> schema validation
+-> deterministic checks (facts, assets, length, verbatim for as_written)
+-> LLM claim check -> LLM critic -> revise. Up to `rounds` passes; only a
+storyboard that passes all checks is returned.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from . import llm
+from . import llm, styles
 from .schema import Brand, Storyboard, storyboard_json_schema
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -44,9 +45,53 @@ def _on_screen_texts(sb: Storyboard) -> list[str]:
 
 
 _NUM = re.compile(r"\d+(?:[.,]\d+)?")
+_WORD = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)?")
 
 
-def check(sb: Storyboard, brand: Brand, source: str, duration: float) -> list[str]:
+def _norm_text(text: str) -> str:
+    cleaned = (
+        text.replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u2014", "-")
+        .replace("\u2013", "-")
+    )
+    return " ".join(cleaned.split()).lower()
+
+
+def _check_verbatim(sb: Storyboard, source: str) -> list[str]:
+    """Ensure every narration line in as_written mode is verbatim from source."""
+    problems: list[str] = []
+    src_norm = _norm_text(source)
+    src_words = set(_WORD.findall(src_norm))
+
+    for idx, s in enumerate(sb.scenes, 1):
+        if not s.narration.strip():
+            continue
+        nar_norm = _norm_text(s.narration)
+        extra_words = [w for w in _WORD.findall(nar_norm) if w not in src_words]
+        if extra_words:
+            problems.append(
+                f'Scene {idx} narration contains words not in source ({", ".join(extra_words[:6])}). '
+                "Use exact wording from the source."
+            )
+            continue
+        sentences = [seg.strip() for seg in re.split(r"(?<=[.!?])\s+", nar_norm) if seg.strip()]
+        if not sentences:
+            sentences = [nar_norm]
+        for seg in sentences:
+            seg_bare = seg.rstrip(".!?,;:")
+            if seg not in src_norm and seg_bare not in src_norm:
+                problems.append(
+                    f'Scene {idx} narration "{s.narration[:70]}" is not a verbatim substring of the source. '
+                    "Keep the user's exact words and only split across scenes."
+                )
+                break
+    return problems
+
+
+def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE) -> list[str]:
     """Deterministic checks that an LLM cannot be trusted to do alone."""
     problems: list[str] = []
     allowed = source + "\n" + "\n".join(brand.facts)
@@ -77,26 +122,48 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float) -> list[st
     for a, b in zip(types, types[1:]):
         if a == b and a != "screen":
             problems.append(f"Two '{a}' scenes in a row; vary the rhythm.")
+    if style == "as_written":
+        problems.extend(_check_verbatim(sb, source))
     return problems
 
 
-def _system(brand: Brand, duration: float, fmt: str) -> str:
-    tmpl = (PROMPTS / "director.md").read_text(encoding="utf-8")
-    return _fill(
-        tmpl,
-        duration=int(duration), format=fmt, brand_name=brand.name, url=brand.url, tone=brand.tone,
+def rewrite_copy(source: str, brand: Brand, profile: styles.StyleProfile, duration: float,
+                 llm_config=None) -> str:
+    """Turn source notes into a style-aligned copy brief (hook, tagline, narration beats)."""
+    target_words = max(25, int((duration - 5) * WORDS_PER_SEC))
+    system = _fill(
+        profile.prompt_text(),
+        brand_name=brand.name,
+        duration=int(duration),
+        target_words=target_words,
+        tone=brand.tone,
         audience=brand.audience or "general",
-        facts="\n".join(f"- {f}" for f in brand.facts) or "- (none)",
-        screens="\n".join(f"- {k}: {v}" for k, v in brand.screens.items()) or "- (none)",
-        schema=storyboard_json_schema(),
     )
+    facts = "\n".join(f"- {f}" for f in brand.facts) or "- (none)"
+    user = f"SOURCE CONTENT:\n<<<\n{source}\n>>>\n\nAPPROVED FACTS:\n{facts}\n\nWrite the copy brief JSON."
+    reply = llm.complete(system, user, max_tokens=2500)
+    try:
+        brief = llm.extract_json(reply)
+        lines = [
+            f"STYLE: {profile.id} ({profile.label})",
+            f"HOOK LINES: {json.dumps(brief.get('hook', []))}",
+            f"TAGLINE: {brief.get('tagline', '')}",
+            "BEATS:",
+        ]
+        for b in brief.get("beats", []):
+            lines.append(f"- [{b.get('role', 'beat')}] screen: {b.get('on_screen', '')} | voice: {b.get('narration', '')}")
+        return "\n".join(lines)
+    except llm.LLMError:
+        return reply.strip()
 
 
-def claim_check(sb: Storyboard, brand: Brand, source: str) -> list[str]:
-    """Ask the LLM to flag any on-screen line or narration sentence not supported by source/facts."""
+def claim_check(sb: Storyboard, brand: Brand, source: str, style: str = styles.DEFAULT_STYLE,
+                llm_config=None) -> list[str]:
+    """Ask the LLM to flag any factual claim not supported by source/facts."""
+    system = _fill((PROMPTS / "claims.md").read_text(encoding="utf-8"), style_id=style)
     reply = llm.complete(
-        (PROMPTS / "claims.md").read_text(encoding="utf-8"),
-        f"SOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
+        system,
+        f"STYLE: {style}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
         + f"\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
         max_tokens=2000,
     )
@@ -112,10 +179,45 @@ def claim_check(sb: Storyboard, brand: Brand, source: str) -> list[str]:
     ]
 
 
+def _style_guidance(profile: styles.StyleProfile) -> str:
+    return "\n".join([
+        f"- Narration rules: {profile.words_per_scene}",
+        f"- Hook rules: {profile.hook_rules}",
+        f"- Preferred scene mix: {profile.preferred_mix}",
+        f"- Preferred scene order: {profile.preferred_order}",
+        f"- Default transition: {profile.default_transition}",
+        "",
+        profile.prompt_text().strip(),
+    ])
+
+
+def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfile) -> str:
+    tmpl = (PROMPTS / "director.md").read_text(encoding="utf-8")
+    return _fill(
+        tmpl,
+        duration=int(duration), format=fmt, brand_name=brand.name, url=brand.url, tone=brand.tone,
+        audience=brand.audience or "general",
+        facts="\n".join(f"- {f}" for f in brand.facts) or "- (none)",
+        screens="\n".join(f"- {k}: {v}" for k, v in brand.screens.items()) or "- (none)",
+        style_id=profile.id,
+        style_guidance=_style_guidance(profile),
+        schema=storyboard_json_schema(),
+    )
+
+
 def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portrait",
-             rounds: int = 3, critic: bool = True, log=print) -> Storyboard:
-    system = _system(brand, duration, fmt)
-    user = f"SOURCE CONTENT:\n<<<\n{source}\n>>>\n\nWrite the storyboard JSON."
+             style: str = styles.DEFAULT_STYLE, rounds: int = 3, critic: bool = True,
+             log=print, llm_config=None) -> Storyboard:
+    profile = styles.get_style(style)
+    system = _system(brand, duration, fmt, profile)
+
+    brief_block = ""
+    if profile.rewrite:
+        log(f"[director] rewrite ({profile.id})")
+        brief = rewrite_copy(source, brand, profile, duration, llm_config=llm_config)
+        brief_block = f"\n\nCOPY BRIEF ({profile.id} style — use this hook, tagline and voice):\n<<<\n{brief}\n>>>"
+
+    user = f"SOURCE CONTENT:\n<<<\n{source}\n>>>{brief_block}\n\nWrite the storyboard JSON."
     feedback = ""
     last_err = ""
     for r in range(1, rounds + 1):
@@ -128,15 +230,16 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
             feedback = f"\n\nYour last JSON was invalid:\n{last_err[:3000]}\nReturn corrected JSON only."
             continue
         sb.format = fmt  # type: ignore[assignment]
-        problems = check(sb, brand, source, duration)
+        sb.style = profile.id
+        problems = check(sb, brand, source, duration, style=profile.id)
         if not problems:
             log("[director] claim check")
-            problems = claim_check(sb, brand, source)
+            problems = claim_check(sb, brand, source, style=profile.id, llm_config=llm_config)
         if critic and not problems:
             log("[director] critic review")
             crit = llm.complete(
                 (PROMPTS / "critic.md").read_text(encoding="utf-8"),
-                f"TARGET: {duration}s {fmt}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
+                f"TARGET: {duration}s {fmt} | STYLE: {profile.id}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
                 + f"\n\nSCREENS:\n{json.dumps(brand.screens, indent=1)}\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
                 max_tokens=2000,
             )

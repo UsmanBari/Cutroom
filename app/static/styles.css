@@ -466,6 +466,34 @@ textarea {
   text-align: center;
 }
 
+.style-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.meta-pill {
+  font-size: 13px;
+  color: var(--graphite);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 2px 8px;
+}
+
+.share-style {
+  margin: 0;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
 .preview-title {
   font-size: 13px;
   font-weight: 600;
@@ -899,9 +927,9 @@ textarea {
 
 .library-row {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1.6fr) 110px 180px 72px 110px auto;
+  grid-template-columns: 54px minmax(0, 1.5fr) 100px 100px 170px 68px 100px auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 14px 18px;
 }
 

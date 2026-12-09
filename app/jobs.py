@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from promo_studio import composer, director, llm
+from promo_studio import composer, director, llm, styles
 from promo_studio.schema import SIZES, Brand, Storyboard
 
 STAGE_LABELS = {
@@ -141,7 +141,7 @@ class JobManager:
             data["logs"] = logs[-40:]
             self._save_job(data)
 
-    def _enqueue(self, job_type: str, fn: Callable[[str], None]) -> dict[str, Any]:
+    def _enqueue(self, job_type: str, fn: Callable[[str], None], **extra: Any) -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
         data = {
             "id": job_id,
@@ -155,6 +155,7 @@ class JobManager:
             "error": None,
             "logs": [],
             "created_at": datetime.now(timezone.utc).isoformat(),
+            **extra,
         }
         with self._lock:
             self._pending.append(job_id)
@@ -193,19 +194,28 @@ class JobManager:
         duration: float,
         fmt: str,
         voice_id: str = "",
+        style: str = styles.DEFAULT_STYLE,
     ) -> dict[str, Any]:
+        style_profile = styles.get_style(style)
+
         def task(job_id: str) -> None:
             self._update(job_id, state="planning", progress=0.15)
             brand = Brand.load(self.brands_dir / brand_id)
 
             def on_log(msg: str) -> None:
                 self._append_log(job_id, msg)
-                if "critic" in msg:
-                    self._update(job_id, progress=0.7)
+                if "rewrite" in msg:
+                    self._update(job_id, progress=0.25, stage_label=f"Rewriting copy ({style_profile.label})")
+                elif "claim check" in msg:
+                    self._update(job_id, progress=0.6)
+                elif "critic" in msg:
+                    self._update(job_id, progress=0.75)
                 elif "fixing" in msg:
                     self._update(job_id, progress=0.55)
 
-            sb = director.generate(content, brand, duration=duration, fmt=fmt, log=on_log)
+            sb = director.generate(
+                content, brand, duration=duration, fmt=fmt, style=style_profile.id, log=on_log
+            )
             if voice_id:
                 sb.voice = voice_id
             self._update(
@@ -215,10 +225,18 @@ class JobManager:
                 storyboard=json.loads(sb.model_dump_json()),
             )
 
-        return self._enqueue("plan", task)
+        return self._enqueue("plan", task, style=style_profile.id, style_label=style_profile.label)
 
-    def enqueue_render(self, brand_id: str, sb: Storyboard, safe_zone: str = "social") -> dict[str, Any]:
+    def enqueue_render(
+        self,
+        brand_id: str,
+        sb: Storyboard,
+        safe_zone: str = "social",
+        style: str | None = None,
+    ) -> dict[str, Any]:
         sb_copy = Storyboard.model_validate(sb.model_dump())
+        style_profile = styles.get_style(style or sb_copy.style)
+        sb_copy.style = style_profile.id
 
         def task(job_id: str) -> None:
             brand = Brand.load(self.brands_dir / brand_id)
@@ -235,7 +253,9 @@ class JobManager:
                 elif msg.startswith("[compose]"):
                     self._update(job_id, state="composing", progress=0.4)
 
-            built = composer.build(sb_copy, brand, run_dir, log=on_log, safe_zone=safe_zone)
+            built = composer.build(
+                sb_copy, brand, run_dir, log=on_log, safe_zone=safe_zone, style=style_profile.id
+            )
             self._update(job_id, state="rendering", progress=0.45)
 
             def on_progress(frac: float) -> None:
@@ -273,6 +293,8 @@ class JobManager:
                 "brand_name": brand.name,
                 "format": sb_copy.format,
                 "safe_zone": safe_zone,
+                "style": style_profile.id,
+                "style_label": style_profile.label,
                 "width": W,
                 "height": H,
                 "duration": round(built.total, 2),
@@ -290,4 +312,4 @@ class JobManager:
                 storyboard=json.loads(sb_copy.model_dump_json()),
             )
 
-        return self._enqueue("render", task)
+        return self._enqueue("render", task, style=style_profile.id, style_label=style_profile.label)

@@ -38,6 +38,11 @@ def test_health_brands_voices_and_example(tmp_path):
     assert voices.status_code == 200
     assert any(v["id"] == "af_heart" for v in voices.json())
 
+    st_resp = client.get("/api/styles")
+    assert st_resp.status_code == 200
+    style_ids = {s["id"] for s in st_resp.json()}
+    assert style_ids == {"as_written", "clear", "witty", "story"}
+
     ex = client.get("/api/example/jugnu")
     assert ex.status_code == 200
     assert ex.json()["brand_id"] == "jugnu"
@@ -51,22 +56,26 @@ def test_plan_endpoint_with_fake_llm(tmp_path, monkeypatch):
     source = (ROOT / "examples/jugnu/content.md").read_text(encoding="utf-8")
     good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
 
-    def fake_complete(system, user, images=None, max_tokens=8000):
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        if "copy brief" in user:
+            return '{"hook": ["Still marking"], "tagline": "AI marking", "beats": []}'
         if "STORYBOARD:" in user:
-            return '{"ok": true, "problems": []}'
+            return '{"ok": true, "problems": [], "unsupported": []}'
         return json.dumps(good)
 
     monkeypatch.setattr(llm, "complete", fake_complete)
 
     resp = client.post(
         "/api/plan",
-        json={"brand_id": "jugnu", "content": source, "duration": 40, "format": "portrait"},
+        json={"brand_id": "jugnu", "content": source, "duration": 40, "format": "portrait", "style": "witty"},
     )
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
     job = client.get(f"/api/jobs/{job_id}").json()
     assert job["state"] == "done"
+    assert job["style"] == "witty"
+    assert job["storyboard"]["style"] == "witty"
     assert job["storyboard"]["title"] == good["title"]
 
 
@@ -83,9 +92,11 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     assert "detail" in bad_resp.json()
 
     seen_safe_zones = []
+    seen_styles = []
 
-    def fake_build(sb, brand, out_dir, log=print, no_voice=False, safe_zone="social"):
+    def fake_build(sb, brand, out_dir, log=print, no_voice=False, safe_zone="social", style=None):
         seen_safe_zones.append(safe_zone)
+        seen_styles.append(style)
         log("[voice] fake")
         log("[manim] fake")
         log("[compose] fake")
@@ -111,13 +122,17 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     monkeypatch.setattr(composer, "contact_sheet", fake_sheet)
     monkeypatch.setattr("app.jobs._make_thumb", lambda mp4, thumb: thumb.write_bytes(b"fake-jpg"))
 
-    ok_resp = client.post("/api/render", json={"brand_id": "jugnu", "storyboard": good, "safe_zone": "full"})
+    ok_resp = client.post(
+        "/api/render",
+        json={"brand_id": "jugnu", "storyboard": good, "safe_zone": "full", "style": "witty"},
+    )
     assert ok_resp.status_code == 200
     job_id = ok_resp.json()["job_id"]
 
     job = client.get(f"/api/jobs/{job_id}").json()
     assert job["state"] == "done"
     assert seen_safe_zones == ["full"]
+    assert seen_styles == ["witty"]
     vid = job["video_id"]
     assert vid
 
@@ -125,10 +140,12 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     assert len(videos) == 1
     assert videos[0]["id"] == vid
     assert videos[0]["safe_zone"] == "full"
+    assert videos[0]["style"] == "witty"
 
     share = client.get(f"/v/{vid}")
     assert share.status_code == 200
     html = share.text
+    assert "Style: Witty" in html
     assert 'property="og:title"' in html
     assert 'property="og:image"' in html
     assert 'property="og:video"' in html

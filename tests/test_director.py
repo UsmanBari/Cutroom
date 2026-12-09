@@ -1,33 +1,46 @@
-"""Director loop test with a fake LLM (no API key needed).
-
-Round 1 the fake model invents a number ("10x faster") -> the fact check must catch it.
-Round 2 it returns a clean storyboard -> must be accepted.
-"""
+"""Director loop and style tests with a fake LLM (no API key needed)."""
 import json
 from pathlib import Path
 
-from promo_studio import director, llm
+import pytest
+
+from promo_studio import director, llm, styles
 from promo_studio.schema import Brand
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_style_registry_and_defaults():
+    assert styles.DEFAULT_STYLE == "clear"
+    assert set(styles.STYLES.keys()) == {"as_written", "clear", "witty", "story"}
+    for sid, prof in styles.STYLES.items():
+        assert prof.id == sid
+        assert (styles.PROMPTS_DIR / prof.prompt_file).exists()
+        assert prof.label and prof.description
+    assert styles.get_style("as_written").rewrite is False
+    assert styles.get_style("witty").rewrite is True
+    with pytest.raises(ValueError):
+        styles.get_style("nonexistent")
+
+
 def test_director_rejects_invented_numbers_then_accepts(monkeypatch):
     brand = Brand.load(ROOT / "brands/jugnu")
-    source = (ROOT / "examples/jugnu/content.md").read_text()
-    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text())
+    source = (ROOT / "examples/jugnu/content.md").read_text(encoding="utf-8")
+    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
     bad = json.loads(json.dumps(good))
     bad["scenes"][0]["lines"] = ["Mark papers", "10x faster"]
 
-    calls = {"n": 0, "prompts": []}
+    calls = {"drafts": 0, "prompts": []}
 
-    def fake_complete(system, user, images=None, max_tokens=8000):
-        calls["n"] += 1
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
         calls["prompts"].append(user)
-        if "SOURCE CONTENT" in user and calls["n"] == 1:
-            return "```json\n" + json.dumps(bad) + "\n```"
-        if "STORYBOARD:" in user:  # critic
-            return '{"ok": true, "problems": []}'
+        if "copy brief" in user:
+            return '{"hook": ["Still marking"], "tagline": "AI marking", "beats": []}'
+        if "SOURCE CONTENT" in user:
+            calls["drafts"] += 1
+            return "```json\n" + json.dumps(bad if calls["drafts"] == 1 else good) + "\n```"
+        if "STORYBOARD:" in user:  # claim check / critic
+            return '{"ok": true, "problems": [], "unsupported": []}'
         return json.dumps(good)
 
     monkeypatch.setattr(llm, "complete", fake_complete)
@@ -40,7 +53,7 @@ def test_schema_rejects_missing_cta():
     from pydantic import ValidationError
     from promo_studio.schema import Storyboard
 
-    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text())
+    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
     good["scenes"] = good["scenes"][:-1]
     try:
         Storyboard.model_validate(good)
@@ -67,8 +80,10 @@ def test_director_rejects_unsupported_claims_then_accepts(monkeypatch):
 
     calls = {"drafts": 0, "prompts": []}
 
-    def fake_complete(system, user, images=None, max_tokens=8000):
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
         calls["prompts"].append(user)
+        if "copy brief" in user:
+            return '{"hook": ["Still marking"], "tagline": "AI marking", "beats": []}'
         if "SOURCE CONTENT" in user:
             calls["drafts"] += 1
             return json.dumps(bad if calls["drafts"] == 1 else good)
@@ -83,3 +98,96 @@ def test_director_rejects_unsupported_claims_then_accepts(monkeypatch):
     assert sb.scenes[2].tagline == good["scenes"][2]["tagline"]
     assert calls["drafts"] == 2
     assert any("Unsupported claim:" in p for p in calls["prompts"]), "claim check feedback was not sent back"
+
+
+def test_as_written_skips_rewrite_and_enforces_verbatim(monkeypatch):
+    brand = Brand.load(ROOT / "brands/jugnu")
+    source = (
+        "Marking every paper by hand takes all weekend. "
+        "Teachers build exams from real past papers. "
+        "Students see where marks are being lost. "
+        "Free pilots are open for schools at jugnu.ai."
+    )
+    bad = {
+        "title": "Jugnu AI",
+        "format": "portrait",
+        "scenes": [
+            {"type": "hook", "lines": ["Marking by hand"], "narration": "Teachers waste weekends grading papers manually."},
+            {"type": "brand", "pre": "Meet", "tagline": "Jugnu AI", "narration": "Teachers build exams from real past papers."},
+            {"type": "cta", "headline": "Free pilots", "button": "Start", "url": "jugnu.ai",
+             "narration": "Free pilots are open for schools at jugnu.ai."},
+        ],
+    }
+    good = {
+        "title": "Jugnu AI",
+        "format": "portrait",
+        "scenes": [
+            {"type": "hook", "lines": ["Marking by hand"], "narration": "Marking every paper by hand takes all weekend."},
+            {"type": "brand", "pre": "Meet", "tagline": "Jugnu AI", "narration": "Teachers build exams from real past papers."},
+            {"type": "screen", "asset": "student_analytics.png", "headline": "See where marks go",
+             "narration": "Students see where marks are being lost."},
+            {"type": "cta", "headline": "Free pilots", "button": "Start", "url": "jugnu.ai",
+             "narration": "Free pilots are open for schools at jugnu.ai."},
+        ],
+    }
+
+    calls = {"rewrite_called": False, "drafts": 0, "prompts": []}
+
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        calls["prompts"].append(user)
+        if "copy brief" in user:
+            calls["rewrite_called"] = True
+            return "{}"
+        if "SOURCE CONTENT" in user:
+            calls["drafts"] += 1
+            return json.dumps(bad if calls["drafts"] == 1 else good)
+        if "fact-checker" in system:
+            return '{"unsupported": []}'
+        return '{"ok": true, "problems": []}'
+
+    monkeypatch.setattr(llm, "complete", fake_complete)
+    sb = director.generate(source, brand, duration=18, style="as_written", log=lambda *a: None)
+    assert calls["rewrite_called"] is False
+    assert calls["drafts"] == 2
+    assert sb.style == "as_written"
+    assert any("verbatim" in p.lower() or "words not in source" in p.lower() for p in calls["prompts"])
+
+
+def test_claim_check_allows_metaphor_rejects_invented_claim(monkeypatch):
+    brand = Brand.load(ROOT / "brands/jugnu")
+    source = (ROOT / "examples/jugnu/content.md").read_text(encoding="utf-8")
+    good = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
+
+    # Metaphorical phrasing in witty mode
+    metaphor_sb = json.loads(json.dumps(good))
+    metaphor_sb["scenes"][0]["lines"] = ["You're being charged", "by the hour"]
+    metaphor_sb["scenes"][0]["narration"] = "Every weekend paper pile charges you by the hour."
+
+    # Invented factual claim in witty mode
+    invented_sb = json.loads(json.dumps(good))
+    invented_sb["scenes"][2]["tagline"] = "Trusted by 500 schools, guaranteed #1 results"
+
+    claim_system_prompts = []
+
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        if "fact-checker" in system:
+            claim_system_prompts.append(system)
+            if "Trusted by 500 schools" in user:
+                return '{"unsupported": ["scene 3: Trusted by 500 schools, guaranteed #1 results"]}'
+            return '{"unsupported": []}'
+        if "copy brief" in user:
+            return '{"hook": ["Charged by the hour"], "tagline": "No more weekend grading", "beats": []}'
+        if "SOURCE CONTENT" in user:
+            return json.dumps(metaphor_sb)
+        return '{"ok": true, "problems": []}'
+
+    monkeypatch.setattr(llm, "complete", fake_complete)
+
+    from promo_studio.schema import Storyboard
+
+    # Metaphor passes claim check
+    assert director.claim_check(Storyboard.model_validate(metaphor_sb), brand, source, style="witty") == []
+    # Invented capability/stat/guarantee fails claim check even in witty mode
+    rejected = director.claim_check(Storyboard.model_validate(invented_sb), brand, source, style="witty")
+    assert len(rejected) == 1 and "500 schools" in rejected[0]
+    assert any("Figurative language" in p for p in claim_system_prompts)

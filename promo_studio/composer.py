@@ -111,7 +111,7 @@ class Built:
     timeline: list[dict]
 
 
-def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social") -> Built:
+def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social", style: str | None = None) -> Built:
     fmt = sb.format
     W, H = SIZES[fmt]
     proj = out_dir / "project"

@@ -15,7 +15,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
-from promo_studio import llm, voice
+from promo_studio import llm, styles, voice
 from promo_studio.schema import SIZES, Brand, Format, Storyboard
 
 from .jobs import JobManager
@@ -153,6 +153,7 @@ class PlanRequest(BaseModel):
     content: str = Field(..., min_length=1)
     duration: float = Field(40, ge=15, le=90)
     format: Format = "portrait"
+    style: str = styles.DEFAULT_STYLE
     voice: str = ""
 
 
@@ -160,6 +161,7 @@ class RenderRequest(BaseModel):
     brand_id: str
     storyboard: dict[str, Any]
     safe_zone: Literal["social", "full"] = "social"
+    style: str | None = None
 
 
 class TTSPreviewRequest(BaseModel):
@@ -205,6 +207,10 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
     @app.get("/api/voices")
     def api_voices() -> list[dict[str, str]]:
         return VOICES
+
+    @app.get("/api/styles")
+    def api_styles() -> list[dict[str, Any]]:
+        return styles.list_styles()
 
     @app.get("/api/brands")
     def api_brands() -> list[dict[str, Any]]:
@@ -323,7 +329,13 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
     @app.post("/api/plan", dependencies=[Depends(_passcode_guard)])
     def api_plan(req: PlanRequest) -> dict[str, Any]:
         _brand_folder(req.brand_id)
-        job = jobs.enqueue_plan(_slug(req.brand_id), req.content.strip(), req.duration, req.format, req.voice)
+        try:
+            chosen_style = styles.get_style(req.style).id
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        job = jobs.enqueue_plan(
+            _slug(req.brand_id), req.content.strip(), req.duration, req.format, req.voice, style=chosen_style
+        )
         return {"job_id": job["id"], "job": job}
 
     @app.post("/api/render", dependencies=[Depends(_passcode_guard)])
@@ -331,9 +343,12 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         _brand_folder(req.brand_id)
         try:
             sb = Storyboard.model_validate(req.storyboard)
+            chosen_style = styles.get_style(req.style or sb.style).id
         except ValidationError as exc:
             return JSONResponse(status_code=422, content={"detail": json.loads(exc.json())})
-        job = jobs.enqueue_render(_slug(req.brand_id), sb, safe_zone=req.safe_zone)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        job = jobs.enqueue_render(_slug(req.brand_id), sb, safe_zone=req.safe_zone, style=chosen_style)
         return {"job_id": job["id"], "job": job}
 
     @app.get("/api/jobs/{job_id}")

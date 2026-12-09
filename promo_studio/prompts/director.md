@@ -32,6 +32,9 @@ professionally designed templates. A renderer turns it into the video.
 9. Tone: {tone}
 10. Audience: {audience}
 
+## Style profile ({style_id})
+{style_guidance}
+
 ## Brand
 Name: {brand_name}   URL: {url}
 Approved facts:
