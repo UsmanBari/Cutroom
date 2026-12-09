@@ -91,7 +91,8 @@ def _check_verbatim(sb: Storyboard, source: str) -> list[str]:
     return problems
 
 
-def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE) -> list[str]:
+def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE,
+          intensity: str = styles.DEFAULT_INTENSITY) -> list[str]:
     """Deterministic checks that an LLM cannot be trusted to do alone."""
     problems: list[str] = []
     allowed = source + "\n" + "\n".join(brand.facts)
@@ -192,7 +193,14 @@ def _style_guidance(profile: styles.StyleProfile) -> str:
     ])
 
 
-def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfile) -> str:
+def _intensity_guidance(profile: styles.StyleProfile, inten: styles.IntensityProfile) -> str:
+    lines = [f"- {inten.planner_note}"]
+    return "\n".join(lines)
+
+
+def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfile,
+            inten: styles.IntensityProfile | None = None) -> str:
+    inten = inten or styles.get_intensity(None)
     tmpl = (PROMPTS / "director.md").read_text(encoding="utf-8")
     return _fill(
         tmpl,
@@ -202,15 +210,18 @@ def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfil
         screens="\n".join(f"- {k}: {v}" for k, v in brand.screens.items()) or "- (none)",
         style_id=profile.id,
         style_guidance=_style_guidance(profile),
+        intensity_id=inten.id,
+        intensity_guidance=_intensity_guidance(profile, inten),
         schema=storyboard_json_schema(),
     )
 
 
 def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portrait",
              style: str = styles.DEFAULT_STYLE, rounds: int = 3, critic: bool = True,
-             log=print, llm_config=None) -> Storyboard:
+             log=print, llm_config=None, intensity: str = styles.DEFAULT_INTENSITY) -> Storyboard:
     profile = styles.get_style(style)
-    system = _system(brand, duration, fmt, profile)
+    inten = styles.get_intensity(intensity)
+    system = _system(brand, duration, fmt, profile, inten)
 
     brief_block = ""
     if profile.rewrite:
@@ -232,7 +243,8 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
             continue
         sb.format = fmt  # type: ignore[assignment]
         sb.style = profile.id
-        problems = check(sb, brand, source, duration, style=profile.id)
+        sb.intensity = inten.id
+        problems = check(sb, brand, source, duration, style=profile.id, intensity=inten.id)
         if not problems:
             log("[director] claim check")
             problems = claim_check(sb, brand, source, style=profile.id, llm_config=llm_config)

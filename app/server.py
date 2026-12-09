@@ -192,6 +192,7 @@ class PlanRequest(BaseModel):
     duration: float = Field(40, ge=15, le=90)
     format: Format = "portrait"
     style: str = styles.DEFAULT_STYLE
+    intensity: str = styles.DEFAULT_INTENSITY
     voice: str = ""
 
 
@@ -200,6 +201,8 @@ class RenderRequest(BaseModel):
     storyboard: dict[str, Any]
     safe_zone: Literal["social", "full"] = "social"
     style: str | None = None
+    intensity: str | None = None
+    fps: Literal[30, 60] | None = None
     llm_provider: str = ""
     llm_model: str = ""
 
@@ -287,6 +290,10 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
     @app.get("/api/styles")
     def api_styles() -> list[dict[str, Any]]:
         return styles.list_styles()
+
+    @app.get("/api/intensities")
+    def api_intensities() -> list[dict[str, Any]]:
+        return styles.list_intensities()
 
     @app.get("/api/brands")
     def api_brands() -> list[dict[str, Any]]:
@@ -414,6 +421,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         _brand_folder(req.brand_id)
         try:
             chosen_style = styles.get_style(req.style).id
+            chosen_intensity = styles.get_intensity(req.intensity).id
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         cfg = _extract_llm_config(
@@ -430,6 +438,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             req.format,
             req.voice,
             style=chosen_style,
+            intensity=chosen_intensity,
             llm_config=cfg,
         )
         return {"job_id": job["id"], "job": job}
@@ -440,6 +449,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         try:
             sb = Storyboard.model_validate(req.storyboard)
             chosen_style = styles.get_style(req.style or sb.style).id
+            chosen_intensity = styles.get_intensity(req.intensity or sb.intensity).id
         except ValidationError as exc:
             return JSONResponse(status_code=422, content={"detail": json.loads(exc.json())})
         except ValueError as exc:
@@ -449,6 +459,8 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             sb,
             safe_zone=req.safe_zone,
             style=chosen_style,
+            intensity=chosen_intensity,
+            fps=req.fps,
             llm_provider=req.llm_provider.strip(),
             llm_model=req.llm_model.strip(),
         )

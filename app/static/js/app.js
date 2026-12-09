@@ -15,6 +15,9 @@ const state = {
   format: "portrait",
   safeZone: "social",
   style: "clear",
+  intensities: [],
+  intensity: "standard",
+  fps: "auto",
   voice: "af_heart",
   lastPlanLLM: { provider: "", model: "" },
   storyboard: null,
@@ -58,6 +61,10 @@ const els = {
   previewBadges: document.getElementById("preview-badges"),
   styleSeg: document.getElementById("style-seg"),
   styleDesc: document.getElementById("style-desc"),
+  intensitySeg: document.getElementById("intensity-seg"),
+  intensityDesc: document.getElementById("intensity-desc"),
+  fpsSeg: document.getElementById("fps-seg"),
+  fpsDesc: document.getElementById("fps-desc"),
   previewCopyBtn: document.getElementById("preview-copy-btn"),
   previewDownloadBtn: document.getElementById("preview-download-btn"),
   previewShareLink: document.getElementById("preview-share-link"),
@@ -108,7 +115,7 @@ function activeBrand() {
   return state.brands.find((b) => b.id === state.brandId) || state.brands[0] || null;
 }
 
-function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null, styleLabel = "", llmProvider = "", llmModel = "" }) {
+function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", videoId = null, styleLabel = "", intensityLabel = "", llmProvider = "", llmModel = "" }) {
   els.phoneFrame.className = `phone-frame ${format}`;
   if (!url) {
     els.previewVideo.hidden = true;
@@ -128,6 +135,12 @@ function setPreviewVideo({ url, format = "portrait", title = "", shareUrl = "", 
     const pill = document.createElement("span");
     pill.className = "meta-pill";
     pill.textContent = `Style: ${styleLabel}`;
+    els.previewBadges.appendChild(pill);
+  }
+  if (intensityLabel) {
+    const pill = document.createElement("span");
+    pill.className = "meta-pill";
+    pill.textContent = `Intensity: ${intensityLabel}`;
     els.previewBadges.appendChild(pill);
   }
   if (llmProvider || llmModel) {
@@ -345,6 +358,7 @@ els.planForm.addEventListener("submit", async (ev) => {
       duration: state.duration,
       format: state.format,
       style: state.style,
+      intensity: state.intensity,
       voice: state.voice,
     }),
   });
@@ -399,6 +413,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
 
   state.storyboard.format = state.format;
   state.storyboard.style = state.style;
+  state.storyboard.intensity = state.intensity;
   state.storyboard.voice = state.voice;
 
   if (state.stopPoll) state.stopPoll();
@@ -413,6 +428,8 @@ els.makeVideoBtn.addEventListener("click", async () => {
       storyboard: state.storyboard,
       safe_zone: state.safeZone,
       style: state.style,
+      intensity: state.intensity,
+      fps: state.fps === "auto" ? null : Number(state.fps),
       llm_provider: state.lastPlanLLM.provider || state.health.llm || "",
       llm_model: state.lastPlanLLM.model || state.health.llm_model || "",
     }),
@@ -453,6 +470,7 @@ els.makeVideoBtn.addEventListener("click", async () => {
           shareUrl: detail.share_url,
           videoId: detail.meta.id,
           styleLabel: detail.meta.style_label || detail.meta.style || "",
+          intensityLabel: detail.meta.intensity_label || "",
           llmProvider: detail.meta.llm_provider || "",
           llmModel: detail.meta.llm_model || "",
         });
@@ -484,6 +502,8 @@ const libraryCtrl = initLibrary({
     setSegmentActive("safe-zone", state.safeZone);
     state.style = detail.meta.style || detail.storyboard?.style || "clear";
     updateStyleSelection();
+    state.intensity = detail.meta.intensity || detail.storyboard?.intensity || "standard";
+    updateIntensitySelection();
     state.selectedScene = 0;
     state.stripMode = "scrubber";
     state.renderProgress = 0;
@@ -494,6 +514,7 @@ const libraryCtrl = initLibrary({
       shareUrl: detail.share_url,
       videoId: detail.meta.id,
       styleLabel: detail.meta.style_label || detail.meta.style || "",
+      intensityLabel: detail.meta.intensity_label || "",
       llmProvider: detail.meta.llm_provider || "",
       llmModel: detail.meta.llm_model || "",
     });
@@ -615,6 +636,63 @@ async function loadStyles() {
   updateStyleSelection();
 }
 
+function updateIntensitySelection() {
+  const active = state.intensities.find((s) => s.id === state.intensity) || state.intensities[0];
+  if (active) {
+    state.intensity = active.id;
+    els.intensityDesc.textContent = active.description;
+  }
+  els.intensitySeg.querySelectorAll(".seg-btn").forEach((btn) => {
+    const on = btn.dataset.intensity === state.intensity;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  updateFpsNote();
+}
+
+function effectiveFps() {
+  if (state.fps !== "auto") return Number(state.fps);
+  const active = state.intensities.find((s) => s.id === state.intensity);
+  return active ? active.fps : 30;
+}
+
+function updateFpsNote() {
+  setSegmentActive("fps", state.fps);
+  const fps = effectiveFps();
+  els.fpsDesc.textContent = fps === 60
+    ? "60 fps is smoother, but renders take about twice as long."
+    : "30 fps. Auto uses 60 fps for cinematic.";
+}
+
+async function loadIntensities() {
+  const resp = await apiFetch("/api/intensities");
+  if (!resp.ok) return;
+  state.intensities = await resp.json();
+  els.intensitySeg.replaceChildren();
+  for (const s of state.intensities) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-btn";
+    btn.dataset.intensity = s.id;
+    btn.textContent = s.label;
+    btn.setAttribute("aria-pressed", s.id === state.intensity ? "true" : "false");
+    btn.addEventListener("click", () => {
+      state.intensity = s.id;
+      if (state.storyboard) state.storyboard.intensity = state.intensity;
+      updateIntensitySelection();
+    });
+    els.intensitySeg.appendChild(btn);
+  }
+  updateIntensitySelection();
+}
+
+els.fpsSeg.querySelectorAll(".seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.fps = btn.dataset.fps;
+    updateFpsNote();
+  });
+});
+
 async function loadInitialPreview() {
   const videosResp = await apiFetch("/api/videos");
   if (videosResp.ok) {
@@ -628,6 +706,7 @@ async function loadInitialPreview() {
         shareUrl: latest.share_url,
         videoId: latest.id,
         styleLabel: latest.style_label || latest.style || "",
+        intensityLabel: latest.intensity_label || "",
         llmProvider: latest.llm_provider || "",
         llmModel: latest.llm_model || "",
       });
@@ -663,6 +742,7 @@ async function boot() {
     loadBrands(),
     loadVoices(),
     loadStyles(),
+    loadIntensities(),
   ]);
 
   if (healthResp.ok) {

@@ -109,10 +109,22 @@ class Built:
     project: Path
     total: float
     timeline: list[dict]
+    fps: int = 30
 
 
-def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social", style: str | None = None) -> Built:
-    profile = styles.get_style(style or sb.style)
+def resolve_fps(sb: Storyboard, intensity: str | None = None, fps: int | None = None) -> int:
+    """Explicit fps wins, then the storyboard's, then the intensity default."""
+    val = fps or sb.fps or styles.get_intensity(intensity or sb.intensity).fps
+    if val not in (30, 60):
+        raise ValueError("fps must be 30 or 60")
+    return int(val)
+
+
+def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social",
+          style: str | None = None, intensity: str | None = None, fps: int | None = None) -> Built:
+    inten = styles.get_intensity(intensity or sb.intensity)
+    profile = styles.combine(style or sb.style, inten.id)
+    out_fps = resolve_fps(sb, inten.id, fps)
     fmt = sb.format
     W, H = SIZES[fmt]
     proj = out_dir / "project"
@@ -174,7 +186,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration})
         t += dur
     total = round(t, 3)
-    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}")
+    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}, intensity={inten.id}, fps={out_fps}")
 
     # ------------------------------------------------ scene layout
     env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
@@ -272,7 +284,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     base = env.get_template("base.html.j2")
     html = base.render(
         fmt=fmt, W=W, H=H, c=brand.colors, fonts=fonts, font_display="Display", font_body="Body",
-        safe=safe, total=total, style=profile,
+        safe=safe, total=total, style=profile, inten=inten, fps=out_fps,
         scenes_html=Markup("\n".join(str(h) for h in html_parts)), scenes_js=Markup("\n".join(str(j) for j in js_parts)),
         captions_html=Markup(cap_html), captions_js=Markup(cap_js), whips=whips, audio=audio_src,
     )
@@ -281,7 +293,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     (proj / "meta.json").write_text(json.dumps({"id": "promo", "name": sb.title}), encoding="utf-8")
     (proj / "hyperframes.json").write_text(json.dumps({"name": "promo"}), encoding="utf-8")
     (out_dir / "timeline.json").write_text(json.dumps({"total": total, "scenes": timeline}, indent=1), encoding="utf-8")
-    return Built(proj, total, timeline)
+    return Built(proj, total, timeline, out_fps)
 
 
 def _screen_layout(sc, brand: Brand, proj: Path, W, H, u, content_w, content_h, fmt, t0, clipdur) -> dict:
@@ -443,7 +455,8 @@ def _hf_bin() -> str:
 def render(built: Built, out_mp4: Path, quality: str = "looks", log=print, progress=None) -> Path:
     hf = _hf_bin()
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [str(hf), "render", str(built.project.resolve()), "-o", str(out_mp4.resolve()), "--quality", quality]
+    cmd = [str(hf), "render", str(built.project.resolve()), "-o", str(out_mp4.resolve()), "--quality", quality,
+           "--fps", str(built.fps)]
     if progress is None:
         cmd.append("--quiet")
     log("[render] " + " ".join(cmd[1:]))

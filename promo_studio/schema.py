@@ -156,6 +156,8 @@ class Storyboard(BaseModel):
     title: str
     format: Format = "portrait"
     style: str = Field(styles.DEFAULT_STYLE, description="Copy and visual style id (as_written, clear, witty, story).")
+    intensity: str = Field(styles.DEFAULT_INTENSITY, description="Motion intensity: calm, standard or cinematic.")
+    fps: Optional[Literal[30, 60]] = Field(None, description="Frame rate; empty = intensity default (cinematic 60, else 30).")
     voice: str = Field("", description="Kokoro voice id; empty = brand default.")
     speed: float = Field(1.05, ge=0.7, le=1.4)
     captions: bool = True
@@ -166,6 +168,11 @@ class Storyboard(BaseModel):
     @classmethod
     def _valid_style(cls, v: str) -> str:
         return styles.get_style(v).id
+
+    @field_validator("intensity")
+    @classmethod
+    def _valid_intensity(cls, v: str) -> str:
+        return styles.get_intensity(v).id
 
     @model_validator(mode="after")
     def _shape(self):

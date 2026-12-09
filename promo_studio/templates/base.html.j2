@@ -128,10 +128,13 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
 .style-witty .cap { border: calc(var(--u)*3) solid var(--accent); }
 .style-story .blob { opacity: .45; }
 .style-as_written .blob { opacity: .35; }
+/* intensity: calm tones the backdrop right down */
+.intensity-calm .dots { display: none; }
+.intensity-calm .blob { opacity: .28; }
 </style>
 </head>
 <body>
-<div id="root" class="{{ fmt }}{% if style %} style-{{ style.id }}{% endif %}" data-composition-id="main" data-start="0" data-duration="{{ '%.3f' % total }}" data-width="{{ W }}" data-height="{{ H }}">
+<div id="root" class="{{ fmt }}{% if style %} style-{{ style.id }}{% endif %}{% if inten %} intensity-{{ inten.id }}{% endif %}" data-composition-id="main" data-start="0" data-duration="{{ '%.3f' % total }}" data-width="{{ W }}" data-height="{{ H }}" data-fps="{{ fps or 30 }}">
   <div class="bgl clip" data-start="0" data-duration="{{ '%.3f' % total }}" data-track-index="0">
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="dots"></div>
   </div>

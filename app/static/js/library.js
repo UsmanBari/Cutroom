@@ -41,7 +41,7 @@ export function initLibrary({ onOpenStoryboard }) {
 
       const styleCell = document.createElement("div");
       styleCell.className = "library-cell";
-      styleCell.textContent = vid.style_label || vid.style || "Clear";
+      styleCell.textContent = [vid.style_label || vid.style || "Clear", vid.intensity_label].filter(Boolean).join(" · ");
 
       const safeZone = document.createElement("div");
       safeZone.className = "library-cell";

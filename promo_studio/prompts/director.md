@@ -35,6 +35,9 @@ professionally designed templates. A renderer turns it into the video.
 ## Style profile ({style_id})
 {style_guidance}
 
+## Intensity ({intensity_id})
+{intensity_guidance}
+
 ## Brand
 Name: {brand_name}   URL: {url}
 Approved facts:
