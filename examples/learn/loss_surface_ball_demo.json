@@ -1,0 +1,95 @@
+{
+  "title": "Why can a big learning rate break training?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": ["STEP", "OVERSHOOT", "STABILIZE"],
+  "scenes": [
+    {
+      "type": "split",
+      "chapter": "too big a step",
+      "narration": "Each update takes eta times the gradient, until a giant learning rate overshoots and climbs the canyon.",
+      "caption_latex": { "eta": "\\eta", "gradient": "\\nabla f" },
+      "min_duration": 8.0,
+      "card": {
+        "type": "eqcard",
+        "title": "// too large a learning rate",
+        "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+        "sliders": [
+          { "label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.20, "fmt": ".2f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f", "warn_when": "overshot > 0.5" },
+          { "label_latex": "\\text{step}", "signal": "step", "fmt": ".0f" }
+        ],
+        "status": [
+          { "when": "overshot > 0.5", "text": "overshoots across the valley", "tone": "bad" },
+          { "when": "overshot <= 0.5", "text": "stepping downhill", "tone": "ok" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {
+          "expr": "0.35*x**2 + 1.15*y**2",
+          "x0": 2.2,
+          "y0": 1.1,
+          "eta": 0.98,
+          "steps": 7,
+          "start_at": 0.9,
+          "step_dt": 0.72
+        },
+        "camera": "pull_back_on_event:overshoot",
+        "sync": { "overshoot": "overshoots" }
+      }
+    },
+    {
+      "type": "split",
+      "chapter": "safe step",
+      "narration": "Shrink eta below the curvature limit and the ball glides cleanly into the valley minimum.",
+      "caption_latex": { "eta": "\\eta" },
+      "min_duration": 6.8,
+      "card": {
+        "type": "eqcard",
+        "title": "// small learning rate",
+        "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+        "sliders": [
+          { "label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.20, "fmt": ".2f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f", "warn_when": "overshot > 0.5" }
+        ],
+        "status": [
+          { "when": "loss < 0.5", "text": "converges toward minimum", "tone": "ok" },
+          { "when": "loss >= 0.5", "text": "monotone descent", "tone": "ok" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {
+          "expr": "0.35*x**2 + 1.15*y**2",
+          "x0": 2.4,
+          "y0": 1.7,
+          "eta": 0.28,
+          "steps": 7,
+          "start_at": 0.7,
+          "step_dt": 0.65
+        },
+        "camera": "orbit_slow"
+      }
+    },
+    {
+      "type": "statement",
+      "chapter": "takeaway",
+      "text": "Step size beats [steepness]",
+      "sub": "Keep eta small enough to stay inside the basin",
+      "narration": "A steep gradient only helps when eta is small enough to stay inside the bowl.",
+      "min_duration": 3.4
+    }
+  ]
+}
