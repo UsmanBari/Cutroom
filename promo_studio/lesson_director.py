@@ -136,6 +136,42 @@ def _scene_text_blob(sc) -> str:
     return " ".join(str(x) for x in parts if x).lower()
 
 
+def _norm_math_expr(expr: str) -> str:
+    return re.sub(r"\s+", "", str(expr or "")).lower()
+
+
+def _curvature_bound(expr: str) -> tuple[float, float]:
+    """Estimate max Hessian eigenvalue L and GD stability bound 2/L via central finite differences."""
+    h = 1e-3
+    try:
+        f0 = learn_registry.eval_math_func(expr, x=0.0, y=0.0)
+        fxx = (learn_registry.eval_math_func(expr, x=h, y=0.0) - 2 * f0 + learn_registry.eval_math_func(expr, x=-h, y=0.0)) / (h * h)
+        fyy = (learn_registry.eval_math_func(expr, x=0.0, y=h) - 2 * f0 + learn_registry.eval_math_func(expr, x=0.0, y=-h)) / (h * h)
+        fxy = (
+            learn_registry.eval_math_func(expr, x=h, y=h)
+            - learn_registry.eval_math_func(expr, x=h, y=-h)
+            - learn_registry.eval_math_func(expr, x=-h, y=h)
+            + learn_registry.eval_math_func(expr, x=-h, y=-h)
+        ) / (4 * h * h)
+        tr = fxx + fyy
+        disc = math.sqrt(max(0.0, (fxx - fyy) ** 2 + 4 * fxy * fxy))
+        L = max(1e-6, 0.5 * (tr + disc))
+        return float(L), float(2.0 / L)
+    except Exception:
+        return 2.30, 2.0 / 2.30
+
+
+def _classify_loss_traj(traj: list[dict[str, Any]]) -> tuple[str, list[float]]:
+    losses = [round(float(pt.get("loss", pt.get("f", 0.0))), 4) for pt in traj]
+    grows = len(losses) >= 3 and losses[-1] > losses[0] * 1.10 and losses[-1] > losses[-2]
+    flips = sum(
+        1 for k in range(1, len(traj))
+        if (traj[k]["x"] * traj[k - 1]["x"] < -1e-9) or (traj[k]["y"] * traj[k - 1]["y"] < -1e-9)
+    )
+    regime = "diverges" if grows else ("oscillates" if flips >= 1 else "converges")
+    return regime, losses
+
+
 def verify_lesson_storyboard(
     sb: Storyboard,
     topic: str,
@@ -152,6 +188,8 @@ def verify_lesson_storyboard(
     provenance: dict[str, str] = {}
     prev_sims: dict[str, list[dict[str, Any]]] = {}
     prev_maths: dict[str, list[dict[str, Any]]] = {}
+    loss_exprs: list[tuple[int, str, str]] = []
+    loss_tables: list[dict[str, Any]] = []
 
     # 1. Source provenance numbers
     for n in director._NUM.findall(topic + "\n" + notes):
@@ -264,6 +302,8 @@ def verify_lesson_storyboard(
             try:
                 cleaned = learn_registry.validate_params(sim_sc.template, sim_sc.params)
                 _collect_numbers_recursive(cleaned, f"param:{sim_sc.template}", provenance)
+                if sim_sc.template == "loss_surface_ball":
+                    loss_exprs.append((idx, "loss_surface_ball", _norm_math_expr(str(cleaned.get("expr", "")))))
                 if sim_sc.template == "embedding_space":
                     provenance.setdefault("300", "template_meta:embedding_space.glove_dim")
                     provenance.setdefault("69", "template_meta:embedding_space.vocab_size")
@@ -287,12 +327,44 @@ def verify_lesson_storyboard(
 
                     # Template-truth assertions
                     if sim_sc.template == "loss_surface_ball":
+                        expr_s = str(cleaned.get("expr", ""))
+                        eta_v = float(cleaned.get("eta", 0.35))
+                        L_val, bound_2L = _curvature_bound(expr_s)
+                        traj = trace.get("traj") or []
+                        regime, step_losses = _classify_loss_traj(traj) if traj else ("converges", [])
+                        if step_losses:
+                            loss_tables.append({
+                                "scene": idx,
+                                "template": "loss_surface_ball",
+                                "expr": expr_s,
+                                "eta": eta_v,
+                                "L": round(L_val, 4),
+                                "bound_2_over_L": round(bound_2L, 4),
+                                "regime": regime,
+                                "losses": step_losses,
+                            })
+                            print(f"[precompute] loss_surface scene={idx} expr={expr_s!r} eta={eta_v} L={L_val:.2f} 2/L={bound_2L:.2f} regime={regime} losses={step_losses}")
                         claims_overshoot = any(w in blob for w in ("overshoot", "diverge", "fly off", "bounces out", "bounces higher", "blow up"))
+                        claims_diverge = any(w in blob for w in ("diverge", "climbs higher", "blow up", "bounces higher", "grows every step"))
                         if claims_overshoot and "overshoot" not in events_fired:
                             problems.append(
-                                f"Scene {idx} claims the ball overshoots/diverges, but with eta={cleaned.get('eta')} "
-                                "on this loss function, Node precompute showed `overshoot` never fires. Increase `eta` (e.g. >= 0.95) or match the text."
+                                f"Scene {idx} claims the ball overshoots/diverges, but with eta={eta_v} "
+                                f"on this loss function (2/L={bound_2L:.2f}), Node precompute showed `overshoot` never fires (losses={step_losses}). "
+                                f"Raise `eta` > {bound_2L:.2f} so loss grows, or change card/narration to match (`oscillates` / `converges`)."
                             )
+                        elif claims_diverge and step_losses and regime != "diverges":
+                            problems.append(
+                                f"Scene {idx} claims divergence, but with eta={eta_v} on '{expr_s}' (2/L={bound_2L:.2f}) "
+                                f"losses do not grow ({step_losses[0]} -> {step_losses[-1]}, regime='{regime}'). Raise eta > {bound_2L:.2f} or label it '{regime}'."
+                            )
+                        elif card is not None and card.status and step_losses and regime != "diverges":
+                            # Ensure card status doesn't describe active divergence/overshoot when overshot never triggers
+                            overshot_max = (sigs.get("overshot") or {}).get("max", 0)
+                            if overshot_max < 0.5 and not any("<= 0.5" in r.when or "overshot == 0" in r.when for r in card.status):
+                                problems.append(
+                                    f"Scene {idx} eqcard status only handles `overshot > 0.5`, which never triggers at eta={eta_v} "
+                                    f"(regime='{regime}', losses={step_losses}). Add/use an `overshot <= 0.5` status like 'oscillates cleanly' or raise eta > {bound_2L:.2f}."
+                                )
                     elif sim_sc.template == "tower_com":
                         claims_fall = any(w in blob for w in ("falls", "fall", "collapse", "topple", "tips over")) and not any(
                             neg in blob for neg in ("doesn't fall", "does not fall", "stays standing", "won't fall")
@@ -349,11 +421,38 @@ def verify_lesson_storyboard(
         # math2d validation + numpy/sympy provenance
         if sc.type == "math2d":
             try:
+                if (
+                    sc.template == "circle_to_ellipse"
+                    and "eigenvector" in (topic or "").lower()
+                    and not any(k in (topic + " " + notes).lower() for k in ("singular", "svd"))
+                ):
+                    problems.append(
+                        f"Scene {idx} uses `circle_to_ellipse` (singular values), which is off-topic for an eigenvectors lesson. "
+                        "Use a second real-eigenvalue `eigenvectors` matrix or `linear_transform` rotation matrix (`[[0, -1], [1, 0]]`) instead."
+                    )
                 cleaned_m = learn_registry.validate_manim_params(sc.template, sc.params)
                 _collect_numbers_recursive(cleaned_m, f"param:math2d.{sc.template}", provenance)
                 summary = learn_manim.compute_template_summary(sc.template, cleaned_m)
                 _collect_numbers_recursive(summary, f"numpy:{sc.template}", provenance)
                 precompute_traces.append({"scene": idx, "template": sc.template, "kind": "math2d", "summary": summary})
+                if sc.template == "gradient_descent_2d":
+                    expr_m = str(cleaned_m.get("expr", ""))
+                    loss_exprs.append((idx, "gradient_descent_2d", _norm_math_expr(expr_m)))
+                    from .learn.manim import gradient_descent_2d as _gd2d
+                    gd_res = _gd2d.compute_descent(cleaned_m)
+                    reg_m, losses_m = _classify_loss_traj(gd_res["path"])
+                    L_m, b_m = _curvature_bound(expr_m)
+                    loss_tables.append({
+                        "scene": idx,
+                        "template": "gradient_descent_2d",
+                        "expr": expr_m,
+                        "eta": float(cleaned_m.get("lr", 0.3)),
+                        "L": round(L_m, 4),
+                        "bound_2_over_L": round(b_m, 4),
+                        "regime": reg_m,
+                        "losses": losses_m,
+                    })
+                    print(f"[precompute] gradient_descent_2d scene={idx} expr={expr_m!r} eta={cleaned_m.get('lr')} L={L_m:.2f} 2/L={b_m:.2f} regime={reg_m} losses={losses_m}")
                 for prior_m in prev_maths.get(sc.template, []):
                     if prior_m["params"] == cleaned_m:
                         problems.append(
@@ -369,6 +468,14 @@ def verify_lesson_storyboard(
                         sympy_checks.append(sc_res)
             except Exception as exc:
                 problems.append(f"Scene {idx} math2d error: {exc}")
+
+    # 2b. One loss surface function across the whole lesson
+    if len({e[2] for e in loss_exprs}) > 1:
+        desc = ", ".join(f"scene {s} ({t}): `{expr}`" for s, t, expr in loss_exprs)
+        problems.append(
+            f"Lesson uses multiple different loss surface functions ({desc}). "
+            "Use ONE identical `expr` across every `loss_surface_ball` and `gradient_descent_2d` scene and compare `eta` values on that single surface."
+        )
 
     # 3. Tight +/-15% duration check when planning to an explicit --duration target
     est_total_runtime = round(sum(est_durs), 2)
@@ -437,6 +544,7 @@ def verify_lesson_storyboard(
         "katex_checks": katex_checks,
         "sympy_checks": sympy_checks,
         "precompute_traces": precompute_traces,
+        "loss_tables": loss_tables,
         "number_trace": number_trace,
         "text_only_runtime_pct": round(text_only_pct * 100.0, 1),
     }

@@ -1,6 +1,6 @@
 {
  "topic": "Why can a big learning rate break training?",
- "notes_chars": 83,
+ "notes_chars": 261,
  "ok": true,
  "problems": [],
  "katex_checks": [
@@ -25,8 +25,8 @@
    "ok": true
   },
   {
-   "where": "scene 2 caption_latex[contours]",
-   "latex": "f(x,y)",
+   "where": "scene 2 caption_latex[f(x, y)]",
+   "latex": "f(x, y)",
    "ok": true
   },
   {
@@ -36,7 +36,7 @@
   },
   {
    "where": "scene 3 eqcard.latex",
-   "latex": "\\eta = 0.65 \\text{ (steep walls)}",
+   "latex": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
    "ok": true
   },
   {
@@ -56,7 +56,7 @@
   },
   {
    "where": "scene 4 eqcard.latex",
-   "latex": "\\eta = 0.22 \\le 0.45",
+   "latex": "\\eta = 0.22 \\implies \\text{converges}",
    "ok": true
   },
   {
@@ -89,14 +89,14 @@
    "where": "scene 1 eqcard.latex"
   },
   {
-   "step": "\\eta = 0.65 \\text{ (steep walls)}",
+   "step": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
    "checked": false,
    "ok": null,
    "note": "unchecked (symbolic/matrix notation)",
    "where": "scene 3 eqcard.latex"
   },
   {
-   "step": "\\eta = 0.22 \\le 0.45",
+   "step": "\\eta = 0.22 \\implies \\text{converges}",
    "checked": false,
    "ok": null,
    "note": "unchecked (symbolic/matrix notation)",
@@ -119,9 +119,9 @@
     },
     "loss": {
      "min": 5.9135,
-     "max": 26.496020381893743,
+     "max": 139.3167819728931,
      "start": 5.9135,
-     "end": 26.49600001953539
+     "end": 139.3167819728931
     },
     "eta": {
      "min": 0.98,
@@ -130,16 +130,16 @@
      "end": 0.98
     },
     "x": {
-     "min": 0.000236252833794284,
+     "min": 0.00023625300787725426,
      "max": 2.5,
      "start": 2.5,
-     "end": 0.000236252833794284
+     "end": 0.00023625300787725426
     },
     "y": {
-     "min": -4.8,
-     "max": 4.8,
+     "min": -8.777185166129156,
+     "max": 11.00659019794634,
      "start": 1.8,
-     "end": 4.8
+     "end": 11.00659019794634
     },
     "overshot": {
      "min": 0,
@@ -151,12 +151,68 @@
    "final_sample": {
     "t": 8.5,
     "step": 8,
-    "loss": 26.49600001953539,
+    "loss": 139.3167819728931,
     "eta": 0.98,
-    "x": 0.000236252833794284,
-    "y": 4.8,
+    "x": 0.00023625300787725426,
+    "y": 11.00659019794634,
     "overshot": 1
    },
+   "traj": [
+    {
+     "step": 0,
+     "x": 2.5,
+     "y": 1.8,
+     "loss": 5.9135
+    },
+    {
+     "step": 1,
+     "x": 0.785,
+     "y": -2.2572,
+     "loss": 6.0749
+    },
+    {
+     "step": 2,
+     "x": 0.2465,
+     "y": 2.8305,
+     "loss": 9.2349
+    },
+    {
+     "step": 3,
+     "x": 0.0774,
+     "y": -3.5495,
+     "loss": 14.4908
+    },
+    {
+     "step": 4,
+     "x": 0.0243,
+     "y": 4.4511,
+     "loss": 22.7838
+    },
+    {
+     "step": 5,
+     "x": 0.0076,
+     "y": -5.5816,
+     "loss": 35.8277
+    },
+    {
+     "step": 6,
+     "x": 0.0024,
+     "y": 6.9994,
+     "loss": 56.3395
+    },
+    {
+     "step": 7,
+     "x": 0.0008,
+     "y": -8.7772,
+     "loss": 88.5948
+    },
+    {
+     "step": 8,
+     "x": 0.0002,
+     "y": 11.0066,
+     "loss": 139.3168
+    }
+   ],
    "scene": 1
   },
   {
@@ -180,7 +236,7 @@
    "template": "loss_surface_ball",
    "events_fired": [
     "start",
-    "overshoot"
+    "converged"
    ],
    "signals": {
     "step": {
@@ -190,45 +246,101 @@
      "end": 8
     },
     "loss": {
-     "min": 8.168000000000001,
-     "max": 41.63095188248337,
-     "start": 8.168000000000001,
-     "end": 41.47982677541186
+     "min": 0.004411675116650389,
+     "max": 5.9135,
+     "start": 5.9135,
+     "end": 0.004411675116650389
     },
     "eta": {
-     "min": 0.65,
-     "max": 0.65,
-     "start": 0.65,
-     "end": 0.65
+     "min": 0.72,
+     "max": 0.72,
+     "start": 0.72,
+     "end": 0.72
     },
     "x": {
-     "min": 0.19782284261251437,
-     "max": 2.2,
-     "start": 2.2,
-     "end": 0.19782284261251437
+     "min": 0.00915784778227585,
+     "max": 2.5,
+     "start": 2.5,
+     "end": 0.00915784778227585
     },
     "y": {
-     "min": -4.8,
-     "max": 4.8,
-     "start": 2,
-     "end": 4.8
+     "min": -1.1808000000137724,
+     "max": 1.8,
+     "start": 1.8,
+     "end": 0.06173098689897208
     },
     "overshot": {
      "min": 0,
-     "max": 1,
+     "max": 0,
      "start": 0,
-     "end": 1
+     "end": 0
     }
    },
    "final_sample": {
     "t": 8.5,
     "step": 8,
-    "loss": 41.47982677541186,
-    "eta": 0.65,
-    "x": 0.19782284261251437,
-    "y": 4.8,
-    "overshot": 1
+    "loss": 0.004411675116650389,
+    "eta": 0.72,
+    "x": 0.00915784778227585,
+    "y": 0.06173098689897208,
+    "overshot": 0
    },
+   "traj": [
+    {
+     "step": 0,
+     "x": 2.5,
+     "y": 1.8,
+     "loss": 5.9135
+    },
+    {
+     "step": 1,
+     "x": 1.24,
+     "y": -1.1808,
+     "loss": 2.1416
+    },
+    {
+     "step": 2,
+     "x": 0.615,
+     "y": 0.7746,
+     "loss": 0.8224
+    },
+    {
+     "step": 3,
+     "x": 0.3051,
+     "y": -0.5081,
+     "loss": 0.3295
+    },
+    {
+     "step": 4,
+     "x": 0.1513,
+     "y": 0.3333,
+     "loss": 0.1358
+    },
+    {
+     "step": 5,
+     "x": 0.075,
+     "y": -0.2187,
+     "loss": 0.057
+    },
+    {
+     "step": 6,
+     "x": 0.0372,
+     "y": 0.1434,
+     "loss": 0.0241
+    },
+    {
+     "step": 7,
+     "x": 0.0185,
+     "y": -0.0941,
+     "loss": 0.0103
+    },
+    {
+     "step": 8,
+     "x": 0.0092,
+     "y": 0.0617,
+     "loss": 0.0044
+    }
+   ],
    "scene": 3
   },
   {
@@ -245,10 +357,10 @@
      "end": 8
     },
     "loss": {
-     "min": 0.188991772818955,
-     "max": 7.343999999999999,
-     "start": 7.343999999999999,
-     "end": 0.188991772818955
+     "min": 0.15066382517885604,
+     "max": 5.9135,
+     "start": 5.9135,
+     "end": 0.15066382517885604
     },
     "eta": {
      "min": 0.22,
@@ -257,16 +369,16 @@
      "end": 0.22
     },
     "x": {
-     "min": 0.7347184327709839,
-     "max": 2.8,
-     "start": 2.8,
-     "end": 0.7347184327709839
+     "min": 0.6559986006878771,
+     "max": 2.5,
+     "start": 2.5,
+     "end": 0.6559986006878771
     },
     "y": {
-     "min": 0.007093255231569895,
-     "max": 2,
-     "start": 2,
-     "end": 0.007093255231569895
+     "min": 0.00638392970822979,
+     "max": 1.8,
+     "start": 1.8,
+     "end": 0.00638392970822979
     },
     "overshot": {
      "min": 0,
@@ -278,13 +390,150 @@
    "final_sample": {
     "t": 8.5,
     "step": 8,
-    "loss": 0.188991772818955,
+    "loss": 0.15066382517885604,
     "eta": 0.22,
-    "x": 0.7347184327709839,
-    "y": 0.007093255231569895,
+    "x": 0.6559986006878771,
+    "y": 0.00638392970822979,
     "overshot": 0
    },
+   "traj": [
+    {
+     "step": 0,
+     "x": 2.5,
+     "y": 1.8,
+     "loss": 5.9135
+    },
+    {
+     "step": 1,
+     "x": 2.115,
+     "y": 0.8892,
+     "loss": 2.4749
+    },
+    {
+     "step": 2,
+     "x": 1.7893,
+     "y": 0.4393,
+     "loss": 1.3424
+    },
+    {
+     "step": 3,
+     "x": 1.5137,
+     "y": 0.217,
+     "loss": 0.8561
+    },
+    {
+     "step": 4,
+     "x": 1.2806,
+     "y": 0.1072,
+     "loss": 0.5872
+    },
+    {
+     "step": 5,
+     "x": 1.0834,
+     "y": 0.053,
+     "loss": 0.414
+    },
+    {
+     "step": 6,
+     "x": 0.9166,
+     "y": 0.0262,
+     "loss": 0.2948
+    },
+    {
+     "step": 7,
+     "x": 0.7754,
+     "y": 0.0129,
+     "loss": 0.2106
+    },
+    {
+     "step": 8,
+     "x": 0.656,
+     "y": 0.0064,
+     "loss": 0.1507
+    }
+   ],
    "scene": 4
+  }
+ ],
+ "loss_tables": [
+  {
+   "scene": 1,
+   "template": "loss_surface_ball",
+   "expr": "0.35*x**2 + 1.15*y**2",
+   "eta": 0.98,
+   "L": 2.3,
+   "bound_2_over_L": 0.8696,
+   "regime": "diverges",
+   "losses": [
+    5.9135,
+    6.0749,
+    9.2349,
+    14.4908,
+    22.7838,
+    35.8277,
+    56.3395,
+    88.5948,
+    139.3168
+   ]
+  },
+  {
+   "scene": 2,
+   "template": "gradient_descent_2d",
+   "expr": "0.35*x**2 + 1.15*y**2",
+   "eta": 0.36,
+   "L": 2.3,
+   "bound_2_over_L": 0.8696,
+   "regime": "converges",
+   "losses": [
+    7.4375,
+    1.4738,
+    0.7451,
+    0.4145,
+    0.2319,
+    0.1297,
+    0.0726,
+    0.0406
+   ]
+  },
+  {
+   "scene": 3,
+   "template": "loss_surface_ball",
+   "expr": "0.35*x**2 + 1.15*y**2",
+   "eta": 0.72,
+   "L": 2.3,
+   "bound_2_over_L": 0.8696,
+   "regime": "oscillates",
+   "losses": [
+    5.9135,
+    2.1416,
+    0.8224,
+    0.3295,
+    0.1358,
+    0.057,
+    0.0241,
+    0.0103,
+    0.0044
+   ]
+  },
+  {
+   "scene": 4,
+   "template": "loss_surface_ball",
+   "expr": "0.35*x**2 + 1.15*y**2",
+   "eta": 0.22,
+   "L": 2.3,
+   "bound_2_over_L": 0.8696,
+   "regime": "converges",
+   "losses": [
+    5.9135,
+    2.4749,
+    1.3424,
+    0.8561,
+    0.5872,
+    0.414,
+    0.2948,
+    0.2106,
+    0.1507
+   ]
   }
  ],
  "number_trace": [
@@ -292,61 +541,98 @@
    "where": "scene_1.narration",
    "raw": "0.98",
    "canon": "0.98",
-   "text": "When the learning rate eta is set too high at 0.98, gradient descent overshoots the minimum and violently diverges across the loss landscape.",
+   "text": "When the learning rate eta is 0.98, surpassing the stability bound of 0.87, the loss ball overshoots the valley and diverges.",
    "status": "traced",
-   "source": "param:loss_surface_ball.eta"
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_1.narration",
+   "raw": "0.87",
+   "canon": "0.87",
+   "text": "When the learning rate eta is 0.98, surpassing the stability bound of 0.87, the loss ball overshoots the valley and diverges.",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_1.on_screen",
+   "raw": "2",
+   "canon": "2",
+   "text": "eta > 2/L -> diverges",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_2.narration",
+   "raw": "2",
+   "canon": "2",
+   "text": "Looking at the 2D loss contours of our function, gradient descent follows the steepest slope straight to the minimum.",
+   "status": "traced",
+   "source": "source:topic/notes"
   },
   {
    "where": "scene_3.narration",
-   "raw": "0.65",
-   "canon": "0.65",
-   "text": "When a region has steep walls, even a moderate learning rate of 0.65 can bounce erratically back and forth across the narrow ravine.",
+   "raw": "0.72",
+   "canon": "0.72",
+   "text": "Lowering eta to 0.72 stays under the 0.87 limit, causing the ball to bounce back and forth across the ravine without escaping.",
    "status": "traced",
-   "source": "param:loss_surface_ball.step_dt"
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_3.narration",
+   "raw": "0.87",
+   "canon": "0.87",
+   "text": "Lowering eta to 0.72 stays under the 0.87 limit, causing the ball to bounce back and forth across the ravine without escaping.",
+   "status": "traced",
+   "source": "source:topic/notes"
   },
   {
    "where": "scene_4.narration",
    "raw": "0.22",
    "canon": "0.22",
-   "text": "Lower eta to 0.22, and each step shrinks safely until the ball settles precisely at the bottom of the smooth loss bowl.",
+   "text": "Finally, setting eta to 0.22 provides smooth, stable steps that settle neatly into the valley floor.",
    "status": "traced",
-   "source": "latex_formula:scene 4 eqcard.latex"
+   "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 10.1,
- "estimated_runtime_s": 36.97,
+ "text_only_runtime_pct": 11.7,
+ "estimated_runtime_s": 34.81,
  "level": "beginner",
  "duration": 40.0,
  "format": "portrait",
  "provider": "gemini",
  "model": "gemini-flash-lite-latest",
- "rounds_used": 3,
+ "rounds_used": 4,
  "round_history": [
   {
    "round": 1,
    "ok": false,
    "problems": [
-    "Scene 3 template check/precompute failed: Param 'x0'=3.1 exceeds maximum 3.0 for 'loss_surface_ball'.",
-    "Estimated video length is 28.2s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~33 more spoken words across visual scenes.",
-    "Scene 3: Param 'x0'=3.1 exceeds maximum 3.0 for 'loss_surface_ball'."
+    "Scene 4 repeats 'loss_surface_ball' with the exact same outcome ((0, 0, 0)) and camera as scene 3. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
    ]
   },
   {
    "round": 2,
    "ok": false,
    "problems": [
-    "Scene 3: unknown camera rig 'edge_closeup' for 'loss_surface_ball'."
+    "Scene 4: unknown camera rig 'edge_closeup' for 'loss_surface_ball'."
    ]
   },
   {
    "round": 3,
+   "ok": false,
+   "problems": [
+    "Scene 4 repeats 'loss_surface_ball' with the exact same outcome ((0, 0, 0)) and camera as scene 3. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
+   ]
+  },
+  {
+   "round": 4,
    "ok": true,
    "problems": []
   }
  ],
  "critic_verdicts": [
   {
-   "round": 3,
+   "round": 4,
    "ok": true,
    "problems": [],
    "verdict": {
@@ -362,45 +648,46 @@
   "violations": [],
   "samples": [
    {
-    "t": 3.8,
+    "t": 3.68,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 11.39,
+    "t": 11.05,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 18.99,
+    "t": 18.42,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 26.58,
+    "t": 25.79,
     "active": [
      "s2",
      "s3"
     ]
    },
    {
-    "t": 34.18,
+    "t": 33.16,
     "active": [
-     "s3"
+     "s3",
+     "s4"
     ]
    }
   ]
  },
  "frame_audit": {
   "ok": true,
-  "sampled": 76,
+  "sampled": 73,
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 38.0,
- "built_total": 37.98,
+ "actual_duration": 36.87,
+ "built_total": 36.84,
  "planner_model": "gemini/gemini-flash-lite-latest"
 }

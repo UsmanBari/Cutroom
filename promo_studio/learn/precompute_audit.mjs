@@ -139,4 +139,12 @@ console.log(JSON.stringify({
   events_fired: Array.from(eventsFired),
   signals: signalRanges,
   final_sample: samples[samples.length - 1],
+  traj: Array.isArray(state.traj)
+    ? state.traj.map((pt) => ({
+        step: pt.step,
+        x: Number(pt.x.toFixed(4)),
+        y: Number(pt.y.toFixed(4)),
+        loss: Number(pt.loss.toFixed(4)),
+      }))
+    : undefined,
 }));

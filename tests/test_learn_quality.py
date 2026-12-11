@@ -211,3 +211,113 @@ def test_prompt10_defaults_gradml_look():
     assert r_js.status_code == 200
     assert 'state.brands.some((b) => b.id === "gradml")' in r_js.text
 
+
+def test_prompt11_one_loss_surface_and_offtopic_guard():
+    brand = Brand.load(ROOT / "brands/gradml")
+
+    # Mixing two different loss functions in one lesson must fail deterministically
+    sb_mixed_loss = Storyboard.model_validate({
+        "title": "Mixed surfaces",
+        "scenes": [
+            {
+                "type": "sim3d",
+                "template": "loss_surface_ball",
+                "params": {"expr": "0.35*x**2 + 1.15*y**2", "eta": 0.98},
+                "narration": "Eta 0.98 overshoots.",
+            },
+            {
+                "type": "math2d",
+                "template": "gradient_descent_2d",
+                "params": {"expr": "0.20*x**2 + 1.80*y**2", "lr": 0.28},
+                "narration": "Contours step inward.",
+            },
+            {
+                "type": "statement",
+                "text": "Keep $\\eta$ below 0.87",
+                "narration": "Keep eta small.",
+            },
+        ],
+    })
+    probs_mix, _ = lesson_director.verify_lesson_storyboard(
+        sb_mixed_loss, "Why can a big learning rate break training?", "", brand, 40.0, run_precompute=False
+    )
+    assert any("multiple different loss surface functions" in p for p in probs_mix)
+
+    # Off-topic SVD / circle_to_ellipse inside an eigenvectors lesson must fail
+    sb_svd = Storyboard.model_validate({
+        "title": "Eigenvectors",
+        "scenes": [
+            {
+                "type": "math2d",
+                "template": "linear_transform",
+                "params": {"matrix": [[2, 1], [1, 2]]},
+                "narration": "Matrix A transforms space.",
+            },
+            {
+                "type": "math2d",
+                "template": "circle_to_ellipse",
+                "params": {"matrix": [[2.0, 0.8], [0.2, 1.3]]},
+                "narration": "Singular values stretch the circle.",
+            },
+            {
+                "type": "statement",
+                "text": "Eigenvectors stay on their span",
+                "narration": "Eigenvectors never rotate.",
+            },
+        ],
+    })
+    probs_svd, _ = lesson_director.verify_lesson_storyboard(
+        sb_svd, "What is an eigenvector?", "", brand, 40.0, run_precompute=False
+    )
+    assert any("off-topic for an eigenvectors lesson" in p for p in probs_svd)
+
+
+def test_prompt11_loss_precompute_growth_and_oscillates():
+    brand = Brand.load(ROOT / "brands/gradml")
+
+    # Real divergence at eta=0.98 (> 2/2.30 = 0.87) grows step-by-step; eta=0.65 oscillates downward and cannot be labeled 'diverges'
+    sb_bad_status = Storyboard.model_validate({
+        "title": "Learning rate",
+        "scenes": [
+            {
+                "type": "sim3d",
+                "template": "loss_surface_ball",
+                "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.5, "y0": 1.8, "eta": 0.98, "steps": 7},
+                "narration": "At eta 0.98 the ball overshoots and diverges cleanly.",
+            },
+            {
+                "type": "sim3d",
+                "template": "loss_surface_ball",
+                "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.5, "y0": 1.8, "eta": 0.65, "steps": 7},
+                "camera": "orbit_slow",
+                "narration": "At eta 0.65 the ball diverges higher up the slope.",
+            },
+            {
+                "type": "statement",
+                "text": "Stay below curvature bound",
+                "narration": "Keep eta small.",
+            },
+        ],
+    })
+    probs, log = lesson_director.verify_lesson_storyboard(
+        sb_bad_status, "Learning rate", "", brand, 40.0, run_precompute=True
+    )
+    tables = {row["eta"]: row for row in log["loss_tables"]}
+    assert tables[0.98]["regime"] == "diverges"
+    assert tables[0.98]["losses"][-1] > tables[0.98]["losses"][0]
+    assert tables[0.65]["regime"] == "oscillates"
+    assert any("does not fire" in p or "never fires" in p or "do not grow" in p for p in probs)
+
+
+def test_prompt11_caption_spacing_and_katex_fonts():
+    css_tmpl = (ROOT / "promo_studio/templates/base.html.j2").read_text(encoding="utf-8")
+    assert ".cap > span" in css_tmpl
+    assert "\n.cap span {" not in css_tmpl
+    render_mjs = (ROOT / "promo_studio/learn/manim/_render_katex.mjs").read_text(encoding="utf-8")
+    assert "data:font/woff2;base64" in render_mjs
+    eig_py = (ROOT / "promo_studio/learn/manim/eigenvectors.py").read_text(encoding="utf-8")
+    assert 'PALETTE["vec_a"]' in eig_py and 'PALETTE["vec_b"]' in eig_py
+    assert "col_gap = 0.46" in eig_py
+    from promo_studio.learn.manim import _base, environment
+    assert _base._katex_asset_key(r"\det(A)", "#F4F7FA", True) == environment.katex_asset_key(r"\det(A)", "#F4F7FA", True)
+

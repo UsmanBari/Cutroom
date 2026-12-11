@@ -44,9 +44,12 @@ if (!chromePath) {
 }
 
 const katexCssPath = path.join(ROOT, 'node_modules', 'katex', 'dist', 'katex.min.css');
-const fontsDir = path.join(ROOT, 'node_modules', 'katex', 'dist', 'fonts').replace(/\\/g, '/');
-let css = fs.readFileSync(katexCssPath, 'utf8');
-css = css.replace(/url\(fonts\//g, `url(file:///${fontsDir}/`);
+const fontsAbsDir = path.join(ROOT, 'node_modules', 'katex', 'dist', 'fonts');
+let css = fs.readFileSync(katexCssPath, 'utf8').replace(/url\(fonts\/([^)]+)\)/g, (m, fn) => {
+  const fp = path.join(fontsAbsDir, fn);
+  if (!fs.existsSync(fp) || !fn.endsWith('.woff2')) return m;
+  return `url(data:font/woff2;base64,${fs.readFileSync(fp).toString('base64')})`;
+});
 
 const browser = await puppeteer.launch({
   executablePath: chromePath,
@@ -60,7 +63,7 @@ try {
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
     ${css}
     html, body { margin: 0; padding: 0; background: transparent; }
-    #box { display: inline-block; padding: 2px 4px; font-size: 64px; line-height: 1.02; white-space: nowrap; }
+    #box { display: inline-block; padding: 4px 6px; font-size: 64px; line-height: 1.20; white-space: nowrap; }
     .katex { font-size: 1em; }
   </style></head><body><div id="box"></div></body></html>`);
 

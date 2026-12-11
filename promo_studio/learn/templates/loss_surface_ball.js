@@ -59,16 +59,17 @@ export default {
     setupLowPolyWorld(scene, rnd);
     const cam = new THREE.PerspectiveCamera(40, ctx.width / ctx.height, 0.1, 100);
 
-    // Real discrete gradient descent trajectory
+    // Real discrete gradient descent trajectory (unclamped up to 1e4 so true divergence grows every step)
     const traj = [];
     let cx = p.x0;
     let cy = p.y0;
+    const initR = Math.hypot(p.x0, p.y0);
     let overshootStep = null;
     for (let k = 0; k <= p.steps; k++) {
       const fval = evalMathFunc(p.expr, { x: cx, y: cy });
       traj.push({ step: k, x: cx, y: cy, loss: fval });
       if (k > 0 && overshootStep === null) {
-        if (fval > traj[k - 1].loss * 1.04 || Math.hypot(cx, cy) > DOMAIN + 0.35) {
+        if (fval > traj[k - 1].loss * 1.04 || Math.hypot(cx, cy) > Math.max(DOMAIN + 0.5, initR * 1.05)) {
           overshootStep = k;
         }
       }
@@ -76,8 +77,8 @@ export default {
         const [gx, gy] = evalMathGrad(p.expr, cx, cy);
         const nx = cx - p.eta * gx;
         const ny = cy - p.eta * gy;
-        cx = Math.max(-4.8, Math.min(4.8, nx));
-        cy = Math.max(-4.8, Math.min(4.8, ny));
+        cx = Math.max(-1e4, Math.min(1e4, nx));
+        cy = Math.max(-1e4, Math.min(1e4, ny));
       }
     }
     const overshootAt = overshootStep !== null ? p.start_at + (overshootStep - 0.5) * p.step_dt : 999.0;

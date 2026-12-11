@@ -64,12 +64,14 @@ class CircleToEllipseScene(LearnMathScene):
         ta2 = Arrow(origin, ta2_end, buff=0, color=PALETTE["j_hat"], stroke_width=6.0, max_tip_length_to_length_ratio=0.15)
 
         top_card = self.add_top_card(band)
-        card_left = top_card.get_left()[0] + 0.38
-        card_right = top_card.get_right()[0] - 0.38
+        card_left = top_card.get_left()[0] + 0.36
+        card_right = top_card.get_right()[0] - 0.36
         card_cy = top_card.get_center()[1]
+        col_gap = 0.45
 
-        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "M"), color=PALETTE["ink"], target_h=1.18, max_w=band.width * 0.44)
+        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "M"), color=PALETTE["ink"], target_h=1.22, max_w=band.width * 0.38)
         mat_tex.move_to(np.array([card_left + mat_tex.width * 0.5, card_cy, 0.0]))
+        right_col_w = max(2.0, card_right - (mat_tex.get_right()[0] + col_gap))
 
         self.add(plane)
         self.add_clip_masks(band)
@@ -93,8 +95,8 @@ class CircleToEllipseScene(LearnMathScene):
 
         if show_svd:
             self.wait_for_beat("show_axes", default_at=3.5)
-            s1_tex = self.make_tex(rf"\sigma_1 = {fmt_num(s1)}", color=PALETTE["vec_a"], target_h=0.58, max_w=band.width * 0.44)
-            s2_tex = self.make_tex(rf"\sigma_2 = {fmt_num(s2)}", color=PALETTE["j_hat"], target_h=0.58, max_w=band.width * 0.44)
+            s1_tex = self.make_tex(rf"\sigma_1 = {fmt_num(s1)}", color=PALETTE["vec_a"], target_h=0.58, max_w=right_col_w)
+            s2_tex = self.make_tex(rf"\sigma_2 = {fmt_num(s2)}", color=PALETTE["j_hat"], target_h=0.58, max_w=right_col_w)
             s1_tex.move_to(np.array([card_right - s1_tex.width * 0.5, card_cy + 0.44, 0.0]))
             s2_tex.move_to(np.array([card_right - s2_tex.width * 0.5, card_cy - 0.44, 0.0]))
             self.play_timed(FadeIn(s1_tex), FadeIn(s2_tex), run_time=0.65)

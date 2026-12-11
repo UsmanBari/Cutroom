@@ -14,7 +14,7 @@ from promo_studio.learn import registry as learn_registry
 from promo_studio.learn.manim import _base, environment
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
-RUNNER_VERSION = "v7"
+RUNNER_VERSION = "v9"
 
 TEMPLATE_MODULES = {
     "linear_transform": "promo_studio.learn.manim.linear_transform",
