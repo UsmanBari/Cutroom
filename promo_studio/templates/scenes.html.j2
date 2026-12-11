@@ -158,6 +158,16 @@
   tl.fromTo("#{{ s.id }} video", { scale: 1.08 }, { scale: 1, duration: 0.8, ease: "power3.out" }, {{ '%.3f' % s.t0 }});
 {%- endmacro %}
 
+{# ================================================================ MATH2D #}
+{% macro math2d_html(s) -%}
+{{ open(s, "on-dark") }}
+  <video id="{{ s.id }}_v" class="clip" src="{{ s.src }}" muted playsinline data-start="{{ '%.3f' % s.t0 }}" data-duration="{{ '%.3f' % s.clipdur }}" data-track-index="{{ s.track + 1 }}"></video>
+</div>
+{%- endmacro %}
+{% macro math2d_js(s) -%}
+  tl.fromTo("#{{ s.id }} video", { opacity: 0.92 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, {{ '%.3f' % s.t0 }});
+{%- endmacro %}
+
 {# ================================================================ CTA #}
 {% macro cta_html(s) -%}
 {{ open(s) }}

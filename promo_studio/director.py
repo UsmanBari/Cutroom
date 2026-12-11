@@ -111,6 +111,19 @@ def _check_learn_scene(idx: int, s, problems: list[str]) -> None:
                 problems.append(f"Scene {idx}: unknown event '{ev}' in sync for '{s.template}'.")
     elif s.type == "eqcard":
         _check_eqcard(idx, s, None, problems)
+    elif s.type == "math2d":
+        try:
+            manifest = learn_registry.get_manim_template(s.template)
+        except KeyError as exc:
+            problems.append(f"Scene {idx}: {exc}")
+            return
+        try:
+            learn_registry.validate_manim_params(s.template, s.params)
+        except ValueError as exc:
+            problems.append(f"Scene {idx}: {exc}")
+        for beat in s.sync:
+            if beat not in manifest.get("beats", []):
+                problems.append(f"Scene {idx}: unknown beat '{beat}' in sync for math2d '{s.template}'.")
     elif s.type == "split":
         _check_learn_scene(idx, s.sim, problems)
         try:
@@ -188,7 +201,7 @@ def _canon_num(raw: str) -> str:
 
 
 def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE,
-          intensity: str = styles.DEFAULT_INTENSITY) -> list[str]:
+          intensity: str = styles.DEFAULT_INTENSITY, allow_custom: bool = False) -> list[str]:
     """Deterministic checks that an LLM cannot be trusted to do alone."""
     problems: list[str] = []
     inten = styles.get_intensity(intensity)
@@ -219,6 +232,8 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
 
         if s.type == "screen" and s.asset not in brand.screens and not (brand.root / "screens" / s.asset).exists():
             problems.append(f'Screen asset "{s.asset}" does not exist. Use one of: {", ".join(brand.screens)}')
+        if s.type == "manim" and s.template == "custom" and not allow_custom:
+            problems.append(f"Scene {idx}: manim template 'custom' is restricted unless explicitly requested; use 'math2d' or 'manim' template='flow'.")
         if s.type == "hook" and sum(len(l.split()) for l in s.lines) > 10:
             problems.append("Hook is too wordy: max ~10 words on screen.")
         if s.type == "kinetic":
@@ -255,8 +270,8 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
     if est < duration * 0.6:
         problems.append(f"Narration is too short: ~{est:.0f}s estimated vs {duration:.0f}s target.")
     types = [s.type for s in sb.scenes]
-    has_learn = any(t in ("sim3d", "eqcard", "split") for t in types)
-    allowed_openers = ("hook", "kinetic", "ui", "split", "sim3d", "eqcard") if (inten.id == "cinematic" or has_learn) else ("hook", "kinetic")
+    has_learn = any(t in ("sim3d", "eqcard", "split", "math2d") for t in types)
+    allowed_openers = ("hook", "kinetic", "ui", "split", "sim3d", "eqcard", "math2d") if (inten.id == "cinematic" or has_learn) else ("hook", "kinetic")
     if types[0] not in allowed_openers:
         problems.append(f"First scene must be one of: {', '.join(allowed_openers)}.")
     for a, b in zip(types, types[1:]):
@@ -361,6 +376,7 @@ def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfil
         intensity_id=inten.id,
         intensity_guidance=_intensity_guidance(profile, inten),
         learn_catalogue=learn_registry.template_catalogue_text(),
+        manim_catalogue=learn_registry.manim_catalogue_text(),
         schema=storyboard_json_schema(),
     )
 
@@ -393,7 +409,8 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
         sb.format = fmt  # type: ignore[assignment]
         sb.style = profile.id
         sb.intensity = inten.id
-        problems = check(sb, brand, source, duration, style=profile.id, intensity=inten.id)
+        problems = check(sb, brand, source, duration, style=profile.id, intensity=inten.id,
+                         allow_custom=("custom" in source.lower()))
         if not problems:
             log("[director] claim check")
             problems = claim_check(sb, brand, source, style=profile.id, llm_config=llm_config)

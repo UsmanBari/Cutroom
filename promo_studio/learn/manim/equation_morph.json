@@ -1,0 +1,25 @@
+{
+  "id": "equation_morph",
+  "title": "Equation Derivation Morph",
+  "description": "Smoothly morphs between 2-4 LaTeX derivation steps, verified step-by-step by SymPy where algebraically parseable.",
+  "params": {
+    "steps": {
+      "type": "latex_list",
+      "min_len": 2,
+      "max_len": 4,
+      "default": [
+        "A v = \\lambda v",
+        "A v - \\lambda I v = 0",
+        "(A - \\lambda I) v = 0",
+        "\\det(A - \\lambda I) = 0"
+      ],
+      "description": "2 to 4 LaTeX steps of a derivation"
+    },
+    "title": {
+      "type": "string",
+      "default": "",
+      "description": "Optional short monospace header above the derivation"
+    }
+  },
+  "beats": ["step_1", "step_2", "step_3", "step_4"]
+}

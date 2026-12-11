@@ -1,0 +1,25 @@
+{
+  "id": "linear_transform",
+  "title": "2D Linear Transformation",
+  "description": "Applies a 2x2 matrix to a 2D NumberPlane with basis vectors i-hat (yellow) and j-hat (teal), optionally highlighting the unit-square determinant.",
+  "params": {
+    "matrix": {
+      "type": "matrix2x2",
+      "default": [[2, 1], [1, 2]],
+      "description": "2x2 transformation matrix [[a, b], [c, d]]"
+    },
+    "show_determinant": {
+      "type": "bool",
+      "default": true,
+      "description": "Shade the unit square before and after transformation and show det(A)"
+    },
+    "grid_range": {
+      "type": "int",
+      "min": 3,
+      "max": 6,
+      "default": 4,
+      "description": "Coordinate grid half-width"
+    }
+  },
+  "beats": ["transform_start", "show_det", "end"]
+}

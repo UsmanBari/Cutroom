@@ -51,7 +51,7 @@ body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: anti
 .intensity-cinematic .atm-grid { opacity: 1; }
 .intensity-cinematic .dots { opacity: .45; }
 .intensity-cinematic .vignette { opacity: 1; }
-.intensity-cinematic .scene:not(.manim):not(.plate-light)::before {
+.intensity-cinematic .scene:not(.manim):not(.math2d):not(.plate-light)::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background-image:
     radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--primary) 11%, transparent) 0%, transparent 62%),
@@ -133,9 +133,9 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
 .chart h2 { font-weight: 800; margin-bottom: calc(var(--u)*50); }
 .chart .card { padding: calc(var(--u)*46); width: 100%; max-width: calc(var(--u)*940); }
 .chart svg { width: 100%; height: auto; overflow: visible; }
-/* manim */
-.manim { padding: 0; background: var(--ink); }
-.manim video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* manim & math2d */
+.manim, .math2d { padding: 0; background: #0B1220; }
+.manim video, .math2d video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* cta */
 .cta .logo { width: calc(var(--u)*620); max-width: 80vw; height: auto; margin-bottom: calc(var(--u)*70); }
 .cta h2 { font-weight: 800; }

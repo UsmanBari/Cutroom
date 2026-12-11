@@ -1,0 +1,34 @@
+{
+  "id": "pca_projection",
+  "title": "PCA Projection",
+  "description": "Projects 2D scatter points orthogonally onto the principal axis computed via numpy covariance eigendecomposition, displaying explained variance.",
+  "params": {
+    "seed": {
+      "type": "int",
+      "min": 1,
+      "max": 9999,
+      "default": 7,
+      "description": "Random seed for synthetic correlated 2D cloud when points is omitted"
+    },
+    "n_points": {
+      "type": "int",
+      "min": 12,
+      "max": 60,
+      "default": 32,
+      "description": "Number of synthetic 2D sample points"
+    },
+    "points": {
+      "type": "points2d",
+      "min_len": 4,
+      "default": null,
+      "nullable": true,
+      "description": "Optional explicit list of [x, y] points"
+    },
+    "show_pc2": {
+      "type": "bool",
+      "default": true,
+      "description": "Show orthogonal secondary axis PC2"
+    }
+  },
+  "beats": ["show_points", "show_axis", "project", "show_variance", "end"]
+}

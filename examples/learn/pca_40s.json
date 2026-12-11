@@ -1,0 +1,66 @@
+{
+  "title": "PCA in 40 seconds",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "standard",
+  "voice": "bm_george",
+  "captions": "learn",
+  "chapter_hud": true,
+  "rail": ["CLOUD", "PC1", "VARIANCE"],
+  "scenes": [
+    {
+      "type": "hook",
+      "chapter": "01 // too many axes",
+      "lines": ["Drop a dimension,", "keep the story"],
+      "emphasis": ["keep the story"],
+      "narration": "When features move together, how do you compress data without losing what matters?",
+      "transition": "cut"
+    },
+    {
+      "type": "math2d",
+      "template": "pca_projection",
+      "chapter": "02 // principal axis",
+      "params": {
+        "seed": 7,
+        "n_points": 32,
+        "show_pc2": true
+      },
+      "sync": {
+        "show_axis": "dominant",
+        "project": "project",
+        "show_variance": "kept"
+      },
+      "narration": "Principal component analysis finds the dominant direction and lets us project points flat while variance kept stays high.",
+      "caption_latex": {
+        "variance": "\\mathrm{Var}(\\mathrm{PC}_1)"
+      },
+      "transition": "fade"
+    },
+    {
+      "type": "math2d",
+      "template": "equation_morph",
+      "chapter": "03 // covariance math",
+      "params": {
+        "title": "// covariance eigenvector",
+        "steps": [
+          "w^* = \\arg\\max_{\\|w\\|=1} w^T \\Sigma w",
+          "\\Sigma w^* = \\lambda_1 w^*"
+        ]
+      },
+      "sync": {
+        "step_1": "maximizing",
+        "step_2": "eigenvector"
+      },
+      "narration": "Maximizing projected spread simplifies directly to the top eigenvector of the covariance matrix.",
+      "transition": "fade"
+    },
+    {
+      "type": "statement",
+      "chapter": "04 // takeaway",
+      "text": "One axis, [most variance]",
+      "sub": "Project along PC1 to reduce noise and dimension",
+      "narration": "That is PCA in forty seconds: find the axis of greatest spread and project onto it.",
+      "transition": "fade"
+    }
+  ]
+}
