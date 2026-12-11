@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { gsap } from "gsap";
-import { createRng, precomputeRapier, projectBoxToScreen, setupLowPolyWorld, updateCameraRig } from "../runtime/index.js";
+import { createBevelBoxGeometry, createRng, precomputeRapier, projectBoxToScreen, setupLowPolyWorld, updateCameraRig } from "../runtime/index.js";
 
 const BW = 1.0, BH = 0.62, BD = 1.0;
 
@@ -62,38 +62,53 @@ export default {
       },
     });
 
+    const blockGeo = createBevelBoxGeometry(BW, BH, BD, 0.045);
     const blockMats = [
-      new THREE.MeshStandardMaterial({ color: "#F2C94C", flatShading: true, roughness: 0.7 }),
-      new THREE.MeshStandardMaterial({ color: "#3BC9DB", flatShading: true, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: "#F2C94C", flatShading: true, roughness: 0.65, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ color: "#3BC9DB", flatShading: true, roughness: 0.65, metalness: 0.05 }),
     ];
     const blocks = [];
     for (let i = 0; i < p.n_blocks; i++) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(BW, BH, BD), blockMats[i % 2]);
+      const mesh = new THREE.Mesh(blockGeo, blockMats[i % 2]);
       mesh.castShadow = mesh.receiveShadow = true;
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(mesh.geometry),
-        new THREE.LineBasicMaterial({ color: "#0B1220", transparent: true, opacity: 0.55 }),
+        new THREE.EdgesGeometry(blockGeo, 24),
+        new THREE.LineBasicMaterial({ color: "#0B1220", transparent: true, opacity: 0.45 }),
       );
       mesh.add(edges);
       scene.add(mesh);
       blocks.push(mesh);
     }
 
+    // Ground contact highlight underneath the bottom block + tipping edge marker
+    const contactPad = new THREE.Mesh(
+      new THREE.PlaneGeometry(BW + 0.24, BD + 0.24),
+      new THREE.MeshBasicMaterial({ color: "#3BC9DB", transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+    );
+    contactPad.rotation.x = -Math.PI / 2;
+    contactPad.position.set(0, 0.01, 0);
+
     const com = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 16, 12),
+      new THREE.SphereGeometry(0.12, 16, 12),
       new THREE.MeshBasicMaterial({ color: "#FF5A5F" }),
     );
+    const comGroundDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.11, 20),
+      new THREE.MeshBasicMaterial({ color: "#FF5A5F", transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    );
+    comGroundDot.rotation.x = -Math.PI / 2;
+    comGroundDot.position.y = 0.016;
     const comLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
     const comLine = new THREE.Line(
       comLineGeo,
-      new THREE.LineDashedMaterial({ color: "#FF5A5F", dashSize: 0.12, gapSize: 0.08 }),
+      new THREE.LineDashedMaterial({ color: "#FF5A5F", dashSize: 0.14, gapSize: 0.08 }),
     );
     const edgeBar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 0.02, BD + 0.5),
+      new THREE.BoxGeometry(0.05, 0.024, BD + 0.5),
       new THREE.MeshBasicMaterial({ color: "#FFFFFF" }),
     );
-    edgeBar.position.set(BW / 2, 0.012, 0);
-    scene.add(com, comLine, edgeBar);
+    edgeBar.position.set(BW / 2, 0.014, 0);
+    scene.add(contactPad, com, comGroundDot, comLine, edgeBar);
 
     return {
       p,
@@ -101,7 +116,9 @@ export default {
       cam,
       track,
       blocks,
+      contactPad,
       com,
+      comGroundDot,
       comLine,
       comLineGeo,
       edgeBar,
@@ -112,7 +129,7 @@ export default {
   },
 
   frame(t, ctx, state) {
-    const { p, scene, cam, track, blocks, com, comLine, comLineGeo, edgeBar, quat, comVec, comX } = state;
+    const { p, scene, cam, track, blocks, contactPad, com, comGroundDot, comLine, comLineGeo, edgeBar, quat, comVec, comX } = state;
     const span = Math.max(0.1, p.slide_end - p.slide_start);
     const u = gsap.utils.clamp(0, 1, (t - p.slide_start) / span);
     const d = p.d_max * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
@@ -134,15 +151,19 @@ export default {
     blocks.forEach((b) => comVec.add(b.position));
     comVec.divideScalar(p.n_blocks);
     com.position.copy(comVec);
-    comLineGeo.setFromPoints([comVec.clone(), new THREE.Vector3(comVec.x, 0.01, comVec.z)]);
+    comGroundDot.position.set(comVec.x, 0.016, comVec.z);
+    comLineGeo.setFromPoints([comVec.clone(), new THREE.Vector3(comVec.x, 0.016, comVec.z)]);
     comLine.computeLineDistances();
 
-    const showCom = t < p.release_at + 0.6;
-    com.visible = comLine.visible = showCom;
+    // Keep COM projection line visible until collapse initiates and begins separating
+    const showCom = t < p.release_at + 0.35;
+    com.visible = comGroundDot.visible = comLine.visible = showCom;
 
     const currentComX = comX(d);
     const baseEdge = BW / 2;
-    edgeBar.material.color.set(currentComX > baseEdge ? "#FF5A5F" : "#FFFFFF");
+    const pastEdge = currentComX > baseEdge;
+    edgeBar.material.color.set(pastEdge ? "#FF5A5F" : "#FFFFFF");
+    contactPad.material.color.set(pastEdge ? "#FF5A5F" : "#3BC9DB");
 
     updateCameraRig(cam, t, {
       releaseAt: p.release_at,

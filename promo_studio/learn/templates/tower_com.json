@@ -28,5 +28,43 @@
       ]
     },
     "sim": { "type": "sim3d", "template": "tower_com", "params": { "n_blocks": 6, "d_max": 0.30 }, "camera": "pull_back_on_event:release" }
-  }
+  },
+  "examples": [
+    {
+      "label": "Overhanging stack collapses",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// will this tower fall?",
+          "latex": "\\bar{x} = \\frac{\\sum_i m_i x_i}{\\sum_i m_i}",
+          "sliders": [{ "label_latex": "d", "signal": "d", "min": 0.0, "max": 0.30, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "\\bar{x}", "signal": "com_x", "fmt": ".2f", "warn_when": "com_x > base_edge" }],
+          "status": [
+            { "when": "fallen > 0.5", "text": "outside the base -> it falls", "tone": "bad" },
+            { "when": "com_x > base_edge", "text": "centre of mass is past the edge", "tone": "bad" },
+            { "when": "com_x <= base_edge", "text": "centre of mass is inside the base", "tone": "ok" }
+          ]
+        },
+        "sim": { "type": "sim3d", "template": "tower_com", "params": { "n_blocks": 6, "d_max": 0.30 }, "camera": "pull_back_on_event:release", "sync": { "release": "falls" } }
+      }
+    },
+    {
+      "label": "Small overhang stays upright",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// stable stack",
+          "latex": "\\bar{x} = \\frac{\\sum_i m_i x_i}{\\sum_i m_i}",
+          "sliders": [{ "label_latex": "d", "signal": "d", "min": 0.0, "max": 0.30, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "\\bar{x}", "signal": "com_x", "fmt": ".2f", "warn_when": "com_x > base_edge" }],
+          "status": [
+            { "when": "com_x <= base_edge", "text": "stays balanced inside the base", "tone": "ok" }
+          ]
+        },
+        "sim": { "type": "sim3d", "template": "tower_com", "params": { "n_blocks": 5, "d_max": 0.14 }, "camera": "orbit_slow" }
+      }
+    }
+  ]
 }
