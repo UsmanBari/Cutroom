@@ -309,9 +309,15 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
 .theme-light .eq-scene .eq-pill.tone-ok { color: #0F766E; }
 .theme-light .eq-scene .eq-pill.tone-bad { color: #B91C1C; }
 .has-learn .caps { left: var(--lt-ml, var(--sl)); right: var(--lt-mr, var(--sr)); top: var(--lt-cap-top, auto); bottom: auto;
-  height: calc(var(--lt-cap-bot, 1760px) - var(--lt-cap-top, 1530px)); display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.has-learn .cap { position: static; margin: 0 auto; white-space: normal; text-align: center; flex-wrap: wrap; max-width: 100%; height: fit-content;
+  height: calc(var(--lt-cap-bot, 1760px) - var(--lt-cap-top, 1530px)); overflow: hidden; }
+.has-learn .cap { position: absolute; left: 0; right: 0; top: 50%; bottom: auto; transform: translateY(-50%); margin: 0 auto;
+  width: max-content; max-width: 96%; white-space: normal; text-align: center; flex-wrap: wrap; justify-content: center;
   font-size: calc(var(--u)*40); line-height: 1.08; padding: calc(var(--u)*8) calc(var(--u)*20); }
+.has-learn .cap.cap-learn { background: transparent !important; border: none !important; box-shadow: none !important; color: #F4F7FA;
+  font: 800 calc(var(--u)*44)/1.12 var(--display); text-shadow: 0 calc(var(--u)*6) calc(var(--u)*24) rgba(0,0,0,.82);
+  column-gap: calc(var(--u)*14); row-gap: calc(var(--u)*4); display: flex; align-items: baseline; justify-content: center; }
+.has-learn .cap.cap-learn > span { padding: 0; border-radius: 0; display: inline-flex; align-items: baseline; }
+.cap-katex .katex { font-size: 0.92em; line-height: 1; }
 .has-learn .hud { left: var(--lt-ml, var(--sl)); right: var(--lt-mr, var(--sr)); top: var(--lt-hud-top, auto); bottom: auto;
   height: calc(var(--lt-hud-bot, 1860px) - var(--lt-hud-top, 1780px)); }
 </style>
@@ -383,7 +389,7 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
     const n = Math.max(2, samples || 5);
     for (let k = 0; k < n; k++) {
       const t = Math.min(totalDur - 0.05, Math.max(0.05, (totalDur * (k + 0.5)) / n));
-      tl.seek(t);
+      tl.seek(t, false);
       const row = { t: Number(t.toFixed(2)), active: [] };
       document.querySelectorAll(".scene").forEach((sc) => {
         const s0 = Number(sc.dataset.start || 0), s1 = s0 + Number(sc.dataset.duration || 0);
@@ -421,6 +427,13 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
   };
 
   (async function () {
+    if (window.CutroomLearn && window.CutroomLearn.katex) {
+      document.querySelectorAll(".cap-katex").forEach((el) => {
+        if (el.dataset.latex) {
+          window.CutroomLearn.katex.render(el.dataset.latex, el, { throwOnError: false });
+        }
+      });
+    }
     if (window.__learnInit.length) {
       await Promise.all(window.__learnInit.map((fn) => fn()));
     }

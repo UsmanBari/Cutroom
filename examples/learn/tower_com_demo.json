@@ -12,7 +12,8 @@
     {
       "type": "split",
       "chapter": "centre of mass",
-      "narration": "Slide each block outward and watch the centre of mass move past the base edge.",
+      "narration": "Slide each block outward until x-bar passes the base edge and the stack falls.",
+      "caption_latex": { "x-bar": "\\bar{x}" },
       "min_duration": 8.2,
       "card": {
         "type": "eqcard",
@@ -41,7 +42,7 @@
           "release_at": 4.0
         },
         "camera": "pull_back_on_event:release",
-        "sync": { "release": "base" }
+        "sync": { "release": "falls" }
       }
     },
     {

@@ -1,11 +1,13 @@
 """Voice-over with Kokoro-82M (free, Apache 2.0, runs on CPU).
 
-Returns per-scene WAV files, real durations and approximate word timings
-(used for the animated captions).
+Returns per-scene WAV files, real durations, and per-word timestamps aligned from
+Kokoro's native duration predictions (`create_timed`), with optional WhisperX fallback
+and weighted duration estimation only as a last resort.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -16,6 +18,20 @@ import soundfile as sf
 
 SR = 24000
 MODEL_DIR = Path(os.environ.get("PROMO_KOKORO_DIR", Path(__file__).resolve().parent.parent / "models"))
+
+# IPA overrides (verified against Kokoro tokenizer vocabulary) for maths & ML terms TTS mispronounces.
+LEARN_PRONOUNCE: dict[str, str] = {
+    "eigenvector": "ˈaɪɡənvˌɛktɚ",
+    "softmax": "sˈɔftmˌæks",
+    "sigma": "sˈɪɡmə",
+    "mu": "mjˈuː",
+    "x-bar": "ˈɛks bˈɑːɹ",
+    "ReLU": "ɹˈɛluː",
+    "Adam": "ˈædəm",
+    "PCA": "pˌiːsˌiːˈeɪ",
+    "logits": "lˈoʊdʒɪts",
+    "gradient": "ɡɹˈeɪdiənt",
+}
 
 _kokoro = None
 
@@ -38,19 +54,46 @@ class Line:
     wav: Path | None
     duration: float
     words: list[tuple[str, float, float]] = field(default_factory=list)  # (word, start, end) relative
+    timing_source: str = "kokoro"  # "kokoro" | "whisperx" | "estimated"
 
 
 def _say_text(text: str) -> str:
     """Make text easier for TTS: read domains out ("jugnu.ai" -> "jugnu dot AI")."""
-    t = re.sub(r"\b([a-z0-9-]+)\.(ai|io|com|org|pk|net)\b",
-               lambda m: f"{m.group(1)} dot {'AI' if m.group(2) == 'ai' else m.group(2)}", text, flags=re.I)
+    t = re.sub(
+        r"\b([a-z0-9-]+)\.(ai|io|com|org|pk|net)\b",
+        lambda m: f"{m.group(1)} dot {'AI' if m.group(2) == 'ai' else m.group(2)}",
+        text,
+        flags=re.I,
+    )
     return t
 
 
 def _phonemes(text: str, pronounce: dict[str, str]) -> str:
-    """Phonemize, then swap in the brand's own pronunciations (IPA) for names
-    the English voice gets wrong, e.g. {"Jugnu": "dʒˈʊɡnuː"}."""
+    """Phonemize, then swap in custom pronunciations (IPA), e.g. {'Jugnu': 'dʒˈʊɡnuː'}."""
     tok = _engine().tokenizer
+    if not pronounce:
+        return tok.phonemize(text, "en-us")
+    # Split on exact whole-word/token matches first so sentence-level espeak coarticulation never hides an override.
+    pattern = re.compile(
+        r"(?<!\w)(" + "|".join(re.escape(w) for w in sorted(pronounce, key=len, reverse=True)) + r")(?!\w)",
+        flags=re.I,
+    )
+    canon = {w.lower(): ipa for w, ipa in pronounce.items()}
+    pieces: list[str] = []
+    pos = 0
+    matched_any = False
+    for m in pattern.finditer(text):
+        matched_any = True
+        before = text[pos : m.start()].strip()
+        if before:
+            pieces.append(tok.phonemize(before, "en-us").strip())
+        pieces.append(canon[m.group(1).lower()].strip())
+        pos = m.end()
+    if matched_any:
+        tail = text[pos:].strip()
+        if tail:
+            pieces.append(tok.phonemize(tail, "en-us").strip())
+        return " ".join(p for p in pieces if p)
     ph = tok.phonemize(text, "en-us")
     for word, ipa in pronounce.items():
         default = tok.phonemize(word, "en-us").strip(" .")
@@ -59,15 +102,20 @@ def _phonemes(text: str, pronounce: dict[str, str]) -> str:
     return ph
 
 
-def _trim(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
+def _trim_bounds(a: np.ndarray, thr: float = 0.01) -> tuple[int, int]:
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0:
-        return a
-    s, e = max(0, idx[0] - int(0.02 * SR)), min(len(a), idx[-1] + int(0.06 * SR))
+        return 0, len(a)
+    return max(0, int(idx[0]) - int(0.02 * SR)), min(len(a), int(idx[-1]) + int(0.06 * SR))
+
+
+def _trim(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
+    s, e = _trim_bounds(a, thr)
     return a[s:e]
 
 
 def _word_times(text: str, dur: float) -> list[tuple[str, float, float]]:
+    """Estimated weighted word spans (last-resort fallback only)."""
     words = text.split()
     if not words:
         return []
@@ -88,20 +136,152 @@ def _word_times(text: str, dur: float) -> list[tuple[str, float, float]]:
     return out
 
 
-def synth(text: str, voice: str, speed: float, cache: Path, pronounce: dict[str, str] | None = None) -> Line:
+def _align_phoneme_timings(
+    words: list[str],
+    timings: list,
+    pronounce: dict[str, str],
+    trim_s: float,
+    dur: float,
+) -> list[tuple[str, float, float]]:
+    """Map native Kokoro per-phoneme Timing spans onto displayed source words."""
+    if not words or not timings:
+        return []
+    # Split native phoneme Timing stream on space tokens into spoken phoneme groups.
+    groups: list[tuple[str, float, float]] = []
+    cur_chars: list[str] = []
+    cur_start: float | None = None
+    cur_end: float = 0.0
+    for tm in timings:
+        s_t = max(0.0, min(dur, float(tm.start) - trim_s))
+        e_t = max(s_t, min(dur, float(tm.end) - trim_s))
+        if tm.phoneme == " ":
+            if cur_chars and cur_start is not None:
+                groups.append(("".join(cur_chars), cur_start, cur_end))
+                cur_chars, cur_start = [], None
+        else:
+            if cur_start is None:
+                cur_start = s_t
+            cur_end = e_t
+            cur_chars.append(tm.phoneme)
+    if cur_chars and cur_start is not None:
+        groups.append(("".join(cur_chars), cur_start, cur_end))
+
+    if not groups:
+        return _word_times(" ".join(words), dur)
+
+    # Count how many phoneme groups each original word expands to (e.g., "jugnu.ai" -> 3 groups).
+    group_counts: list[int] = []
+    ph_lengths: list[int] = []
+    for w in words:
+        ph_w = _phonemes(_say_text(w), pronounce).strip()
+        parts = [p for p in ph_w.split() if p]
+        group_counts.append(max(1, len(parts)))
+        ph_lengths.append(max(1, sum(len(p) for p in parts)))
+
+    if sum(group_counts) == len(groups):
+        out: list[tuple[str, float, float]] = []
+        idx = 0
+        for w, cnt in zip(words, group_counts):
+            slice_g = groups[idx : idx + cnt]
+            idx += cnt
+            out.append((w, slice_g[0][1], max(slice_g[0][1] + 0.02, slice_g[-1][2])))
+        return out
+
+    # Fallback monotonic mapping by phoneme character length across all timed non-space phonemes.
+    non_space = [
+        (tm.phoneme, max(0.0, min(dur, float(tm.start) - trim_s)), max(0.0, min(dur, float(tm.end) - trim_s)))
+        for tm in timings
+        if tm.phoneme != " "
+    ]
+    if not non_space:
+        return _word_times(" ".join(words), dur)
+    total_ph = sum(ph_lengths)
+    n_tok = len(non_space)
+    out = []
+    cursor = 0
+    acc = 0
+    for i, (w, plen) in enumerate(zip(words, ph_lengths)):
+        acc += plen
+        target_end = n_tok if i == len(words) - 1 else min(n_tok, max(cursor + 1, round(n_tok * acc / total_ph)))
+        seg = non_space[cursor:target_end] if cursor < n_tok else [non_space[-1]]
+        cursor = target_end
+        st = seg[0][1]
+        en = max(st + 0.02, seg[-1][2])
+        out.append((w, st, en))
+    return out
+
+
+def _whisperx_align(wav_path: Path, text: str) -> list[tuple[str, float, float]] | None:
+    """Optional forced alignment fallback via WhisperX CPU int8 (only if explicitly enabled & installed)."""
+    if os.environ.get("PROMO_WHISPERX", "0") != "1":
+        return None
+    try:
+        import whisperx  # type: ignore
+
+        model_a, metadata = whisperx.load_align_model(language_code="en", device="cpu")
+        audio = whisperx.load_audio(str(wav_path))
+        dur = len(audio) / 16000.0
+        res = whisperx.align([{"text": text, "start": 0.0, "end": dur}], model_a, metadata, audio, "cpu")
+        words = res.get("word_segments", [])
+        if len(words) == len(text.split()):
+            return [(w_raw, float(seg["start"]), float(seg["end"])) for w_raw, seg in zip(text.split(), words)]
+    except Exception:
+        return None
+    return None
+
+
+def synth(
+    text: str,
+    voice: str,
+    speed: float,
+    cache: Path,
+    pronounce: dict[str, str] | None = None,
+) -> Line:
     text = " ".join(text.split())
     if not text:
         return Line(text, None, 0.0)
     cache.mkdir(parents=True, exist_ok=True)
     pronounce = pronounce or {}
     key = hashlib.sha1(f"{voice}|{speed}|{text}|{sorted(pronounce.items())}".encode()).hexdigest()[:16]
-    path = cache / f"vo_{key}.wav"
-    if not path.exists():
-        ph = _phonemes(_say_text(text), pronounce)
-        samples, sr = _engine().create(ph, voice=voice, speed=speed, lang="en-us", is_phonemes=True)
-        samples = _trim(np.asarray(samples, dtype=np.float32))
+    wav_path = cache / f"vo_{key}.wav"
+    words_path = cache / f"vo_{key}.words.json"
+
+    if wav_path.exists() and words_path.exists():
+        meta = json.loads(words_path.read_text(encoding="utf-8"))
+        words = [(str(w), float(a), float(b)) for w, a, b in meta.get("words", [])]
+        return Line(text, wav_path, float(meta["duration"]), words, str(meta.get("timing_source", "kokoro")))
+
+    eng = _engine()
+    ph = _phonemes(_say_text(text), pronounce)
+    if eng.has_timings:
+        samples, sr, spoken = eng.create_timed(
+            ph, voice=voice, speed=speed, lang="en-us", is_phonemes=True, trim=True
+        )
+        samples = np.asarray(samples, dtype=np.float32)
+        s_idx, e_idx = _trim_bounds(samples)
+        trimmed = samples[s_idx:e_idx]
+        trim_s = s_idx / sr
+        dur = len(trimmed) / sr
         assert sr == SR, sr
-        sf.write(path, samples, SR)
-    info = sf.info(path)
-    dur = info.frames / info.samplerate
-    return Line(text, path, dur, _word_times(text, dur))
+        sf.write(wav_path, trimmed, SR)
+        word_spans = _align_phoneme_timings(text.split(), spoken, pronounce, trim_s, dur)
+        src = "kokoro"
+    else:
+        if not wav_path.exists():
+            samples, sr = eng.create(ph, voice=voice, speed=speed, lang="en-us", is_phonemes=True)
+            samples = _trim(np.asarray(samples, dtype=np.float32))
+            assert sr == SR, sr
+            sf.write(wav_path, samples, SR)
+        info = sf.info(wav_path)
+        dur = info.frames / info.samplerate
+        wx = _whisperx_align(wav_path, text)
+        if wx is not None:
+            word_spans, src = wx, "whisperx"
+        else:
+            word_spans, src = _word_times(text, dur), "estimated"
+
+    words_path.write_text(
+        json.dumps({"duration": dur, "timing_source": src, "words": word_spans}, indent=1),
+        encoding="utf-8",
+    )
+    return Line(text, wav_path, dur, word_spans, src)

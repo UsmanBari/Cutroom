@@ -94,3 +94,42 @@ def test_split_layout_bands_and_live_signals(tmp_path):
         built = composer.build(sb, brand, tmp_path / sz, no_voice=True, safe_zone=sz, log=lambda *a: None)
         audit = composer.check_learn_bands(built, samples=5)
         assert audit["ok"], f"Band violation in safe_zone={sz}: {audit['violations']}"
+
+
+def test_kokoro_native_timings_pronounce_and_event_sync(tmp_path):
+    from promo_studio import voice
+
+    if not (voice.MODEL_DIR / "kokoro-v1.0.onnx").exists():
+        pytest.skip("Kokoro model not downloaded")
+
+    # Verify all 10 Learn pronunciation overrides map cleanly to phoneme vocab
+    expected_terms = {"eigenvector", "softmax", "sigma", "mu", "x-bar", "ReLU", "Adam", "PCA", "logits", "gradient"}
+    assert expected_terms.issubset(voice.LEARN_PRONOUNCE.keys())
+    for term, ipa in voice.LEARN_PRONOUNCE.items():
+        ph = voice._phonemes(f"Test {term} now.", voice.LEARN_PRONOUNCE)
+        assert ipa in ph, f"IPA override for {term} was not applied: {ph}"
+
+    # Verify Jugnu marketing pronunciation remains unchanged
+    ph_jugnu = voice._phonemes("Meet Jugnu today.", {"Jugnu": "dʒˈʊɡnuː"})
+    assert "dʒˈʊɡnuː" in ph_jugnu
+
+    # Synthesize a real line and verify native timestamps + cache
+    cache = tmp_path / "cache"
+    line = voice.synth("Slide each block outward until x-bar passes and the stack falls.", "bm_daniel", 1.05, cache, voice.LEARN_PRONOUNCE)
+    assert line.timing_source == "kokoro"
+    assert len(line.words) == 11
+    assert all(0.0 <= a < b <= line.duration + 0.01 for _, a, b in line.words)
+    assert (cache / f"{line.wav.stem}.words.json").exists()
+
+    # Cached read hits JSON cleanly
+    line2 = voice.synth("Slide each block outward until x-bar passes and the stack falls.", "bm_daniel", 1.05, cache, voice.LEARN_PRONOUNCE)
+    assert line2.words == line.words
+
+    # Verify composer event sync aligns release_at to "falls" word start (+- 1 frame at 30fps = 0.033s)
+    brand = Brand.load(ROOT / "brands/kaelybr")
+    sb = Storyboard.load(ROOT / "examples/learn/tower_com_demo.json")
+    built = composer.build(sb, brand, tmp_path / "sync_run", safe_zone="full", log=lambda *a: None)
+    sync_info = built.timeline[0]["sync"]["release"]
+    assert abs(sync_info["event_t"] - sync_info["word_t"]) <= (1 / 30.0)
+    html = (built.project / "index.html").read_text(encoding="utf-8")
+    assert "cap-learn" in html and 'data-latex="\\bar{x}"' in html
