@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 from PIL import Image
 
-from . import audio, manim_scenes, styles, voice
+from . import audio, learn, manim_scenes, styles, voice
 from .schema import SIZES, Brand, Storyboard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,7 +29,7 @@ MIN_DUR = {
     "kinetic": 2.3, "ui": 5.2, "chaos": 4.2, "statement": 3.2,
     "cta": 4.2,
 }
-CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat", "ui", "chaos"}
+CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat"}  # ui/chaos are content-dense: no caption pill over them
 # Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
 # (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
 # "full": for LinkedIn, websites and ads where no app UI covers the frame.
@@ -458,6 +458,8 @@ def _ui_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, conte
         "perspective": inten.perspective,
         "plate_class": "plate-light" if is_light else "plate-dark",
         "compact": (cols >= 3) or (fmt == "portrait" and n >= 3),
+        # Components were authored for ~1x; scale them up so they fill the frame and stay readable.
+        "scale": ({1: 1.75, 2: 1.5, 3: 1.25}.get(cols, 1.2) if fmt == "landscape" else (1.3 if cols == 1 else 1.1)),
     }
 
 
@@ -659,6 +661,67 @@ def check(built: Built) -> dict:
         return json.loads(p.stdout[p.stdout.find("{"):])
     except Exception:
         return {"raw": (p.stdout + p.stderr)[-3000:]}
+
+
+def _copy_font_family(proj: Path, fam_key: str, fam_name: str, weights=(400, 500, 600, 700, 800)) -> list[dict]:
+    pkg = NODE_MODULES / "@fontsource" / fam_key / "files"
+    fonts = []
+    for wt in weights:
+        f = pkg / f"{fam_key}-latin-{wt}-normal.woff2"
+        if f.exists():
+            shutil.copy(f, proj / "fonts" / f.name)
+            fonts.append({"family": fam_name, "src": f"fonts/{f.name}", "weight": wt})
+    return fonts
+
+
+def package_learn_assets(template_ids: list[str], proj: Path, cache_dir: Path, log=print) -> list[str]:
+    """Bundle Learn 3D templates (cached by content hash) + copy offline KaTeX CSS/fonts."""
+    bundle_srcs = []
+    seen = set()
+    for tid in template_ids:
+        if tid in seen:
+            continue
+        seen.add(tid)
+        dst = proj / "vendor" / f"learn_{tid}.js"
+        learn.ensure_learn_bundle(tid, cache_dir, dst, log=log)
+        bundle_srcs.append(f"vendor/learn_{tid}.js")
+    if seen:
+        learn.copy_katex(proj / "katex")
+    return bundle_srcs
+
+
+def build_learn_test(template_id: str, out_dir: Path, duration: float = 9.0, fps: int = 30, log=print, params: dict | None = None) -> Built:
+    """Build a headless HyperFrames project from a Cutroom Learn 3D template."""
+    W, H = SIZES["portrait"]
+    proj = out_dir / "project"
+    if proj.exists():
+        shutil.rmtree(proj)
+    (proj / "vendor").mkdir(parents=True)
+    (proj / "fonts").mkdir()
+    cache = out_dir.parent / ".cache" if out_dir.parent.name else out_dir / ".cache"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    bundles = package_learn_assets([template_id], proj, cache, log=log)
+    fonts = _copy_font_family(proj, "ibm-plex-sans", "Body") + _copy_font_family(proj, "ibm-plex-mono", "Mono")
+
+    env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
+    html = env.get_template("learn_test.html.j2").render(
+        W=W,
+        H=H,
+        fps=fps,
+        total=duration,
+        template_id=template_id,
+        bundle_src=bundles[0],
+        fonts=fonts,
+        params=params or {},
+    )
+    (proj / "index.html").write_text(html, encoding="utf-8")
+    (proj / "meta.json").write_text(json.dumps({"id": "promo", "name": f"Learn {template_id}"}), encoding="utf-8")
+    (proj / "hyperframes.json").write_text(json.dumps({"name": "promo"}), encoding="utf-8")
+    # 5 timeline sample points matching poc-frames (0.6s, 3.0s, 4.6s, 6.0s, 8.5s)
+    timeline = [{"i": i, "type": "learn", "t0": ts, "dur": 0.0, "narration": ""} for i, ts in enumerate((0.6, 3.0, 4.6, 6.0, 8.5))]
+    (out_dir / "timeline.json").write_text(json.dumps({"total": duration, "scenes": timeline}, indent=1), encoding="utf-8")
+    return Built(proj, duration, timeline, fps)
 
 
 def contact_sheet(mp4: Path, timeline: list[dict], out_png: Path, W: int, H: int) -> Path:

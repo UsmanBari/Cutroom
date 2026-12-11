@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width={{ W }}, height={{ H }}" />
+<link rel="stylesheet" href="katex/katex.min.css" />
+<style>
+{% for f in fonts %}@font-face { font-family: "{{ f.family }}"; src: url("{{ f.src }}") format("woff2"); font-weight: {{ f.weight }}; font-style: normal; font-display: block; }
+{% endfor %}
+  html, body { margin: 0; width: {{ W }}px; height: {{ H }}px; overflow: hidden; background: #0B1220; }
+  #root { position: relative; width: {{ W }}px; height: {{ H }}px; font-family: "Body", system-ui, sans-serif; color: #E8EEF3; }
+  #gl { position: absolute; inset: 0; width: {{ W }}px; height: {{ H }}px; }
+  .vig { position: absolute; inset: 0; pointer-events: none;
+         background: linear-gradient(180deg, rgba(11,18,32,.92) 0%, rgba(11,18,32,.55) 34%, rgba(11,18,32,0) 52%, rgba(11,18,32,0) 80%, rgba(11,18,32,.7) 100%); }
+  #card { position: absolute; left: 90px; right: 90px; top: 210px; padding: 40px 48px 44px; border-radius: 28px;
+          background: rgba(16, 26, 38, .82); border: 2px solid rgba(232,238,243,.14);
+          box-shadow: 0 30px 80px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+  .lbl { font: 600 26px/1 "Mono", ui-monospace, monospace; color: #3BC9DB; letter-spacing: .02em; }
+  #eq { margin: 18px 0 8px; font-size: 64px; color: #F4F7FA; }
+  #eq .katex-display { margin: 0; }
+  .row { display: flex; align-items: center; gap: 26px; margin-top: 18px; }
+  .k { font-size: 40px; color: #C9D3DC; width: 90px; }
+  .track { position: relative; flex: 1; height: 14px; border-radius: 7px; background: rgba(255,255,255,.12); }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 7px; background: #F2C94C; }
+  #knob { position: absolute; top: 50%; left: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+          background: #F2C94C; box-shadow: 0 0 0 8px rgba(242,201,76,.22); }
+  .v { font: 700 38px/1 "Mono", ui-monospace, monospace; width: 110px; text-align: right; color: #F2C94C; }
+  .v.r { color: #FF5A5F; }
+  .pill { display: inline-block; margin-top: 30px; padding: 14px 24px; border-radius: 14px; font: 600 32px/1.1 "Body", sans-serif; }
+  .pill.ok { background: rgba(59,201,219,.16); color: #6FE3F0; border: 2px solid rgba(59,201,219,.45); }
+  .pill.bad { background: rgba(255,90,95,.16); color: #FF8A8E; border: 2px solid rgba(255,90,95,.5); }
+  .cap { position: absolute; left: 80px; right: 80px; top: 1545px; text-align: center; font: 800 76px/1.1 "Body", sans-serif;
+         text-shadow: 0 6px 30px rgba(0,0,0,.7); opacity: 0; }
+  .cap b { color: #FF5A5F; }
+  #hud { position: absolute; left: 90px; bottom: 80px; font: 600 26px/1 "Mono", ui-monospace, monospace; color: #8B9AA8; opacity: 0; }
+  #hud span { color: #3BC9DB; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{ '%.3f' % total }}" data-width="{{ W }}" data-height="{{ H }}" data-fps="{{ fps }}">
+  <canvas id="gl" width="{{ W }}" height="{{ H }}"></canvas>
+  <div class="vig"></div>
+  <div id="card">
+    <div class="lbl">// will this tower fall?</div>
+    <div id="eq"></div>
+    <div class="row"><div class="k" id="kd"></div><div class="track"><div id="fill"></div><div id="knob"></div></div><div class="v" id="val">0.00</div></div>
+    <div class="row"><div class="k" id="kx"></div><div class="track" style="background:transparent"></div><div class="v r" id="xb">0.00</div></div>
+    <div id="pill" class="pill ok">centre of mass is inside the base</div>
+  </div>
+  <div class="cap" id="q1">Slide each block a little…</div>
+  <div class="cap" id="q2">Centre of mass past the edge? <b>It falls.</b></div>
+  <div id="hud"><span>[01 / 03]</span> // centre of mass</div>
+</div>
+<script src="{{ bundle_src }}"></script>
+<script>
+(async function () {
+  const { runtime, templates, katex, gsap } = window.CutroomLearn;
+  const tpl = templates[{{ template_id|tojson }}];
+  const W = {{ W }}, H = {{ H }}, FPS = {{ fps }}, DUR = {{ '%.3f' % total }};
+  const canvas = document.getElementById("gl");
+  const renderer = runtime.createRenderer(canvas, W, H);
+  window.__glInfo = runtime.describeGl(renderer);
+
+  const ctx = { width: W, height: H, fps: FPS, duration: DUR, renderer, cameraRig: "pull_back_on_event:release" };
+  const params = {{ params|tojson }};
+  const state = await tpl.setup(ctx, params);
+  const D_MAX = state.p.d_max, RELEASE = state.p.release_at;
+
+  katex.render(String.raw`\bar{x} \;=\; \frac{\sum_i m_i\, x_i}{\sum_i m_i}`, document.getElementById("eq"), { displayMode: true, throwOnError: false });
+  katex.render("d", document.getElementById("kd"));
+  katex.render(String.raw`\bar{x}`, document.getElementById("kx"));
+  const knob = document.getElementById("knob"), fill = document.getElementById("fill");
+  const val = document.getElementById("val"), xb = document.getElementById("xb"), pill = document.getElementById("pill");
+
+  const tl = gsap.timeline({ paused: true });
+  const clock = { t: 0 };
+  tl.to(clock, { t: DUR, duration: DUR, ease: "none", onUpdate() {
+    const t = tl.time();
+    const sig = tpl.frame(t, ctx, state);
+    const u = Math.min(1, Math.max(0, sig.d / Math.max(0.0001, D_MAX)));
+    knob.style.left = `${u * 100}%`;
+    fill.style.width = `${u * 100}%`;
+    val.textContent = sig.d.toFixed(2);
+    xb.textContent = sig.com_x.toFixed(2);
+    const out = sig.com_x > sig.base_edge;
+    pill.textContent = t >= RELEASE ? "outside the base → it falls" : (out ? "centre of mass is past the edge" : "centre of mass is inside the base");
+    pill.className = "pill " + (out ? "bad" : "ok");
+  } }, 0);
+  tl.fromTo("#card", { opacity: 0, y: -40 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+  tl.fromTo("#q1", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.3);
+  tl.to("#q1", { opacity: 0, y: -16, duration: 0.3 }, RELEASE - 0.3);
+  tl.fromTo("#q2", { opacity: 0, y: 24, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.7)" }, RELEASE);
+  tl.fromTo("#hud", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.2);
+  tl.seek(0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

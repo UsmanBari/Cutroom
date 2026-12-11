@@ -32,9 +32,19 @@ def _review(sheet: Path, sb: Storyboard) -> dict:
 
 def run(args) -> int:
     t_start = time.time()
-    brand = Brand.load(args.brand)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    if args.cmd == "learn-test":
+        built = composer.build_learn_test(args.template, out, duration=args.duration if args.duration != 35 else 9.0, fps=args.fps or 30)
+        mp4 = composer.render(built, out / "portrait.mp4", quality=args.quality)
+        W, H = SIZES["portrait"]
+        sheet = composer.contact_sheet(mp4, built.timeline, out / "portrait_frames.png", W, H)
+        print(f"[done] {mp4}  ({built.total:.1f}s video, rendered in {time.time() - t_start:.1f}s)")
+        print(f"[done] review frames -> {sheet}")
+        return 0
+
+    brand = Brand.load(args.brand)
 
     if args.storyboard:
         sb = Storyboard.load(args.storyboard)
@@ -79,8 +89,9 @@ def run(args) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="promo_studio", description="Content in -> marketing short out.")
-    ap.add_argument("cmd", choices=["make", "plan", "render"])
-    ap.add_argument("--brand", required=True, help="brand folder (brand.json, logo, screens/)")
+    ap.add_argument("cmd", choices=["make", "plan", "render", "learn-test"])
+    ap.add_argument("--brand", help="brand folder (brand.json, logo, screens/)")
+    ap.add_argument("--template", default="tower_com", help="learn 3D template id for learn-test")
     ap.add_argument("--content", help="text or a file with the product content")
     ap.add_argument("--storyboard", help="skip the director and render this storyboard JSON")
     ap.add_argument("--duration", type=float, default=35)
@@ -101,6 +112,8 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true", help="run HyperFrames layout/contrast check before rendering")
     ap.add_argument("--review", action="store_true", help="vision-LLM QA of the rendered frames")
     args = ap.parse_args(argv)
+    if args.cmd in ("make", "plan", "render") and not args.brand:
+        ap.error(f"{args.cmd} needs --brand")
     if args.cmd in ("make", "plan") and not (args.content or args.storyboard):
         ap.error("make/plan need --content (or --storyboard)")
     if args.cmd == "render" and not args.storyboard:

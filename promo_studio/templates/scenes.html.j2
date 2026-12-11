@@ -258,7 +258,7 @@
 {{ open(s, "ui-scene " + s.plate_class + (" is-compact" if s.compact else "")) }}
   {% if s.illustrative %}<div class="sample-tag">sample data</div>{% endif %}
   {% if s.title %}<h2 class="disp ui-title" style="font-size: {{ s.fs }}px">{{ words(s.title) }}</h2>{% endif %}
-  <div class="ui-stage" id="{{ s.id }}_stage">
+  <div class="ui-stage" id="{{ s.id }}_stage" style="--u: calc(min(100vw, 100vh) / 1080 * {{ s.scale }})">
     <svg class="ui-links" id="{{ s.id }}_links"></svg>
     <div class="ui-grid cols-{{ s.cols }}">
       {% for comp in s.components %}

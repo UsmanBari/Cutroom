@@ -288,11 +288,21 @@ def test_new_scenes_schema_and_illustrative_rule(tmp_path):
         ],
     )
     probs = director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic")
-    assert any("98" in p and "illustrative" in p for p in probs)
+    assert any("98" in p and "sample_values" in p for p in probs)
 
-    # Marking illustrative=True allows mockup sample number & renders sample data badge + HUD
+    # illustrative=True WITHOUT listing "98%" in sample_values still fails
     sb_unmarked.scenes[1].illustrative = True
+    probs_missing_sv = director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic")
+    assert any("98" in p and "sample_values" in p for p in probs_missing_sv)
+
+    # Listing "98%" in sample_values allows it, while an unlisted invented number (e.g. 42) still fails
+    sb_unmarked.scenes[1].sample_values = ["98%"]
     assert director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic") == []
+
+    sb_unmarked.scenes[1].components[0].rows.append(schema.UIFieldRow(label="Other", value="42%", badge="", tone="warn"))
+    probs_unlisted = director.check(sb_unmarked, brand, source, duration=10, intensity="cinematic")
+    assert any("42" in p for p in probs_unlisted)
+    sb_unmarked.scenes[1].components[0].rows.pop()
 
     # Calm intensity forbids outline kinetic + chapter_hud
     sb_unmarked.chapter_hud = True
@@ -300,10 +310,12 @@ def test_new_scenes_schema_and_illustrative_rule(tmp_path):
     assert any("outline" in p for p in calm_probs)
     assert any("chapter_hud" in p for p in calm_probs)
 
-    # Composer renders both HUD on (cinematic) and HUD off (calm) cleanly
+    # Composer renders HUD on/off, sample data tag, ui-stage scale, and omits captions on ui/chaos
     built_cin = composer.build(sb_unmarked, brand, tmp_path / "cin", no_voice=True, safe_zone="full", intensity="cinematic")
     html_cin = (built_cin.project / "index.html").read_text(encoding="utf-8")
     assert "hud-ch" in html_cin and "sample data" in html_cin and 'data-fps="60"' in html_cin
+    assert "min(100vw, 100vh) / 1080 * 1.75" in html_cin
+    assert "Teachers check exams" not in html_cin.split('<div class="caps clip"', 1)[1].split("</div>\n", 1)[0]
 
     sb_unmarked.chapter_hud = False
     sb_unmarked.scenes[0].effect = "reveal"
@@ -320,5 +332,31 @@ def test_new_scenes_schema_and_illustrative_rule(tmp_path):
             schema.UIChips(tags=["g", "h"]),
             schema.UIChips(tags=["i", "j"]),
         ])
+
+
+def test_claim_check_rejects_overreaching_rewrite(monkeypatch):
+    from promo_studio.schema import Storyboard
+
+    brand = Brand.load(ROOT / "brands/jugnu")
+    source = "The platform measures performance, not credentials, through practical tasks."
+    base = json.loads((ROOT / "examples/jugnu/storyboard.json").read_text(encoding="utf-8"))
+    overreaching = json.loads(json.dumps(base))
+    overreaching["scenes"][1]["items"] = ["Credentials alone prove nothing", "Manual grading"]
+    overreaching["scenes"][1]["narration"] = "Credentials alone prove nothing."
+
+    seen_prompts = []
+
+    def fake_complete(system, user, images=None, max_tokens=8000, config=None):
+        if "fact-checker" in system:
+            seen_prompts.append(system)
+            if "credentials alone prove nothing" in user.lower():
+                return '{"unsupported": ["scene 2: \\"Credentials alone prove nothing\\" overreaches source \\"measures performance, not credentials\\""]}'
+            return '{"unsupported": []}'
+        return '{"ok": true, "problems": []}'
+
+    monkeypatch.setattr(llm, "complete", fake_complete)
+    probs = director.claim_check(Storyboard.model_validate(overreaching), brand, source, style="witty")
+    assert len(probs) == 1 and "credentials alone prove nothing" in probs[0].lower()
+    assert any("credentials alone prove nothing" in p.lower() and "overreaching rewrites" in p.lower() for p in seen_prompts)
 
 
