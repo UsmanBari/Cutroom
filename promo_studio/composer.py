@@ -29,7 +29,7 @@ MIN_DUR = {
     "kinetic": 2.3, "ui": 5.2, "chaos": 4.2, "statement": 3.2,
     "cta": 4.2,
 }
-CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat", "ui", "chaos"}
+CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat"}  # ui/chaos are content-dense: no caption pill over them
 # Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
 # (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
 # "full": for LinkedIn, websites and ads where no app UI covers the frame.
@@ -458,6 +458,8 @@ def _ui_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, conte
         "perspective": inten.perspective,
         "plate_class": "plate-light" if is_light else "plate-dark",
         "compact": (cols >= 3) or (fmt == "portrait" and n >= 3),
+        # Components were authored for ~1x; scale them up so they fill the frame and stay readable.
+        "scale": ({1: 1.75, 2: 1.5, 3: 1.25}.get(cols, 1.2) if fmt == "landscape" else (1.3 if cols == 1 else 1.1)),
     }
 
 

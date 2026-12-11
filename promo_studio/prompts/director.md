@@ -14,10 +14,10 @@ professionally designed templates. A renderer turns it into the video.
               `outline`, `split`, `scramble` (in `calm` intensity, ONLY `reveal` or `strike`).
 - ui        — animated product UI built from 1-4 structured components (`doc`, `fields`, `chat`, `review`,
               `stat_card`, `chips`), connected by `connections` (`[[0, 1]]`) and spotlighting `active`.
-              All text/numbers inside mockups MUST come from SOURCE or APPROVED FACTS unless `illustrative: true`.
+              All text/numbers inside mockups MUST come from SOURCE or APPROVED FACTS unless `illustrative: true` AND every sample value is listed in `sample_values: [...]`.
               Set `surface: "light"` on one UI scene in a dark video if a brief bright contrast beat helps.
 - chaos     — 3-8 short chips (`labels`) drifting then settling (`resolve`: `grid`, `collapse`, or `none`).
-              Use source items/tags, or mark `illustrative: true`.
+              Use source items/tags, or mark `illustrative: true` with `sample_values`.
 - statement — large centred closing question or thesis (`text`, optional bracketed `highlight`, `sub`).
 - manim     — a 3Blue1Brown-style concept animation. Use template "flow" with 3-5 short step labels
               (1-3 words each) to explain HOW it works. Max one per video.

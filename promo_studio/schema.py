@@ -219,6 +219,7 @@ class UIScene(_Scene):
     type: Literal["ui"] = "ui"
     title: str = Field("", description="Optional short header above components.")
     illustrative: bool = Field(False, description="Set true when mock numbers/names are illustrative sample data.")
+    sample_values: list[str] = Field(default_factory=list, description="Explicit list of illustrative values/numbers permitted in this mockup when illustrative=true.")
     surface: Literal["auto", "dark", "light"] = Field("auto", description="Set 'light' for a crisp light contrast beat inside a dark video.")
     components: list[UIComponent] = Field(..., min_length=1, max_length=4)
     connections: list[tuple[int, int]] = Field(default_factory=list, description="Pairs [from_idx, to_idx] linked by lines.")
@@ -232,6 +233,7 @@ class ChaosScene(_Scene):
     labels: list[str] = Field(..., min_length=3, max_length=10)
     resolve: Literal["grid", "collapse", "none"] = "grid"
     illustrative: bool = Field(False, description="Set true if filenames/error tags are illustrative samples.")
+    sample_values: list[str] = Field(default_factory=list, description="Explicit list of illustrative values/numbers permitted when illustrative=true.")
 
 
 class StatementScene(_Scene):

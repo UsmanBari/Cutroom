@@ -142,12 +142,16 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
             if _canon_num(n) not in norm_allowed:
                 problems.append(f'Number "{n}" in scene {idx} narration "{s.narration[:60]}" is not in the source content. Remove it or use a real one.')
         is_illus = bool(getattr(s, "illustrative", False)) and s.type in ("ui", "chaos")
-        if not is_illus:
-            for t in _scene_on_screen_texts(s):
-                for n in _NUM.findall(t):
-                    if _canon_num(n) not in norm_allowed:
-                        hint = " or mark illustrative=true" if s.type in ("ui", "chaos") else ""
-                        problems.append(f'Number "{n}" in scene {idx} ({s.type}) "{t[:50]}" is not in the source content{hint}.')
+        sample_nums = (
+            {_canon_num(n) for sv in getattr(s, "sample_values", []) for n in _NUM.findall(str(sv))}
+            if is_illus else set()
+        )
+        scene_allowed = norm_allowed | sample_nums
+        for t in _scene_on_screen_texts(s):
+            for n in _NUM.findall(t):
+                if _canon_num(n) not in scene_allowed:
+                    hint = " or set illustrative=true and list it in sample_values" if s.type in ("ui", "chaos") else ""
+                    problems.append(f'Number "{n}" in scene {idx} ({s.type}) "{t[:50]}" is not in the source content{hint}.')
 
         if s.type == "screen" and s.asset not in brand.screens and not (brand.root / "screens" / s.asset).exists():
             problems.append(f'Screen asset "{s.asset}" does not exist. Use one of: {", ".join(brand.screens)}')
