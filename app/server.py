@@ -15,7 +15,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
-from promo_studio import llm, styles, voice
+from promo_studio import lesson_director, llm, styles, voice
 from promo_studio.config import PROVIDER_DEFAULTS
 from promo_studio.schema import SIZES, Brand, Format, Storyboard
 
@@ -194,6 +194,25 @@ class PlanRequest(BaseModel):
     style: str = styles.DEFAULT_STYLE
     intensity: str = styles.DEFAULT_INTENSITY
     voice: str = ""
+
+
+class PlanLessonRequest(BaseModel):
+    brand_id: str = "kaelybr"
+    topic: str = Field(..., min_length=1)
+    notes: str = ""
+    level: Literal["beginner", "intermediate"] = "beginner"
+    duration: float = Field(45, ge=15, le=90)
+    format: Format = "portrait"
+    intensity: str = "cinematic"
+    voice: str = ""
+
+
+class VerifyLessonRequest(BaseModel):
+    brand_id: str = "kaelybr"
+    topic: str = ""
+    notes: str = ""
+    duration: float = 45
+    storyboard: dict[str, Any]
 
 
 class RenderRequest(BaseModel):
@@ -443,6 +462,53 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         )
         return {"job_id": job["id"], "job": job}
 
+    @app.post("/api/plan-lesson", dependencies=[Depends(_passcode_guard)])
+    def api_plan_lesson(
+        req: PlanLessonRequest,
+        request: Request,
+        x_llm_key: str | None = Header(default=None, alias="X-LLM-Key"),
+        x_llm_provider: str | None = Header(default=None, alias="X-LLM-Provider"),
+        x_llm_model: str | None = Header(default=None, alias="X-LLM-Model"),
+        x_llm_base_url: str | None = Header(default=None, alias="X-LLM-Base-Url"),
+    ) -> dict[str, Any]:
+        _brand_folder(req.brand_id)
+        try:
+            chosen_intensity = styles.get_intensity(req.intensity).id
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        cfg = _extract_llm_config(
+            request,
+            x_llm_key=x_llm_key,
+            x_llm_provider=x_llm_provider,
+            x_llm_model=x_llm_model,
+            x_llm_base_url=x_llm_base_url,
+        )
+        job = jobs.enqueue_plan_lesson(
+            _slug(req.brand_id),
+            req.topic.strip(),
+            notes=req.notes.strip(),
+            level=req.level,
+            duration=req.duration,
+            fmt=req.format,
+            voice_id=req.voice,
+            intensity=chosen_intensity,
+            llm_config=cfg,
+        )
+        return {"job_id": job["id"], "job": job}
+
+    @app.post("/api/lesson/verify")
+    def api_verify_lesson(req: VerifyLessonRequest) -> dict[str, Any]:
+        folder = _brand_folder(req.brand_id)
+        brand = Brand.load(folder)
+        try:
+            sb = Storyboard.model_validate(req.storyboard)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        problems, audit_log = lesson_director.verify_lesson_storyboard(
+            sb, req.topic or sb.title, req.notes, brand, req.duration,
+        )
+        return {"ok": len(problems) == 0, "problems": problems, "check_log": audit_log}
+
     @app.post("/api/render", dependencies=[Depends(_passcode_guard)])
     def api_render(req: RenderRequest) -> Any:
         _brand_folder(req.brand_id)
@@ -465,6 +531,53 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             llm_model=req.llm_model.strip(),
         )
         return {"job_id": job["id"], "job": job}
+
+    @app.post("/api/plan-lesson", dependencies=[Depends(_passcode_guard)])
+    def api_plan_lesson(
+        req: PlanLessonRequest,
+        request: Request,
+        x_llm_key: str | None = Header(default=None, alias="X-LLM-Key"),
+        x_llm_provider: str | None = Header(default=None, alias="X-LLM-Provider"),
+        x_llm_model: str | None = Header(default=None, alias="X-LLM-Model"),
+        x_llm_base_url: str | None = Header(default=None, alias="X-LLM-Base-Url"),
+    ) -> dict[str, Any]:
+        _brand_folder(req.brand_id)
+        try:
+            chosen_intensity = styles.get_intensity(req.intensity).id
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        cfg = _extract_llm_config(
+            request,
+            x_llm_key=x_llm_key,
+            x_llm_provider=x_llm_provider,
+            x_llm_model=x_llm_model,
+            x_llm_base_url=x_llm_base_url,
+        )
+        job = jobs.enqueue_plan_lesson(
+            _slug(req.brand_id),
+            req.topic.strip(),
+            notes=req.notes.strip(),
+            level=req.level,
+            duration=req.duration,
+            fmt=req.format,
+            voice_id=req.voice,
+            intensity=chosen_intensity,
+            llm_config=cfg,
+        )
+        return {"job_id": job["id"], "job": job}
+
+    @app.post("/api/lesson/verify")
+    def api_verify_lesson(req: VerifyLessonRequest) -> dict[str, Any]:
+        folder = _brand_folder(req.brand_id)
+        brand = Brand.load(folder)
+        try:
+            sb = Storyboard.model_validate(req.storyboard)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        problems, audit_log = lesson_director.verify_lesson_storyboard(
+            sb, req.topic or sb.title, req.notes, brand, req.duration,
+        )
+        return {"ok": len(problems) == 0, "problems": problems, "check_log": audit_log}
 
     @app.get("/api/jobs/{job_id}")
     def api_job(job_id: str) -> dict[str, Any]:

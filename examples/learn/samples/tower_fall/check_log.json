@@ -1,0 +1,192 @@
+{
+ "topic": "Why does a tower fall?",
+ "notes_chars": 0,
+ "ok": true,
+ "problems": [],
+ "katex_checks": [
+  {
+   "where": "scene 2 caption_latex[balance point]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 3 caption_latex[center of mass]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 3 eqcard.latex",
+   "latex": "\\bar{x} = \\frac{1}{N} \\sum_{i=0}^{N-1} x_i",
+   "ok": true
+  },
+  {
+   "where": "scene 3 slider[0]",
+   "latex": "d",
+   "ok": true
+  },
+  {
+   "where": "scene 3 readout[0]",
+   "latex": "\\bar{x}",
+   "ok": true
+  }
+ ],
+ "sympy_checks": [
+  {
+   "step": "\\bar{x} = \\frac{1}{N} \\sum_{i=0}^{N-1} x_i",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (chained equality)",
+   "where": "scene 3 eqcard.latex"
+  }
+ ],
+ "precompute_traces": [
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "release"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.3,
+     "start": 0,
+     "end": 0.3
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.75,
+     "start": 0,
+     "end": 0.75
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 1,
+     "start": 0,
+     "end": 1
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.3,
+    "com_x": 0.75,
+    "base_edge": 0.5,
+    "fallen": 1
+   },
+   "scene": 3
+  }
+ ],
+ "number_trace": [
+  {
+   "where": "scene_4.on_screen",
+   "raw": "0.75",
+   "canon": "0.75",
+   "text": "com_x = 0.75m > 0.50m",
+   "status": "traced",
+   "source": "sim_signal:tower_com.com_x.max"
+  },
+  {
+   "where": "scene_4.on_screen",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "com_x = 0.75m > 0.50m",
+   "status": "traced",
+   "source": "eqcard:3.status_when"
+  }
+ ],
+ "level": "beginner",
+ "duration": 38.0,
+ "format": "portrait",
+ "provider": "gemini",
+ "model": "gemini-flash-latest",
+ "rounds_used": 3,
+ "round_history": [
+  {
+   "round": 1,
+   "stage": "schema",
+   "problems": [
+    "Model did not return valid JSON: Unterminated string starting at: line 44 column 18 (char 1129)"
+   ]
+  },
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 2 narration states 'Gravity does not pull each block separately', which is physically false. Gravity acts on every individual block simultaneously; its net effect can simply be treated as acting at the system's center of mass. Rephrase to clarify that gravity acts on each block, but their collective weight behaves as if concentrated at one balance point."
+   ]
+  },
+  {
+   "round": 3,
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "critic_verdicts": [
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 2 narration states 'Gravity does not pull each block separately', which is physically false. Gravity acts on every individual block simultaneously; its net effect can simply be treated as acting at the system's center of mass. Rephrase to clarify that gravity acts on each block, but their collective weight behaves as if concentrated at one balance point."
+   ],
+   "verdict": {
+    "misconception_risk": "issue",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  },
+  {
+   "round": 3,
+   "ok": true,
+   "problems": [],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  }
+ ],
+ "band_audit": {
+  "ok": true,
+  "violations": [],
+  "samples": [
+   {
+    "t": 3.18,
+    "active": [
+     "s0"
+    ]
+   },
+   {
+    "t": 9.54,
+    "active": [
+     "s1"
+    ]
+   },
+   {
+    "t": 15.9,
+    "active": [
+     "s2"
+    ]
+   },
+   {
+    "t": 22.26,
+    "active": [
+     "s3"
+    ]
+   },
+   {
+    "t": 28.62,
+    "active": [
+     "s4"
+    ]
+   }
+  ]
+ }
+}

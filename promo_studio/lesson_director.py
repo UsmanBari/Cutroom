@@ -1,0 +1,443 @@
+"""Cutroom Learn lesson planner: topic -> verified teaching storyboard + accuracy log."""
+from __future__ import annotations
+
+import json
+import math
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from . import director, llm, styles
+from .learn import manim as learn_manim
+from .learn import registry as learn_registry
+from .schema import Brand, Storyboard, storyboard_json_schema
+
+ROOT = Path(__file__).resolve().parent.parent
+PROMPTS = Path(__file__).resolve().parent / "prompts"
+PRECOMPUTE_SCRIPT = Path(__file__).resolve().parent / "learn" / "precompute_audit.mjs"
+
+LEVEL_GUIDANCE = {
+    "beginner": (
+        "Beginner (~16-year-old): lead with concrete intuition and visual motion before notation. "
+        "Keep equations minimal (1-2 simple terms max). Define any technical word in a plain phrase."
+    ),
+    "intermediate": (
+        "Intermediate (senior high / undergrad intro): combine intuitive framing with the governing "
+        "equation in KaTeX (`split` + `eqcard` or `math2d`) and define every variable aloud."
+    ),
+}
+
+_FEW_SHOT_FILES = (
+    ROOT / "examples" / "learn" / "tower_com_demo.json",
+    ROOT / "examples" / "learn" / "loss_surface_ball_demo.json",
+    ROOT / "examples" / "learn" / "eigenvector_math2d.json",
+)
+
+
+def _fill(template: str, **kw: Any) -> str:
+    for k, v in kw.items():
+        template = template.replace("{" + k + "}", str(v))
+    return template
+
+
+def _few_shot_text() -> str:
+    blocks = []
+    for path in _FEW_SHOT_FILES:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            blocks.append(f"### Example ({path.stem})\n```json\n{json.dumps(data, indent=1)}\n```")
+    return "\n\n".join(blocks) if blocks else "(none)"
+
+
+def _collect_numbers_recursive(obj: Any, prefix: str, out: dict[str, str]) -> None:
+    if isinstance(obj, bool):
+        return
+    if isinstance(obj, (int, float)):
+        if math.isfinite(float(obj)):
+            for dec in (0, 1, 2, 3):
+                cand = f"{abs(float(obj)):.{dec}f}" if dec > 0 else f"{int(round(abs(float(obj))))}"
+                c = director._canon_num(cand)
+                out.setdefault(c, prefix)
+            raw = director._canon_num(f"{abs(float(obj)):g}")
+            out.setdefault(raw, prefix)
+        return
+    if isinstance(obj, list):
+        for x in obj:
+            _collect_numbers_recursive(x, prefix, out)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _collect_numbers_recursive(v, f"{prefix}.{k}" if k else prefix, out)
+
+
+def run_node_precompute(template_id: str, params: dict[str, Any], duration: float = 8.5, fps: int = 30) -> dict[str, Any]:
+    """Execute the JS template's real setup+frame precompute step in Node at plan time."""
+    tpl_path = learn_registry.TEMPLATES_DIR / f"{template_id}.js"
+    if not tpl_path.exists():
+        raise FileNotFoundError(f"Learn template JS not found: {tpl_path}")
+    cleaned = learn_registry.validate_params(template_id, params)
+    proc = subprocess.run(
+        ["node", str(PRECOMPUTE_SCRIPT), str(tpl_path), json.dumps(cleaned), f"{duration:.2f}", str(int(fps))],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout).strip()
+        raise RuntimeError(f"Node precompute failed for '{template_id}': {err}")
+    lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+    return json.loads(lines[-1])
+
+
+def _scene_text_blob(sc) -> str:
+    parts = [getattr(sc, "narration", "") or ""]
+    parts.extend(director._scene_on_screen_texts(sc))
+    if getattr(sc, "type", "") == "split":
+        parts.extend(director._scene_on_screen_texts(sc.card))
+    return " ".join(str(x) for x in parts if x).lower()
+
+
+def verify_lesson_storyboard(
+    sb: Storyboard,
+    topic: str,
+    notes: str,
+    brand: Brand,
+    target_duration: float,
+    *,
+    allow_custom: bool = False,
+    run_precompute: bool = True,
+) -> tuple[list[str], dict[str, Any]]:
+    """Run deterministic KaTeX, SymPy, Node-precompute template truth, numeric trace & layout checks."""
+    problems: list[str] = []
+    provenance: dict[str, str] = {}
+
+    # 1. Source provenance numbers
+    for n in director._NUM.findall(topic + "\n" + notes):
+        provenance.setdefault(director._canon_num(n), "source:topic/notes")
+    for fact in brand.facts:
+        for n in director._NUM.findall(fact):
+            provenance.setdefault(director._canon_num(n), "source:brand.facts")
+
+    katex_checks: list[dict[str, Any]] = []
+    sympy_checks: list[dict[str, Any]] = []
+    precompute_traces: list[dict[str, Any]] = []
+
+    def _chk_katex(label: str, tex: str) -> None:
+        try:
+            learn_registry.validate_katex(tex)
+            katex_checks.append({"where": label, "latex": tex, "ok": True})
+        except ValueError as exc:
+            katex_checks.append({"where": label, "latex": tex, "ok": False, "error": str(exc)})
+            problems.append(f"{label} KaTeX compile failed: {exc}")
+
+    def _chk_sympy_single(label: str, tex: str) -> None:
+        res = learn_registry.check_equation_steps_sympy([tex])[0]
+        res["where"] = label
+        sympy_checks.append(res)
+        if res["checked"] and res["ok"] is False:
+            problems.append(f"{label} SymPy identity check failed: {res['note']}")
+        for n in director._NUM.findall(tex):
+            provenance.setdefault(director._canon_num(n), f"latex_formula:{label}")
+
+    # 2. Validate templates, KaTeX, SymPy, and run Node/numpy precompute
+    for idx, sc in enumerate(sb.scenes, 1):
+        # caption_latex check
+        for tok, tex in (getattr(sc, "caption_latex", {}) or {}).items():
+            _chk_katex(f"scene {idx} caption_latex[{tok}]", tex)
+            for n in director._NUM.findall(tex):
+                provenance.setdefault(director._canon_num(n), f"latex_formula:scene_{idx}.caption_latex")
+
+        # eqcard or split.card KaTeX + SymPy
+        card = sc if sc.type == "eqcard" else (sc.card if sc.type == "split" and sc.card.type == "eqcard" else None)
+        if card is not None:
+            _chk_katex(f"scene {idx} eqcard.latex", card.latex)
+            _chk_sympy_single(f"scene {idx} eqcard.latex", card.latex)
+            for k, sl in enumerate(card.sliders):
+                _chk_katex(f"scene {idx} slider[{k}]", sl.label_latex)
+                _collect_numbers_recursive([sl.min, sl.max], f"eqcard:{idx}.slider_{sl.signal}", provenance)
+            for k, rd in enumerate(card.readouts):
+                _chk_katex(f"scene {idx} readout[{k}]", rd.label_latex)
+                if rd.warn_when:
+                    for n in director._NUM.findall(rd.warn_when):
+                        provenance.setdefault(director._canon_num(n), f"eqcard:{idx}.warn_when")
+            for st_rule in card.status:
+                for n in director._NUM.findall(st_rule.when):
+                    provenance.setdefault(director._canon_num(n), f"eqcard:{idx}.status_when")
+
+        # sim3d / split.sim precompute truth check
+        sim_sc = sc.sim if sc.type == "split" else (sc if sc.type == "sim3d" else None)
+        if sim_sc is not None:
+            try:
+                cleaned = learn_registry.validate_params(sim_sc.template, sim_sc.params)
+                _collect_numbers_recursive(cleaned, f"param:{sim_sc.template}", provenance)
+                if sim_sc.template == "embedding_space":
+                    provenance.setdefault("300", "template_meta:embedding_space.glove_dim")
+                    provenance.setdefault("69", "template_meta:embedding_space.vocab_size")
+                elif sim_sc.template == "bridge_load":
+                    provenance.setdefault("6", "template_meta:bridge_load.bays")
+                    provenance.setdefault("1", "template_meta:bridge_load.stress_limit")
+                elif sim_sc.template == "tower_com":
+                    provenance.setdefault("0.5", "template_meta:tower_com.base_edge")
+
+                if run_precompute:
+                    est_dur = max(6.5, float(getattr(sim_sc, "duration_hint", 0) or 8.5))
+                    trace = run_node_precompute(sim_sc.template, cleaned, duration=est_dur, fps=30)
+                    trace["scene"] = idx
+                    precompute_traces.append(trace)
+                    _collect_numbers_recursive(trace.get("signals"), f"sim_signal:{sim_sc.template}", provenance)
+                    _collect_numbers_recursive(trace.get("final_sample"), f"sim_final:{sim_sc.template}", provenance)
+
+                    events_fired = set(trace.get("events_fired", []))
+                    sigs = trace.get("signals", {})
+                    blob = _scene_text_blob(sc)
+
+                    # Template-truth assertions
+                    if sim_sc.template == "loss_surface_ball":
+                        claims_overshoot = any(w in blob for w in ("overshoot", "diverge", "fly off", "bounces out", "bounces higher", "blow up"))
+                        if claims_overshoot and "overshoot" not in events_fired:
+                            problems.append(
+                                f"Scene {idx} claims the ball overshoots/diverges, but with eta={cleaned.get('eta')} "
+                                "on this loss function, Node precompute showed `overshoot` never fires. Increase `eta` (e.g. >= 0.95) or match the text."
+                            )
+                    elif sim_sc.template == "tower_com":
+                        claims_fall = any(w in blob for w in ("falls", "fall", "collapse", "topple", "tips over")) and not any(
+                            neg in blob for neg in ("doesn't fall", "does not fall", "stays standing", "won't fall")
+                        )
+                        fallen_max = (sigs.get("fallen") or {}).get("max", 0)
+                        if claims_fall and fallen_max < 0.5:
+                            problems.append(
+                                f"Scene {idx} claims the tower falls, but with n_blocks={cleaned.get('n_blocks')}, "
+                                f"d_max={cleaned.get('d_max')}, Node precompute showed com_x <= base_edge and `fallen` never triggers."
+                            )
+                    elif sim_sc.template == "bridge_load":
+                        claims_break = any(w in blob for w in ("snap", "snaps", "break", "breaks", "collapse", "collapses"))
+                        broken_max = (sigs.get("broken") or {}).get("max", 0)
+                        if claims_break and broken_max < 0.5:
+                            problems.append(
+                                f"Scene {idx} claims the bridge breaks/collapses, but Node precompute with load_mass={cleaned.get('load_mass')} "
+                                f"< break_load={cleaned.get('break_load')} showed `broken` never triggers."
+                            )
+                        if card is not None and "simplified model" not in (card.title or "").lower():
+                            problems.append(
+                                f"Scene {idx} uses bridge_load: eqcard title must explicitly say 'simplified model'."
+                            )
+                    elif sim_sc.template == "embedding_space":
+                        actual_nearest = ((sigs.get("nearest") or {}).get("end") or "").lower()
+                        if "queen" in blob and actual_nearest and actual_nearest != "queen":
+                            problems.append(
+                                f"Scene {idx} claims 'queen', but real cosine search returned '{actual_nearest}'."
+                            )
+            except Exception as exc:
+                problems.append(f"Scene {idx} template check/precompute failed: {exc}")
+
+        # math2d validation + numpy/sympy provenance
+        if sc.type == "math2d":
+            try:
+                cleaned_m = learn_registry.validate_manim_params(sc.template, sc.params)
+                _collect_numbers_recursive(cleaned_m, f"param:math2d.{sc.template}", provenance)
+                summary = learn_manim.compute_template_summary(sc.template, cleaned_m)
+                _collect_numbers_recursive(summary, f"numpy:{sc.template}", provenance)
+                precompute_traces.append({"scene": idx, "template": sc.template, "kind": "math2d", "summary": summary})
+                if sc.template == "equation_morph":
+                    for st in cleaned_m.get("steps", []):
+                        _chk_katex(f"scene {idx} equation_morph", st)
+                    for sc_res in learn_registry.check_equation_steps_sympy(cleaned_m.get("steps", [])):
+                        sc_res["where"] = f"scene {idx} equation_morph"
+                        sympy_checks.append(sc_res)
+            except Exception as exc:
+                problems.append(f"Scene {idx} math2d error: {exc}")
+
+    # 3. Director deterministic checks (using grounded numbers from provenance so valid params/signals/numpy pass)
+    grounded_source = "\n".join([topic, notes, "Grounded computed values: " + " ".join(sorted(provenance.keys()))])
+    dir_probs = director.check(
+        sb, brand, grounded_source, target_duration,
+        style=sb.style, intensity=sb.intensity, allow_custom=allow_custom,
+    )
+    problems.extend(dir_probs)
+
+    # 4. Strict per-number provenance trace table across narration + readable on-screen texts
+    number_trace: list[dict[str, Any]] = []
+    for t in (getattr(sb, "rail", []) or []):
+        for n in director._NUM.findall(t):
+            cn = director._canon_num(n)
+            src = provenance.get(cn)
+            number_trace.append({"where": "rail", "raw": n, "canon": cn, "text": t, "status": "traced" if src else "untraced", "source": src})
+
+    for idx, sc in enumerate(sb.scenes, 1):
+        for n in director._NUM.findall(sc.narration or ""):
+            cn = director._canon_num(n)
+            src = provenance.get(cn)
+            number_trace.append({
+                "where": f"scene_{idx}.narration", "raw": n, "canon": cn,
+                "text": sc.narration, "status": "traced" if src else "untraced", "source": src,
+            })
+        for txt in director._scene_on_screen_texts(sc):
+            for n in director._NUM.findall(txt):
+                cn = director._canon_num(n)
+                src = provenance.get(cn)
+                number_trace.append({
+                    "where": f"scene_{idx}.on_screen", "raw": n, "canon": cn,
+                    "text": txt, "status": "traced" if src else "untraced", "source": src,
+                })
+
+    for item in number_trace:
+        if item["status"] == "untraced":
+            problems.append(
+                f"Untraced number '{item['raw']}' in {item['where']} (\"{item['text'][:60]}\") — "
+                "must come from notes, template params, precomputed signals, or numpy/sympy."
+            )
+
+    # Deduplicate preserving order
+    uniq_problems = list(dict.fromkeys(problems))
+    log_payload = {
+        "topic": topic,
+        "notes_chars": len(notes),
+        "ok": len(uniq_problems) == 0,
+        "problems": uniq_problems,
+        "katex_checks": katex_checks,
+        "sympy_checks": sympy_checks,
+        "precompute_traces": precompute_traces,
+        "number_trace": number_trace,
+    }
+    return uniq_problems, log_payload
+
+
+def _lesson_system(
+    topic: str,
+    notes: str,
+    level: str,
+    duration: float,
+    fmt: str,
+    intensity: str,
+) -> str:
+    lvl = level if level in LEVEL_GUIDANCE else "beginner"
+    inten = styles.get_intensity(intensity)
+    words_per_sec = 2.6
+    min_words = max(45, int(duration * words_per_sec * 0.68))
+    max_words = max(min_words + 20, int(duration * words_per_sec * 1.12))
+    tmpl = (PROMPTS / "lesson_director.md").read_text(encoding="utf-8")
+    return _fill(
+        tmpl,
+        duration=int(duration),
+        format=fmt,
+        level=lvl,
+        level_audience="beginner (high school / curious 16-year-old)" if lvl == "beginner" else "intermediate STEM",
+        level_guidance=LEVEL_GUIDANCE[lvl],
+        min_words=min_words,
+        max_words=max_words,
+        intensity_id=inten.id,
+        sim3d_catalogue=learn_registry.template_catalogue_text(),
+        math2d_catalogue=learn_registry.manim_catalogue_text(),
+        few_shot_examples=_few_shot_text(),
+        schema=storyboard_json_schema(),
+    )
+
+
+def generate_lesson(
+    topic: str,
+    notes: str = "",
+    *,
+    level: str = "beginner",
+    brand: Brand | None = None,
+    duration: float = 45.0,
+    fmt: str = "portrait",
+    intensity: str = "cinematic",
+    voice: str = "",
+    rounds: int = 3,
+    critic: bool = True,
+    log=print,
+    llm_config=None,
+) -> tuple[Storyboard, dict[str, Any]]:
+    """Plan a verified Lesson storyboard from topic + optional notes, up to 3 fix rounds."""
+    if not topic or not topic.strip():
+        raise ValueError("Lesson topic cannot be empty.")
+    brand = brand or Brand(name="Cutroom Learn", theme="dark")
+    resolved_cfg = llm.resolve_config(llm_config)
+    lvl = level if level in LEVEL_GUIDANCE else "beginner"
+    inten = styles.get_intensity(intensity)
+    allow_custom = "custom" in (topic + " " + notes).lower()
+
+    system = _lesson_system(topic, notes, lvl, duration, fmt, inten.id)
+    notes_block = notes.strip() or "(none provided; ground every claim in verified math and chosen template params)"
+    user = (
+        f"TOPIC: {topic.strip()}\n"
+        f"LEVEL: {lvl}\n"
+        f"TARGET DURATION: {int(duration)}s ({fmt})\n"
+        f"TEACHING NOTES:\n<<<\n{notes_block}\n>>>\n\n"
+        "Plan the storyboard JSON."
+    )
+
+    feedback = ""
+    last_err = ""
+    round_history: list[dict[str, Any]] = []
+    critic_verdicts: list[dict[str, Any]] = []
+
+    for r in range(1, rounds + 1):
+        log(f"[lesson] draft {r} ({resolved_cfg.provider}/{resolved_cfg.model})")
+        reply = llm.complete(system, user + feedback, max_tokens=4096, config=resolved_cfg)
+        try:
+            sb = Storyboard.model_validate(llm.extract_json(reply))
+        except (ValidationError, llm.LLMError) as exc:
+            last_err = str(exc)
+            round_history.append({"round": r, "stage": "schema", "problems": [last_err[:500]]})
+            feedback = f"\n\nYour last JSON was invalid:\n{last_err[:3000]}\nReturn corrected valid JSON only."
+            continue
+
+        sb.format = fmt  # type: ignore[assignment]
+        sb.style = "clear"
+        sb.intensity = inten.id
+        if voice:
+            sb.voice = voice
+        if sb.captions is False:
+            sb.captions = "learn"
+
+        problems, audit_log = verify_lesson_storyboard(
+            sb, topic, notes, brand, duration, allow_custom=allow_custom, run_precompute=True,
+        )
+
+        if critic and not problems:
+            log("[lesson] teaching critic review")
+            critic_sys = _fill((PROMPTS / "lesson_critic.md").read_text(encoding="utf-8"), level=lvl, duration=int(duration))
+            crit_reply = llm.complete(
+                critic_sys,
+                f"TOPIC: {topic}\nLEVEL: {lvl}\nNOTES:\n{notes_block}\n\n"
+                f"PRECOMPUTE VERIFICATION:\n{json.dumps(audit_log['precompute_traces'], indent=1)}\n\n"
+                f"STORYBOARD:\n{sb.model_dump_json(indent=1)}",
+                max_tokens=2000,
+                config=resolved_cfg,
+            )
+            try:
+                verdict = llm.extract_json(crit_reply)
+                critic_verdicts.append({"round": r, **verdict})
+                if not verdict.get("ok", True):
+                    problems = [str(p) for p in verdict.get("problems", [])][:6]
+            except llm.LLMError:
+                pass
+
+        round_history.append({"round": r, "ok": len(problems) == 0, "problems": problems})
+        if not problems:
+            audit_log.update({
+                "level": lvl,
+                "duration": duration,
+                "format": fmt,
+                "provider": resolved_cfg.provider,
+                "model": resolved_cfg.model,
+                "rounds_used": r,
+                "round_history": round_history,
+                "critic_verdicts": critic_verdicts,
+            })
+            return sb, audit_log
+
+        last_err = "; ".join(problems)
+        log("[lesson] fixing: " + last_err[:280])
+        feedback = (
+            "\n\nHere is your previous storyboard:\n"
+            + sb.model_dump_json(indent=1)
+            + "\n\nFix these exact problems and return the full corrected JSON only:\n- "
+            + "\n- ".join(problems)
+        )
+
+    raise llm.LLMError(f"Lesson planner could not produce a verified storyboard after {rounds} rounds: {last_err}")

@@ -93,3 +93,19 @@ Each template under `promo_studio/learn/templates/<id>.{js,json}` pairs a determ
    ![classifier_boundary contact sheet](learn_shots/classifier_boundary.png)
 5. **`embedding_space`** — 69-word subset of Stanford **GloVe 6B** 300d vectors bundled under `assets/learn/cc0/glove/glove_6b_subset.json` (PDDL Public Domain; see `assets/learn/cc0/glove/LICENSE.txt`) laid out in 3D via SVD PCA. Evaluates real 300D cosine similarity for `a - b + c` (returning the true nearest neighbour without faking, e.g. `king - man + woman -> queen` at `cos = 0.690`). Demo: `examples/learn/embedding_space_demo.json`.
    ![embedding_space contact sheet](learn_shots/embedding_space.png)
+
+## Automated Lesson Planner (`make-lesson`)
+
+Generate a verified Lesson short from any topic (and optional notes):
+
+```bash
+python -m promo_studio make-lesson --topic "Why can a big learning rate break training?" --level intermediate --duration 38 --out examples/learn/samples/big_lr
+```
+
+- **Planner (`promo_studio/lesson_director.py` + `prompts/lesson_director.md`)**: structures every short as **hook question → intuition → experiment → reveal → one-line takeaway**, grounded in `sim3d`/`math2d` manifests and few-shot demos.
+- **Accuracy & truth pipeline**:
+  1. Compiles every formula in strict KaTeX and checks identities with SymPy where parseable.
+  2. Executes `promo_studio/learn/precompute_audit.mjs` in Node at plan time to confirm template events/outcomes (`overshoot`, `release`/`fallen`, `broken`, `nearest`) actually match storyboard claims.
+  3. Traces every digit/number in narration and on-screen text to source notes, chosen params, Node-precomputed signals, or numpy/sympy outputs (`check_log.json`).
+  4. Runs an LLM teaching critic rubric (`prompts/lesson_critic.md`) checking misconception risk, undefined terms, unanswered hooks, and unclear takeaways, iterating up to 3 rounds.
+- **Generated samples (`examples/learn/samples/`)**: `tower_fall/`, `big_lr/`, `eigenvector/` (each containing `storyboard.json`, `portrait.mp4`, `portrait_frames.png`, `check_log.json`).

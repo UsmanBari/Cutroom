@@ -155,7 +155,7 @@ def validate_katex(latex: str) -> None:
         "  katex.renderToString(process.argv[1], { throwOnError: true, strict: false });"
         "} catch (e) { console.error(e.message || String(e)); process.exit(1); }"
     )
-    proc = subprocess.run(["node", "-e", script, latex], capture_output=True, text=True, cwd=ROOT)
+    proc = subprocess.run(["node", "-e", script, "--", latex], capture_output=True, text=True, cwd=ROOT)
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout).strip()
         raise ValueError(f"KaTeX error in '{latex}': {err}")
