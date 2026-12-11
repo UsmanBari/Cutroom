@@ -78,3 +78,18 @@ A matching `promo_studio/learn/templates/<id>.json` manifest mirrors `params`, `
   6. `equation_morph`: 2–4 derivation steps checked via `sympy` (`check_equation_steps_sympy`) where parseable.
 - **Cache & sync**: Beats in `sync` align to Kokoro word timestamps; clips cache by SHA-256 of template, validated params, resolution, fps, quality (`-ql/-qm/-qh`), safe zone, and beat timings.
 - **Safety**: `manim` with `template="custom"` is disallowed by `director.check()` unless explicitly requested (`allow_custom=True`).
+
+## 3D Experiment Library
+
+Each template under `promo_studio/learn/templates/<id>.{js,json}` pairs a deterministic three.js + Rapier render with live signals bound to `eqcard`:
+
+1. **`tower_com`** — Bevelled low-poly blocks, base contact highlight pad, live vertical centre-of-mass projection until collapse (`x-bar > base_edge`), and full Rapier rigid-body topple. Demo: `examples/learn/tower_com_demo.json`.
+   ![tower_com contact sheet](learn_shots/tower_com.png)
+2. **`loss_surface_ball`** — Low-poly vertex-colored terrain built from a 2D function via the safe AST math parser (`evalMathFunc`). Executes discrete `x <- x - eta * grad(f)` updates, firing `overshoot` when curvature causes real divergence (`loss` increases). Demo: `examples/learn/loss_surface_ball_demo.json`.
+   ![loss_surface_ball contact sheet](learn_shots/loss_surface_ball.png)
+3. **`bridge_load`** *(simplified physics)* — 6-bay low-poly truss with a moving deck load and per-member teal-to-red stress heatmap. Member stress uses a **simplified simply-supported Euler-Bernoulli influence bending moment model** (`sigma_i = (P / break_load) * 4 * u * (1 - u)`), handing off to Rapier rigid-body debris collapse once midspan utilization reaches `1.0`. All eqcards mark `"simplified model"`. Demo: `examples/learn/bridge_load_demo.json`.
+   ![bridge_load contact sheet](learn_shots/bridge_load.png)
+4. **`classifier_boundary`** — Seeded two-class 3D feature pillars swept by a rotating normal `(w1, w2)` with an optional translucent logistic sigmoid probability surface (`sigmoid_surface: true`), highlighting misclassified points and reporting live `accuracy`. Demo: `examples/learn/classifier_boundary_demo.json`.
+   ![classifier_boundary contact sheet](learn_shots/classifier_boundary.png)
+5. **`embedding_space`** — 69-word subset of Stanford **GloVe 6B** 300d vectors bundled under `assets/learn/cc0/glove/glove_6b_subset.json` (PDDL Public Domain; see `assets/learn/cc0/glove/LICENSE.txt`) laid out in 3D via SVD PCA. Evaluates real 300D cosine similarity for `a - b + c` (returning the true nearest neighbour without faking, e.g. `king - man + woman -> queen` at `cos = 0.690`). Demo: `examples/learn/embedding_space_demo.json`.
+   ![embedding_space contact sheet](learn_shots/embedding_space.png)

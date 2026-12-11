@@ -242,7 +242,14 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                         sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": target_rel}
                         log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel:.3f}s")
                     else:
-                        sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4)}
+                        at_key = f"{ev_name}_at"
+                        if at_key in manifest.get("params", {}):
+                            synced_params[at_key] = round(word_t, 4)
+                            dur = max(dur, round(word_t, 4) + 2.2)
+                            sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": round(word_t, 4)}
+                            log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {word_t:.3f}s")
+                        else:
+                            sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4)}
         beat_times: dict[str, float] = {}
         if sc.type == "math2d" and sc.sync and line.words:
             manifest = learn_registry.get_manim_template(sc.template)

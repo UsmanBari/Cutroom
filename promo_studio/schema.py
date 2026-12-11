@@ -258,7 +258,7 @@ class Sim3dScene(_Scene):
     """Parameterised three.js + Rapier 3D experiment scene."""
     type: Literal["sim3d"] = "sim3d"
     template: str = Field(..., description="Experiment template id from promo_studio/learn/templates/.")
-    params: dict[str, Union[int, float, str, bool]] = Field(default_factory=dict)
+    params: dict[str, Any] = Field(default_factory=dict)
     camera: str = Field("", description="Allowed camera rig name from the template manifest.")
     duration_hint: float = Field(0.0, ge=0, description="Preferred seconds for the experiment beat.")
     sync: dict[str, str] = Field(default_factory=dict, description="Map template event name -> spoken narration word.")

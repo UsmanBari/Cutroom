@@ -1,0 +1,73 @@
+{
+  "id": "classifier_boundary",
+  "title": "Decision boundary & logistic sigmoid",
+  "description": "Two-class 3D feature plane where a rotating weight vector sweeps the separating boundary (with optional 3D logistic sigmoid probability sheet) and highlights misclassified points while computing live accuracy.",
+  "params": {
+    "angle_start": { "type": "float", "min": -3.14, "max": 3.14, "default": -1.35, "unit": "rad", "description": "Initial weight vector angle" },
+    "angle_end": { "type": "float", "min": -3.14, "max": 3.14, "default": 0.65, "unit": "rad", "description": "Target separating angle" },
+    "bias": { "type": "float", "min": -1.5, "max": 1.5, "default": 0.0, "unit": "", "description": "Linear offset b" },
+    "sigmoid_surface": { "type": "bool", "default": true, "unit": "", "description": "Overlay 3D logistic probability surface" },
+    "n_points": { "type": "int", "min": 8, "max": 40, "default": 24, "unit": "pts", "description": "Total labeled sample points" },
+    "sweep_start": { "type": "float", "min": 0.2, "max": 3.0, "default": 0.9, "unit": "s", "description": "Seconds when weight sweep begins" },
+    "sweep_end": { "type": "float", "min": 1.5, "max": 8.5, "default": 5.2, "unit": "s", "description": "Seconds when sweep settles" },
+    "seed": { "type": "int", "min": 1, "max": 9999, "default": 23, "unit": "", "description": "Point cloud RNG seed" }
+  },
+  "signals": ["w1", "w2", "accuracy"],
+  "events": ["sweep_start", "best_fit", "sweep_end"],
+  "camera": ["orbit_slow", "pull_back_on_event:best_fit"],
+  "example_storyboard": {
+    "type": "split",
+    "card": {
+      "type": "eqcard",
+      "title": "// logistic classifier",
+      "latex": "\\hat{y} = \\sigma(w_1 x_1 + w_2 x_2)",
+      "sliders": [
+        { "label_latex": "w_1", "signal": "w1", "min": -1.0, "max": 1.0, "fmt": ".2f" },
+        { "label_latex": "w_2", "signal": "w2", "min": -1.0, "max": 1.0, "fmt": ".2f" }
+      ],
+      "readouts": [
+        { "label_latex": "\\text{acc\\%}", "signal": "accuracy", "fmt": ".1f", "warn_when": "accuracy < 80" }
+      ],
+      "status": [
+        { "when": "accuracy >= 95", "text": "cleanly separates the two classes", "tone": "ok" },
+        { "when": "accuracy < 95", "text": "red rings mark misclassified points", "tone": "bad" }
+      ]
+    },
+    "sim": { "type": "sim3d", "template": "classifier_boundary", "params": { "sigmoid_surface": true }, "camera": "orbit_slow" }
+  },
+  "examples": [
+    {
+      "label": "Sweep boundary into clean separation",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// logistic boundary sweep",
+          "latex": "\\hat{y} = \\sigma(w_1 x_1 + w_2 x_2)",
+          "sliders": [{ "label_latex": "w_1", "signal": "w1", "min": -1.0, "max": 1.0, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "\\text{acc\\%}", "signal": "accuracy", "fmt": ".1f", "warn_when": "accuracy < 80" }],
+          "status": [
+            { "when": "accuracy >= 95", "text": "clean split reached", "tone": "ok" },
+            { "when": "accuracy < 95", "text": "errors highlighted on base", "tone": "bad" }
+          ]
+        },
+        "sim": { "type": "sim3d", "template": "classifier_boundary", "params": { "angle_start": -1.35, "angle_end": 0.65 }, "camera": "orbit_slow" }
+      }
+    },
+    {
+      "label": "Linear hyperplane only",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// linear boundary",
+          "latex": "w_1 x_1 + w_2 x_2 = 0",
+          "sliders": [{ "label_latex": "w_2", "signal": "w2", "min": -1.0, "max": 1.0, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "\\text{acc\\%}", "signal": "accuracy", "fmt": ".1f" }],
+          "status": [{ "when": "accuracy >= 95", "text": "high accuracy alignment", "tone": "ok" }, { "when": "accuracy < 95", "text": "rotating normal vector", "tone": "warn" }]
+        },
+        "sim": { "type": "sim3d", "template": "classifier_boundary", "params": { "sigmoid_surface": false }, "camera": "orbit_slow" }
+      }
+    }
+  ]
+}

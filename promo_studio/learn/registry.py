@@ -238,6 +238,20 @@ def _coerce_and_validate_specs(template_id: str, params: dict[str, Any], specs: 
             for st in steps:
                 validate_katex(st)
             val = steps
+        elif ptype == "vector_map":
+            if not isinstance(raw, dict) or len(raw) < 3:
+                raise ValueError(f"Param '{name}' on '{template_id}' must map words to numeric vectors.")
+            cleaned_map: dict[str, list[float]] = {}
+            dim0 = None
+            for wk, wv in raw.items():
+                if not isinstance(wv, list) or len(wv) < 2:
+                    raise ValueError(f"Vector for '{wk}' on '{template_id}' must be a numeric list.")
+                if dim0 is None:
+                    dim0 = len(wv)
+                elif len(wv) != dim0:
+                    raise ValueError(f"All vectors in '{name}' on '{template_id}' must have equal length.")
+                cleaned_map[str(wk)] = [float(x) for x in wv]
+            val = cleaned_map
         else:
             val = raw
         if isinstance(val, (int, float)) and not isinstance(val, bool):
@@ -538,10 +552,13 @@ def template_catalogue_text() -> str:
         return "(none)"
     blocks = []
     for tid, m in templates.items():
-        p_lines = [
-            f"  - `{k}` ({v.get('type')}, {v.get('min')}..{v.get('max')}, default={v.get('default')} {v.get('unit','')}): {v.get('description','')}"
-            for k, v in m.get("params", {}).items()
-        ]
+        p_lines = []
+        for k, v in m.get("params", {}).items():
+            rng = f", {v.get('min')}..{v.get('max')}" if "min" in v and "max" in v else ""
+            unit = f" {v.get('unit')}" if v.get("unit") else ""
+            p_lines.append(
+                f"  - `{k}` ({v.get('type')}{rng}, default={json.dumps(v.get('default'))}{unit}): {v.get('description', '')}"
+            )
         blocks.append(
             f"### `{tid}` — {m.get('title')}\n"
             f"{m.get('description', '')}\n"

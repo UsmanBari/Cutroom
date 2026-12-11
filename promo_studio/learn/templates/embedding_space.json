@@ -1,0 +1,77 @@
+{
+  "id": "embedding_space",
+  "title": "Semantic embedding space",
+  "description": "69-word subset of Stanford GloVe 6B 300d vectors (PDDL public domain) plotted via 3D PCA. Evaluates real vector arithmetic a - b + c and reports the true cosine nearest neighbour without faking.",
+  "params": {
+    "word_a": { "type": "string", "default": "king", "unit": "", "description": "Starting word a (positive)" },
+    "word_b": { "type": "string", "default": "man", "unit": "", "description": "Subtracted word b" },
+    "word_c": { "type": "string", "default": "woman", "unit": "", "description": "Added word c" },
+    "subtract_at": { "type": "float", "min": 0.4, "max": 3.5, "default": 1.2, "unit": "s", "description": "Seconds when -b vector step fires" },
+    "add_at": { "type": "float", "min": 1.0, "max": 5.5, "default": 2.8, "unit": "s", "description": "Seconds when +c vector step fires" },
+    "match_at": { "type": "float", "min": 2.0, "max": 7.5, "default": 4.4, "unit": "s", "description": "Seconds when nearest neighbour match settles" },
+    "vectors_override": { "type": "vector_map", "default": null, "nullable": true, "unit": "", "description": "Optional custom word -> vector map" },
+    "seed": { "type": "int", "min": 1, "max": 9999, "default": 31, "unit": "", "description": "World RNG seed" }
+  },
+  "signals": ["cosine_sim", "nearest", "step_stage"],
+  "events": ["show_cloud", "subtract", "add_c", "match"],
+  "camera": ["orbit_slow", "pull_back_on_event:match"],
+  "example_storyboard": {
+    "type": "split",
+    "card": {
+      "type": "eqcard",
+      "title": "// vector arithmetic (GloVe 6B)",
+      "latex": "\\vec{v}_{\\text{king}} - \\vec{v}_{\\text{man}} + \\vec{v}_{\\text{woman}}",
+      "sliders": [],
+      "readouts": [
+        { "label_latex": "\\text{nearest}", "signal": "nearest", "fmt": "s" },
+        { "label_latex": "\\cos\\theta", "signal": "cosine_sim", "fmt": ".3f" }
+      ],
+      "status": [
+        { "when": "step_stage >= 3", "text": "real GloVe cosine search result", "tone": "ok" },
+        { "when": "step_stage < 3", "text": "stepping in 300D space", "tone": "warn" }
+      ]
+    },
+    "sim": { "type": "sim3d", "template": "embedding_space", "params": { "word_a": "king", "word_b": "man", "word_c": "woman" }, "camera": "orbit_slow" }
+  },
+  "examples": [
+    {
+      "label": "Royalty gender analogy",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// vector analogy (GloVe 6B)",
+          "latex": "\\text{king} - \\text{man} + \\text{woman}",
+          "sliders": [],
+          "readouts": [
+            { "label_latex": "\\text{nearest}", "signal": "nearest", "fmt": "s" },
+            { "label_latex": "\\cos\\theta", "signal": "cosine_sim", "fmt": ".3f" }
+          ],
+          "status": [
+            { "when": "step_stage >= 3", "text": "nearest neighbour matched by cosine", "tone": "ok" },
+            { "when": "step_stage < 3", "text": "applying vector offset", "tone": "warn" }
+          ]
+        },
+        "sim": { "type": "sim3d", "template": "embedding_space", "params": { "word_a": "king", "word_b": "man", "word_c": "woman" }, "camera": "orbit_slow" }
+      }
+    },
+    {
+      "label": "Capital-country analogy",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// country-capital shift (GloVe 6B)",
+          "latex": "\\text{paris} - \\text{france} + \\text{japan}",
+          "sliders": [],
+          "readouts": [
+            { "label_latex": "\\text{nearest}", "signal": "nearest", "fmt": "s" },
+            { "label_latex": "\\cos\\theta", "signal": "cosine_sim", "fmt": ".3f" }
+          ],
+          "status": [{ "when": "step_stage >= 3", "text": "computed nearest word", "tone": "ok" }]
+        },
+        "sim": { "type": "sim3d", "template": "embedding_space", "params": { "word_a": "paris", "word_b": "france", "word_c": "japan" }, "camera": "orbit_slow" }
+      }
+    }
+  ]
+}

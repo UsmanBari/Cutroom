@@ -53,13 +53,13 @@ export function updateCameraRig(cam, t, opts = {}) {
     const fill = opts.bandFill ?? 0.68;
     const worldH = subjH / ((bandH * fill) / H);
     const tanHalf = Math.tan(((cam.fov || 40) * Math.PI) / 360);
-    rad = worldH / (2 * tanHalf) + pull * 0.8;
+    rad = (worldH / (2 * tanHalf)) * (opts.radiusScale ?? 1.0) + pull * (opts.pullRadius ?? 0.8);
     const normOffset = bandMid / H - 0.5;
     lookY = subjMidY + normOffset * worldH + pull * 0.15;
-    camY = Math.max(4.2, lookY + 0.8 + pull * 0.4);
+    camY = Math.max(opts.minCamY ?? 4.2, lookY + (opts.camElev ?? 0.8) + pull * 0.4);
   }
 
-  const lx = (opts.lookX ?? 0.65) + pull * 1.4;
+  const lx = (opts.lookX ?? 0.65) + pull * (opts.pullLookX ?? 1.4);
   cam.position.set(lx + Math.sin(ang) * rad, camY, Math.cos(ang) * rad);
   cam.lookAt(lx, lookY, opts.lookZ ?? 0);
   cam.updateProjectionMatrix();

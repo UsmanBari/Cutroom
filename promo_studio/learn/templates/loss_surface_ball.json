@@ -1,0 +1,69 @@
+{
+  "id": "loss_surface_ball",
+  "title": "Loss surface gradient descent",
+  "description": "Low-poly 2D scalar loss landscape with a ball executing real gradient descent updates x <- x - eta * grad(f). Triggers overshoot when learning rate eta is large enough to diverge.",
+  "params": {
+    "expr": { "type": "math_expr", "vars": ["x", "y"], "default": "0.35*x**2 + 1.15*y**2", "unit": "", "description": "2D scalar loss function in x and y (safe math parser)" },
+    "x0": { "type": "float", "min": -3.0, "max": 3.0, "default": 2.5, "unit": "", "description": "Starting x position" },
+    "y0": { "type": "float", "min": -3.0, "max": 3.0, "default": 1.8, "unit": "", "description": "Starting y position" },
+    "eta": { "type": "float", "min": 0.02, "max": 1.4, "default": 0.35, "unit": "", "description": "Learning rate eta" },
+    "steps": { "type": "int", "min": 2, "max": 12, "default": 8, "unit": "steps", "description": "Discrete gradient steps" },
+    "start_at": { "type": "float", "min": 0.2, "max": 3.0, "default": 0.9, "unit": "s", "description": "Seconds when stepping starts" },
+    "step_dt": { "type": "float", "min": 0.3, "max": 1.2, "default": 0.65, "unit": "s", "description": "Duration per discrete update step" },
+    "seed": { "type": "int", "min": 1, "max": 9999, "default": 11, "unit": "", "description": "World RNG seed" }
+  },
+  "signals": ["step", "loss", "eta", "x", "y", "overshot"],
+  "events": ["start", "overshoot", "converged"],
+  "camera": ["pull_back_on_event:overshoot", "orbit_slow"],
+  "example_storyboard": {
+    "type": "split",
+    "card": {
+      "type": "eqcard",
+      "title": "// gradient descent",
+      "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+      "sliders": [{ "label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.2, "fmt": ".2f" }],
+      "readouts": [
+        { "label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f", "warn_when": "overshot > 0.5" },
+        { "label_latex": "\\text{step}", "signal": "step", "fmt": ".0f" }
+      ],
+      "status": [
+        { "when": "overshot > 0.5", "text": "learning rate too large -> overshoots", "tone": "bad" },
+        { "when": "loss < 0.2", "text": "converging into minimum", "tone": "ok" },
+        { "when": "loss >= 0.2", "text": "descending along negative gradient", "tone": "ok" }
+      ]
+    },
+    "sim": { "type": "sim3d", "template": "loss_surface_ball", "params": { "eta": 0.35, "steps": 8 }, "camera": "orbit_slow" }
+  },
+  "examples": [
+    {
+      "label": "Smooth convergence with small eta",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// smooth descent",
+          "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+          "sliders": [{ "label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.2, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "f(x)", "signal": "loss", "fmt": ".2f" }],
+          "status": [{ "when": "overshot > 0.5", "text": "diverging", "tone": "bad" }, { "when": "overshot <= 0.5", "text": "loss decreases every step", "tone": "ok" }]
+        },
+        "sim": { "type": "sim3d", "template": "loss_surface_ball", "params": { "eta": 0.28, "steps": 8 }, "camera": "orbit_slow" }
+      }
+    },
+    {
+      "label": "Overshoot and bounce with big eta",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// learning rate overshoot",
+          "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+          "sliders": [{ "label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.2, "fmt": ".2f" }],
+          "readouts": [{ "label_latex": "f(x)", "signal": "loss", "fmt": ".2f", "warn_when": "overshot > 0.5" }],
+          "status": [{ "when": "overshot > 0.5", "text": "eta too large -> bounces higher", "tone": "bad" }, { "when": "overshot <= 0.5", "text": "stepping down", "tone": "ok" }]
+        },
+        "sim": { "type": "sim3d", "template": "loss_surface_ball", "params": { "eta": 0.98, "x0": 2.1, "y0": 1.4, "steps": 6 }, "camera": "pull_back_on_event:overshoot", "sync": { "overshoot": "overshoots" } }
+      }
+    }
+  ]
+}

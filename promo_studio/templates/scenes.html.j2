@@ -494,5 +494,5 @@
   {% else %}
     {{ sim3d_js(s) }}
   {% endif %}
-  tl.fromTo("#{{ s.id }} .split-card-slot", { opacity: 0, y: -32 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.08) }});
+  tl.fromTo("#{{ s.id }} .split-card-slot", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.08) }});
 {%- endmacro %}

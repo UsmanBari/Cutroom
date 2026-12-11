@@ -404,7 +404,7 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
           }
         }
         const sig = window.__learnSignals[sid];
-        if (sig && sig._box && band.subject && sig.fallen === 0) {
+        if (sig && sig._box && band.subject && !sig.fallen && !sig.broken) {
           const b = sig._box;
           if (b.minY < band.subject[0] - 8 || b.maxY > band.subject[1] + 8) {
             violations.push(`${sid} t=${row.t} 3D box [${Math.round(b.minY)},${Math.round(b.maxY)}] outside subject band ${band.subject}`);
@@ -438,6 +438,7 @@ h2, .tag, .label, .sub, .pain .t, .features .fx { text-wrap: balance; }
       await Promise.all(window.__learnInit.map((fn) => fn()));
     }
     tl.seek(0);
+    window.__tl = tl;
     window.__ready = true;
   })();
 </script>
