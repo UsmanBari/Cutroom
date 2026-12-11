@@ -1,0 +1,197 @@
+{
+ "topic": "What is an eigenvector?",
+ "notes_chars": 105,
+ "ok": true,
+ "problems": [],
+ "katex_checks": [
+  {
+   "where": "scene 1 caption_latex[three]",
+   "latex": "\\det(A) = 3",
+   "ok": true
+  },
+  {
+   "where": "scene 2 caption_latex[lambda]",
+   "latex": "\\lambda",
+   "ok": true
+  },
+  {
+   "where": "scene 3 caption_latex[sigma]",
+   "latex": "\\sigma",
+   "ok": true
+  },
+  {
+   "where": "scene 4 caption_latex[lambda]",
+   "latex": "\\lambda",
+   "ok": true
+  },
+  {
+   "where": "scene 5 text inline math",
+   "latex": "\\lambda",
+   "ok": true
+  },
+  {
+   "where": "scene 5 sub inline math",
+   "latex": "\\det(A - \\lambda I) = 0",
+   "ok": true
+  },
+  {
+   "where": "scene 5 highlight inline math",
+   "latex": "\\lambda",
+   "ok": true
+  }
+ ],
+ "sympy_checks": [],
+ "precompute_traces": [
+  {
+   "scene": 1,
+   "template": "linear_transform",
+   "kind": "math2d",
+   "summary": {
+    "det": 3.0
+   }
+  },
+  {
+   "scene": 2,
+   "template": "eigenvectors",
+   "kind": "math2d",
+   "summary": {
+    "eigenvalues": [
+     3.0,
+     1.0
+    ],
+    "eigenvectors": [
+     [
+      0.707107,
+      0.707107
+     ],
+     [
+      -0.707107,
+      0.707107
+     ]
+    ]
+   }
+  },
+  {
+   "scene": 3,
+   "template": "circle_to_ellipse",
+   "kind": "math2d",
+   "summary": {
+    "singular_values": [
+     2.287379,
+     1.066723
+    ]
+   }
+  },
+  {
+   "scene": 4,
+   "template": "eigenvectors",
+   "kind": "math2d",
+   "summary": {
+    "eigenvalues": [
+     3.0,
+     1.0
+    ],
+    "eigenvectors": [
+     [
+      0.707107,
+      0.707107
+     ],
+     [
+      -0.707107,
+      0.707107
+     ]
+    ]
+   }
+  }
+ ],
+ "number_trace": [
+  {
+   "where": "scene_5.on_screen",
+   "raw": "0",
+   "canon": "0",
+   "text": "$\\det(A - \\lambda I) = 0$ reveals every invariant axis.",
+   "status": "traced",
+   "source": "source:topic/notes"
+  }
+ ],
+ "text_only_runtime_pct": 11.6,
+ "estimated_runtime_s": 40.74,
+ "level": "intermediate",
+ "duration": 40.0,
+ "format": "portrait",
+ "provider": "gemini",
+ "model": "gemini-flash-lite-latest",
+ "rounds_used": 2,
+ "round_history": [
+  {
+   "round": 1,
+   "ok": false,
+   "problems": [
+    "Estimated video length is 27.3s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~36 more spoken words across visual scenes."
+   ]
+  },
+  {
+   "round": 2,
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "critic_verdicts": [
+  {
+   "round": 2,
+   "ok": true,
+   "problems": [],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  }
+ ],
+ "band_audit": {
+  "ok": true,
+  "violations": [],
+  "samples": [
+   {
+    "t": 4.14,
+    "active": [
+     "s0"
+    ]
+   },
+   {
+    "t": 12.41,
+    "active": [
+     "s1"
+    ]
+   },
+   {
+    "t": 20.68,
+    "active": [
+     "s2"
+    ]
+   },
+   {
+    "t": 28.95,
+    "active": [
+     "s3"
+    ]
+   },
+   {
+    "t": 37.22,
+    "active": [
+     "s4"
+    ]
+   }
+  ]
+ },
+ "frame_audit": {
+  "ok": true,
+  "sampled": 82,
+  "blank_frames": []
+ },
+ "requested_duration": 40.0,
+ "actual_duration": 41.37,
+ "built_total": 41.36,
+ "planner_model": "gemini/gemini-flash-lite-latest"
+}

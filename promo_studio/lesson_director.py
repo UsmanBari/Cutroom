@@ -145,10 +145,13 @@ def verify_lesson_storyboard(
     *,
     allow_custom: bool = False,
     run_precompute: bool = True,
+    check_duration: bool = False,
 ) -> tuple[list[str], dict[str, Any]]:
-    """Run deterministic KaTeX, SymPy, Node-precompute template truth, numeric trace & layout checks."""
+    """Run deterministic KaTeX, SymPy, Node-precompute template truth, numeric trace, duration & anti-repeat checks."""
     problems: list[str] = []
     provenance: dict[str, str] = {}
+    prev_sims: dict[str, list[dict[str, Any]]] = {}
+    prev_maths: dict[str, list[dict[str, Any]]] = {}
 
     # 1. Source provenance numbers
     for n in director._NUM.findall(topic + "\n" + notes):
@@ -318,6 +321,28 @@ def verify_lesson_storyboard(
                             problems.append(
                                 f"Scene {idx} claims 'queen', but real cosine search returned '{actual_nearest}'."
                             )
+
+                # Anti-duplicate template rule: if the same sim3d template is reused, it MUST show a new regime, outcome, or camera angle.
+                outcome_sig = tuple(
+                    1 if float((sigs.get(k) or {}).get("max", 0)) >= 0.5 else 0
+                    for k in ("fallen", "overshot", "broken")
+                ) if run_precompute else ()
+                cam = sim_sc.camera or ""
+                cur_entry = {"scene": idx, "params": cleaned, "camera": cam, "outcome": outcome_sig}
+                for prior in prev_sims.get(sim_sc.template, []):
+                    same_params = prior["params"] == cleaned
+                    same_outcome = bool(outcome_sig) and prior["outcome"] == outcome_sig
+                    if same_params and prior["camera"] == cam:
+                        problems.append(
+                            f"Scene {idx} duplicates '{sim_sc.template}' from scene {prior['scene']} with identical params and camera. "
+                            "Vary the parameters (e.g. a stable contrast like d_max=0.14 or safe eta=0.28) and camera angle."
+                        )
+                    elif sim_sc.template in ("tower_com", "loss_surface_ball", "bridge_load") and same_outcome and prior["camera"] == cam:
+                        problems.append(
+                            f"Scene {idx} repeats '{sim_sc.template}' with the exact same outcome ({outcome_sig}) and camera as scene {prior['scene']}. "
+                            "Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
+                        )
+                prev_sims.setdefault(sim_sc.template, []).append(cur_entry)
             except Exception as exc:
                 problems.append(f"Scene {idx} template check/precompute failed: {exc}")
 
@@ -329,6 +354,13 @@ def verify_lesson_storyboard(
                 summary = learn_manim.compute_template_summary(sc.template, cleaned_m)
                 _collect_numbers_recursive(summary, f"numpy:{sc.template}", provenance)
                 precompute_traces.append({"scene": idx, "template": sc.template, "kind": "math2d", "summary": summary})
+                for prior_m in prev_maths.get(sc.template, []):
+                    if prior_m["params"] == cleaned_m:
+                        problems.append(
+                            f"Scene {idx} repeats math2d '{sc.template}' with identical params as scene {prior_m['scene']}; "
+                            "use a different matrix/example (e.g. [[3, 1], [0, 2]]) or a different math2d template."
+                        )
+                prev_maths.setdefault(sc.template, []).append({"scene": idx, "params": cleaned_m})
                 if sc.template == "equation_morph":
                     for st in cleaned_m.get("steps", []):
                         _chk_katex(f"scene {idx} equation_morph", st)
@@ -338,7 +370,24 @@ def verify_lesson_storyboard(
             except Exception as exc:
                 problems.append(f"Scene {idx} math2d error: {exc}")
 
-    # 3. Director deterministic checks (using grounded numbers from provenance so valid params/signals/numpy pass)
+    # 3. Tight +/-15% duration check when planning to an explicit --duration target
+    est_total_runtime = round(sum(est_durs), 2)
+    if check_duration and target_duration >= 20.0:
+        lo_dur = round(target_duration * 0.85, 1)
+        hi_dur = round(target_duration * 1.15, 1)
+        if est_total_runtime < lo_dur:
+            need_s = target_duration - est_total_runtime
+            need_w = max(12, round(need_s * 2.8))
+            problems.append(
+                f"Estimated video length is {est_total_runtime:.1f}s vs {target_duration:.0f}s target (must be {lo_dur:.1f}s-{hi_dur:.1f}s, +/-15%). "
+                f"Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~{need_w} more spoken words across visual scenes."
+            )
+        elif est_total_runtime > hi_dur:
+            problems.append(
+                f"Estimated video length is {est_total_runtime:.1f}s vs {target_duration:.0f}s target (must be <= {hi_dur:.1f}s). Trim redundant words."
+            )
+
+    # 4. Director deterministic checks (using grounded numbers from provenance so valid params/signals/numpy pass)
     grounded_source = "\n".join([topic, notes, "Grounded computed values: " + " ".join(sorted(provenance.keys()))])
     dir_probs = director.check(
         sb, brand, grounded_source, target_duration,
@@ -391,7 +440,17 @@ def verify_lesson_storyboard(
         "number_trace": number_trace,
         "text_only_runtime_pct": round(text_only_pct * 100.0, 1),
     }
-    return uniq_problems, log_payload
+    return uniq_problems, {
+        **log_payload,
+        "estimated_runtime_s": est_total_runtime,
+    }
+
+
+def _lesson_word_budget(duration: float) -> tuple[int, int]:
+    words_per_sec = 2.85
+    min_words = max(48, int(duration * words_per_sec * 0.86))
+    max_words = max(min_words + 18, int(duration * words_per_sec * 1.10))
+    return min_words, max_words
 
 
 def _lesson_system(
@@ -404,9 +463,7 @@ def _lesson_system(
 ) -> str:
     lvl = level if level in LEVEL_GUIDANCE else "beginner"
     inten = styles.get_intensity(intensity)
-    words_per_sec = 2.6
-    min_words = max(45, int(duration * words_per_sec * 0.68))
-    max_words = max(min_words + 20, int(duration * words_per_sec * 1.12))
+    min_words, max_words = _lesson_word_budget(duration)
     tmpl = (PROMPTS / "lesson_director.md").read_text(encoding="utf-8")
     return _fill(
         tmpl,
@@ -435,12 +492,12 @@ def generate_lesson(
     fmt: str = "portrait",
     intensity: str = "cinematic",
     voice: str = "",
-    rounds: int = 3,
+    rounds: int = 5,
     critic: bool = True,
     log=print,
     llm_config=None,
 ) -> tuple[Storyboard, dict[str, Any]]:
-    """Plan a verified Lesson storyboard from topic + optional notes, up to 3 fix rounds."""
+    """Plan a verified Lesson storyboard from topic + optional notes, up to 5 fix rounds."""
     if not topic or not topic.strip():
         raise ValueError("Lesson topic cannot be empty.")
     brand = brand or Brand(name="Cutroom Learn", theme="dark")
@@ -450,11 +507,14 @@ def generate_lesson(
     allow_custom = "custom" in (topic + " " + notes).lower()
 
     system = _lesson_system(topic, notes, lvl, duration, fmt, inten.id)
+    min_words, max_words = _lesson_word_budget(duration)
+    n_scenes_hint = "4 to 5" if duration >= 32 else "3 to 4"
     notes_block = notes.strip() or "(none provided; ground every claim in verified math and chosen template params)"
     user = (
         f"TOPIC: {topic.strip()}\n"
         f"LEVEL: {lvl}\n"
-        f"TARGET DURATION: {int(duration)}s ({fmt})\n"
+        f"TARGET DURATION: {int(duration)}s ({fmt}) — plan {n_scenes_hint} scenes totaling {min_words}-{max_words} spoken words.\n"
+        "IMPORTANT: Never repeat the exact same failure outcome with the same camera; change parameters (e.g. safe vs unstable) AND set distinct `camera` values (e.g. `pull_back_on_event:release`, `orbit_slow`, `edge_closeup`).\n"
         f"TEACHING NOTES:\n<<<\n{notes_block}\n>>>\n\n"
         "Plan the storyboard JSON."
     )
@@ -484,7 +544,7 @@ def generate_lesson(
             sb.captions = "learn"
 
         problems, audit_log = verify_lesson_storyboard(
-            sb, topic, notes, brand, duration, allow_custom=allow_custom, run_precompute=True,
+            sb, topic, notes, brand, duration, allow_custom=allow_custom, run_precompute=True, check_duration=True,
         )
 
         if critic and not problems:

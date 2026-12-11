@@ -1,0 +1,166 @@
+{
+  "title": "What is an eigenvector?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "voice": "",
+  "speed": 1.05,
+  "captions": "learn",
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": [
+    "TRANSFORM",
+    "INVARIANT",
+    "SVD",
+    "DETERMINANT",
+    "TAKEAWAY"
+  ],
+  "scenes": [
+    {
+      "narration": "Matrix A warps the coordinate plane, tilting basis vectors while scaling spatial area by its determinant, three.",
+      "min_duration": 8.5,
+      "transition": "cut",
+      "chapter": "warping space",
+      "caption_latex": {
+        "three": "\\det(A) = 3"
+      },
+      "hook_text": "Which vectors refuse to rotate?",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "math2d",
+      "template": "linear_transform",
+      "params": {
+        "matrix": [
+          [
+            2,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "show_determinant": true,
+        "grid_range": 4
+      },
+      "sync": {
+        "transform_start": "warps",
+        "show_det": "three"
+      },
+      "duration_hint": 8.5
+    },
+    {
+      "narration": "Most vectors skew sideways, but specific eigenvectors stay locked on their span lines, scaling purely by lambda equals three and one.",
+      "min_duration": 9.0,
+      "transition": "fade",
+      "chapter": "invariant axes",
+      "caption_latex": {
+        "lambda": "\\lambda"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "math2d",
+      "template": "eigenvectors",
+      "params": {
+        "matrix": [
+          [
+            2,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "show_grid": true,
+        "show_derivation": false
+      },
+      "sync": {
+        "transform_start": "stretch",
+        "show_values": "three"
+      },
+      "duration_hint": 9.0
+    },
+    {
+      "narration": "We can also map the unit circle under the exact same matrix to reveal orthogonal singular-value semi-axes sigma one and two.",
+      "min_duration": 9.0,
+      "transition": "fade",
+      "chapter": "circle to ellipse",
+      "caption_latex": {
+        "sigma": "\\sigma"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "math2d",
+      "template": "circle_to_ellipse",
+      "params": {
+        "matrix": [
+          [
+            2.0,
+            0.8
+          ],
+          [
+            0.2,
+            1.3
+          ]
+        ],
+        "show_svd": true
+      },
+      "sync": {
+        "transform_start": "map",
+        "show_axes": "sigma"
+      },
+      "duration_hint": 9.0
+    },
+    {
+      "narration": "To solve for them algebraically, we set A minus lambda I times v to zero, requiring the determinant of A minus lambda I to equal zero.",
+      "min_duration": 9.5,
+      "transition": "fade",
+      "chapter": "zero condition",
+      "caption_latex": {
+        "lambda": "\\lambda"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "math2d",
+      "template": "eigenvectors",
+      "params": {
+        "matrix": [
+          [
+            2,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "show_grid": true,
+        "show_derivation": true
+      },
+      "sync": {
+        "show_derivation": "zero"
+      },
+      "duration_hint": 9.5
+    },
+    {
+      "narration": "Eigenvectors mark the pure scaling axes where matrices act like simple numbers.",
+      "min_duration": 3.4,
+      "transition": "fade",
+      "chapter": "takeaway",
+      "caption_latex": {},
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "statement",
+      "text": "Eigenvectors scale by [$\\lambda$] without rotating.",
+      "highlight": "$\\lambda$",
+      "sub": "$\\det(A - \\lambda I) = 0$ reveals every invariant axis.",
+      "brackets": true
+    }
+  ]
+}

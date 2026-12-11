@@ -60,7 +60,8 @@ try {
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
     ${css}
     html, body { margin: 0; padding: 0; background: transparent; }
-    #box { display: inline-block; padding: 10px 16px; font-size: 54px; line-height: 1.2; white-space: nowrap; }
+    #box { display: inline-block; padding: 2px 4px; font-size: 64px; line-height: 1.02; white-space: nowrap; }
+    .katex { font-size: 1em; }
   </style></head><body><div id="box"></div></body></html>`);
 
   for (const job of jobs) {

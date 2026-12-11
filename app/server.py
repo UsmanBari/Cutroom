@@ -205,7 +205,7 @@ class PlanRequest(BaseModel):
 
 
 class PlanLessonRequest(BaseModel):
-    brand_id: str = "prism"
+    brand_id: str = "gradml"
     topic: str = Field(..., min_length=1)
     notes: str = ""
     level: Literal["beginner", "intermediate"] = "beginner"
@@ -216,7 +216,7 @@ class PlanLessonRequest(BaseModel):
 
 
 class VerifyLessonRequest(BaseModel):
-    brand_id: str = "prism"
+    brand_id: str = "gradml"
     topic: str = ""
     notes: str = ""
     duration: float = 45
@@ -537,9 +537,9 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
         final_check_log = req.check_log
         if req.mode == "lesson":
             brand = Brand.load(brand_folder)
-            est_dur = max(15.0, min(65.0, sum(len(sc.narration.split()) / 2.6 + 0.9 for sc in sb.scenes)))
+            est_dur = sum(lesson_director.estimate_lesson_scene_durations(sb))
             probs, verified_log = lesson_director.verify_lesson_storyboard(
-                sb, req.topic or sb.title, "", brand, est_dur,
+                sb, req.topic or sb.title, "", brand, est_dur, check_duration=False,
             )
             final_check_log = verified_log
             if probs:

@@ -36,9 +36,10 @@ export function updateCameraRig(cam, t, opts = {}) {
   const releaseAt = opts.releaseAt ?? 4.0;
   const rig = opts.rig || "pull_back_on_event:release";
   const calm = !!opts.calm;
+  const isEdge = rig === "edge_closeup" || rig === "side_angle";
   const pull = rig.startsWith("pull_back") ? smoothstep01((t - releaseAt) / 1.5) : 0;
-  const orbitRate = calm ? 0.025 : 0.045;
-  const ang = (opts.baseAngle ?? -0.42) + t * orbitRate;
+  const orbitRate = calm ? 0.025 : (isEdge ? 0.032 : 0.045);
+  const ang = (opts.baseAngle ?? (isEdge ? 0.36 : -0.42)) + t * orbitRate;
 
   let rad = (opts.radius ?? 16.5) + pull * 0.8;
   let lookY = (opts.lookY ?? 3.4) + pull * 0.2;
@@ -53,13 +54,14 @@ export function updateCameraRig(cam, t, opts = {}) {
     const fill = opts.bandFill ?? 0.68;
     const worldH = subjH / ((bandH * fill) / H);
     const tanHalf = Math.tan(((cam.fov || 40) * Math.PI) / 360);
-    rad = (worldH / (2 * tanHalf)) * (opts.radiusScale ?? 1.0) + pull * (opts.pullRadius ?? 0.8);
+    const edgeScale = isEdge ? 0.86 : 1.0;
+    rad = (worldH / (2 * tanHalf)) * (opts.radiusScale ?? edgeScale) + pull * (opts.pullRadius ?? 0.8);
     const normOffset = bandMid / H - 0.5;
     lookY = subjMidY + normOffset * worldH + pull * 0.15;
     camY = Math.max(opts.minCamY ?? 4.2, lookY + (opts.camElev ?? 0.8) + pull * 0.4);
   }
 
-  const lx = (opts.lookX ?? 0.65) + pull * (opts.pullLookX ?? 1.4);
+  const lx = (opts.lookX ?? (isEdge ? 0.50 : 0.65)) + pull * (opts.pullLookX ?? 1.4);
   cam.position.set(lx + Math.sin(ang) * rad, camY, Math.cos(ang) * rad);
   cam.lookAt(lx, lookY, opts.lookZ ?? 0);
   cam.updateProjectionMatrix();

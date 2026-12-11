@@ -399,7 +399,7 @@ function setMode(nextMode) {
     els.planBtn.textContent = isLesson ? "Plan lesson" : "Plan video";
   }
   if (isLesson) {
-    const preferred = state.brands.some((b) => b.id === "prism") ? "prism" : "kaelybr";
+    const preferred = state.brands.some((b) => b.id === "gradml") ? "gradml" : (state.brands.some((b) => b.id === "prism") ? "prism" : "kaelybr");
     if (state.brandId === "jugnu" && state.brands.some((b) => b.id === preferred)) {
       state.brandId = preferred;
       els.brandSelect.value = preferred;
@@ -883,8 +883,8 @@ function buildLessonLookSeg() {
   if (!els.lessonLookSeg) return;
   els.lessonLookSeg.replaceChildren();
   const order = [
-    { id: "prism", label: "Prism Daylight" },
     { id: "gradml", label: "Graduate-ML Dark" },
+    { id: "prism", label: "Prism Daylight" },
     { id: "aurora", label: "Aurora Pop" },
     { id: "sunset", label: "Solar Studio" },
     { id: "jugnu", label: "Clean Blue" },
