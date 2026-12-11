@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from promo_studio import composer, director, llm, styles
+from promo_studio import composer, director, lesson_director, llm, styles
 from promo_studio.schema import SIZES, Brand, Storyboard
 
 STAGE_LABELS = {
@@ -249,6 +249,73 @@ class JobManager:
             secret=secret,
             style=style_profile.id,
             style_label=style_profile.label,
+            intensity=inten.id,
+            intensity_label=inten.label,
+            llm_provider=used_provider,
+            llm_model=used_model,
+        )
+
+    def enqueue_plan_lesson(
+        self,
+        brand_id: str,
+        topic: str,
+        notes: str = "",
+        level: str = "beginner",
+        duration: float = 45.0,
+        fmt: str = "portrait",
+        voice_id: str = "",
+        llm_config: llm.LLMConfig | None = None,
+        intensity: str = "cinematic",
+    ) -> dict[str, Any]:
+        inten = styles.get_intensity(intensity)
+        secret = llm_config.api_key if llm_config else ""
+        try:
+            resolved = llm.resolve_config(llm_config)
+            used_provider, used_model = resolved.provider, resolved.model
+        except llm.LLMError:
+            used_provider = (llm_config.provider if llm_config else "") or (llm.provider_name() or "")
+            used_model = (llm_config.model if llm_config else "") or ""
+
+        def task(job_id: str) -> None:
+            self._update(job_id, state="planning", progress=0.15, stage_label="Planning lesson")
+            brand = Brand.load(self.brands_dir / brand_id)
+
+            def on_log(msg: str) -> None:
+                self._append_log(job_id, msg, secret=secret)
+                if "critic" in msg:
+                    self._update(job_id, progress=0.75, stage_label="Auditing accuracy & teaching")
+                elif "fixing" in msg:
+                    self._update(job_id, progress=0.55, stage_label="Refining lesson storyboard")
+
+            sb, check_log = lesson_director.generate_lesson(
+                topic.strip(),
+                notes=notes.strip(),
+                level=level,
+                brand=brand,
+                duration=duration,
+                fmt=fmt,
+                intensity=inten.id,
+                voice=voice_id,
+                log=on_log,
+                llm_config=llm_config,
+            )
+            self._update(
+                job_id,
+                state="done",
+                progress=1.0,
+                storyboard=json.loads(sb.model_dump_json()),
+                check_log=check_log,
+            )
+
+        return self._enqueue(
+            "plan_lesson",
+            task,
+            secret=secret,
+            mode="lesson",
+            topic=topic.strip(),
+            level=level,
+            style="clear",
+            style_label="Clear",
             intensity=inten.id,
             intensity_label=inten.label,
             llm_provider=used_provider,

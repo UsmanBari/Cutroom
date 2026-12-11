@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import composer, director, llm, styles
+from . import composer, director, lesson_director, llm, styles
 from .schema import SIZES, Brand, Storyboard
 
 
@@ -41,6 +41,46 @@ def run(args) -> int:
         W, H = SIZES["portrait"]
         sheet = composer.contact_sheet(mp4, built.timeline, out / "portrait_frames.png", W, H)
         print(f"[done] {mp4}  ({built.total:.1f}s video, rendered in {time.time() - t_start:.1f}s)")
+        print(f"[done] review frames -> {sheet}")
+        return 0
+
+    if args.cmd == "make-lesson":
+        brand_path = args.brand or "brands/kaelybr"
+        brand = Brand.load(brand_path)
+        notes_text = _read_content(args.notes) if args.notes else ""
+        fmt = args.format or "portrait"
+        inten_id = args.intensity or "cinematic"
+        sb, check_log = lesson_director.generate_lesson(
+            args.topic,
+            notes=notes_text,
+            level=args.level,
+            brand=brand,
+            duration=args.duration,
+            fmt=fmt,
+            intensity=inten_id,
+            rounds=args.rounds,
+            critic=not args.no_critic,
+        )
+        if args.fps:
+            sb.fps = args.fps
+        sb.save(out / "storyboard.json")
+        print(f"[lesson] storyboard -> {out / 'storyboard.json'}")
+        fps = composer.resolve_fps(sb, sb.intensity, args.fps)
+        built = composer.build(
+            sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone,
+            style=sb.style, intensity=sb.intensity, fps=fps, quality=args.quality,
+        )
+        band_res = None
+        if composer.find_headless_chrome():
+            band_res = composer.check_learn_bands(built)
+            check_log["band_audit"] = band_res
+            print(f"[lesson] learn bands ok={band_res.get('ok')} violations={len(band_res.get('violations', []))}")
+        (out / "check_log.json").write_text(json.dumps(check_log, indent=1), encoding="utf-8")
+        mp4 = composer.render(built, out / f"{sb.format}.mp4", quality=args.quality)
+        W, H = SIZES[sb.format]
+        sheet = composer.contact_sheet(mp4, built.timeline, out / f"{sb.format}_frames.png", W, H)
+        print(f"[done] {mp4}  ({built.total:.1f}s video, built in {time.time() - t_start:.0f}s)")
+        print(f"[done] check log -> {out / 'check_log.json'}")
         print(f"[done] review frames -> {sheet}")
         return 0
 
@@ -89,9 +129,13 @@ def run(args) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="promo_studio", description="Content in -> marketing short out.")
-    ap.add_argument("cmd", choices=["make", "plan", "render", "learn-test"])
+    ap.add_argument("cmd", choices=["make", "plan", "render", "learn-test", "make-lesson"])
     ap.add_argument("--brand", help="brand folder (brand.json, logo, screens/)")
     ap.add_argument("--template", default="tower_com", help="learn 3D template id for learn-test")
+    ap.add_argument("--topic", help="lesson topic for make-lesson")
+    ap.add_argument("--notes", help="optional lesson notes text or file path for make-lesson")
+    ap.add_argument("--level", default="beginner", choices=["beginner", "intermediate"],
+                    help="lesson audience level for make-lesson")
     ap.add_argument("--content", help="text or a file with the product content")
     ap.add_argument("--storyboard", help="skip the director and render this storyboard JSON")
     ap.add_argument("--duration", type=float, default=35)
@@ -118,6 +162,8 @@ def main(argv=None) -> int:
         ap.error("make/plan need --content (or --storyboard)")
     if args.cmd == "render" and not args.storyboard:
         ap.error("render needs --storyboard")
+    if args.cmd == "make-lesson" and not args.topic:
+        ap.error("make-lesson needs --topic")
     return run(args)
 
 

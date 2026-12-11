@@ -1,0 +1,116 @@
+{
+  "title": "What is an eigenvector?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": null,
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": [
+    "HOOK",
+    "EIGENVECTORS",
+    "AXIS LOCK",
+    "COLLAPSE",
+    "SUMMARY"
+  ],
+  "scenes": [
+    {
+      "narration": "When a matrix warps coordinate space, do any vectors refuse to rotate?",
+      "min_duration": 3.5,
+      "transition": "cut",
+      "chapter": "rotation test",
+      "caption_latex": {},
+      "type": "hook",
+      "lines": [
+        "Which vectors",
+        "never rotate?"
+      ],
+      "emphasis": [
+        "never rotate"
+      ]
+    },
+    {
+      "narration": "Most vectors swing off course as the grid warps, but eigenvectors stay on their span lines, scaled by three and one.",
+      "min_duration": 10.0,
+      "transition": "whip",
+      "chapter": "invariant lines",
+      "caption_latex": {
+        "eigenvectors": "A v = \\lambda v",
+        "three": "\\lambda_1 = 3",
+        "one": "\\lambda_2 = 1"
+      },
+      "type": "math2d",
+      "template": "eigenvectors",
+      "params": {
+        "matrix": [
+          [
+            2,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "show_grid": true
+      },
+      "sync": {
+        "transform_start": "warps",
+        "show_values": "three"
+      },
+      "duration_hint": 0.0
+    },
+    {
+      "narration": "Along these special axes, matrix multiplication acts as simple scalar stretching.",
+      "min_duration": 3.5,
+      "transition": "cut",
+      "chapter": "directional lock",
+      "caption_latex": {},
+      "type": "kinetic",
+      "text": "NO ROTATION",
+      "effect": "reveal",
+      "sub": "pure directional invariance"
+    },
+    {
+      "narration": "Matrix A scales vector v by lambda. To squash non-zero vectors to zero, the transform collapses space to zero area, forcing a zero determinant.",
+      "min_duration": 8.5,
+      "transition": "fade",
+      "chapter": "characteristic equation",
+      "caption_latex": {
+        "lambda": "\\lambda",
+        "determinant": "\\det(A - \\lambda I) = 0"
+      },
+      "type": "math2d",
+      "template": "equation_morph",
+      "params": {
+        "title": "CHARACTERISTIC EQUATION",
+        "steps": [
+          "A v = \\lambda v",
+          "(A - \\lambda I) v = 0",
+          "\\det(A - \\lambda I) = 0"
+        ]
+      },
+      "sync": {
+        "step_1": "scales",
+        "step_2": "collapses",
+        "step_3": "determinant"
+      },
+      "duration_hint": 0.0
+    },
+    {
+      "narration": "Eigenvectors isolate the exact directions where a complex linear transform becomes elementary scaling.",
+      "min_duration": 4.5,
+      "transition": "fade",
+      "chapter": "takeaway",
+      "caption_latex": {},
+      "type": "statement",
+      "text": "Scale without [rotation]",
+      "highlight": "rotation",
+      "sub": "A v = lambda v -> direction stays fixed",
+      "brackets": true
+    }
+  ]
+}

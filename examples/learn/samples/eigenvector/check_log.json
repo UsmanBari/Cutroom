@@ -1,0 +1,222 @@
+{
+ "topic": "What is an eigenvector?",
+ "notes_chars": 0,
+ "ok": true,
+ "problems": [],
+ "katex_checks": [
+  {
+   "where": "scene 2 caption_latex[eigenvectors]",
+   "latex": "A v = \\lambda v",
+   "ok": true
+  },
+  {
+   "where": "scene 2 caption_latex[three]",
+   "latex": "\\lambda_1 = 3",
+   "ok": true
+  },
+  {
+   "where": "scene 2 caption_latex[one]",
+   "latex": "\\lambda_2 = 1",
+   "ok": true
+  },
+  {
+   "where": "scene 4 caption_latex[lambda]",
+   "latex": "\\lambda",
+   "ok": true
+  },
+  {
+   "where": "scene 4 caption_latex[determinant]",
+   "latex": "\\det(A - \\lambda I) = 0",
+   "ok": true
+  },
+  {
+   "where": "scene 4 equation_morph",
+   "latex": "A v = \\lambda v",
+   "ok": true
+  },
+  {
+   "where": "scene 4 equation_morph",
+   "latex": "(A - \\lambda I) v = 0",
+   "ok": true
+  },
+  {
+   "where": "scene 4 equation_morph",
+   "latex": "\\det(A - \\lambda I) = 0",
+   "ok": true
+  }
+ ],
+ "sympy_checks": [
+  {
+   "step": "A v = \\lambda v",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 4 equation_morph"
+  },
+  {
+   "step": "(A - \\lambda I) v = 0",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 4 equation_morph"
+  },
+  {
+   "step": "\\det(A - \\lambda I) = 0",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 4 equation_morph"
+  }
+ ],
+ "precompute_traces": [
+  {
+   "scene": 2,
+   "template": "eigenvectors",
+   "kind": "math2d",
+   "summary": {
+    "eigenvalues": [
+     3.0,
+     1.0
+    ],
+    "eigenvectors": [
+     [
+      0.707107,
+      0.707107
+     ],
+     [
+      -0.707107,
+      0.707107
+     ]
+    ]
+   }
+  },
+  {
+   "scene": 4,
+   "template": "equation_morph",
+   "kind": "math2d",
+   "summary": {
+    "steps_count": 3,
+    "sympy_checks": [
+     {
+      "step": "A v = \\lambda v",
+      "checked": false,
+      "ok": null,
+      "note": "unchecked (symbolic/matrix notation)"
+     },
+     {
+      "step": "(A - \\lambda I) v = 0",
+      "checked": false,
+      "ok": null,
+      "note": "unchecked (symbolic/matrix notation)"
+     },
+     {
+      "step": "\\det(A - \\lambda I) = 0",
+      "checked": false,
+      "ok": null,
+      "note": "unchecked (symbolic/matrix notation)"
+     }
+    ]
+   }
+  }
+ ],
+ "number_trace": [],
+ "level": "intermediate",
+ "duration": 38.0,
+ "format": "portrait",
+ "provider": "gemini",
+ "model": "gemini-flash-latest",
+ "rounds_used": 3,
+ "round_history": [
+  {
+   "round": 1,
+   "ok": false,
+   "problems": [
+    "Number \"01\" in scene 1 (hook) \"01 // rotation test\" is not in the source content.",
+    "Number \"02\" in scene 2 (math2d) \"02 // linear transform\" is not in the source content.",
+    "Number \"03\" in scene 3 (math2d) \"03 // invariant lines\" is not in the source content.",
+    "Number \"04\" in scene 4 (math2d) \"04 // the equation\" is not in the source content.",
+    "Number \"05\" in scene 5 (statement) \"05 // takeaway\" is not in the source content.",
+    "Two 'math2d' scenes in a row; vary the rhythm.",
+    "Untraced number '01' in scene_1.on_screen (\"01 // rotation test\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
+    "Untraced number '02' in scene_2.on_screen (\"02 // linear transform\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
+    "Untraced number '03' in scene_3.on_screen (\"03 // invariant lines\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
+    "Untraced number '04' in scene_4.on_screen (\"04 // the equation\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
+    "Untraced number '05' in scene_5.on_screen (\"05 // takeaway\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy."
+   ]
+  },
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 4 introduces the technical term 'determinant' without any intuitive plain-English definition (e.g. explaining that (A - \u03bbI) must collapse/squash space to zero area so a non-zero vector can land on zero)."
+   ]
+  },
+  {
+   "round": 3,
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "critic_verdicts": [
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 4 introduces the technical term 'determinant' without any intuitive plain-English definition (e.g. explaining that (A - \u03bbI) must collapse/squash space to zero area so a non-zero vector can land on zero)."
+   ],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "issue",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  },
+  {
+   "round": 3,
+   "ok": true,
+   "problems": [],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  }
+ ],
+ "band_audit": {
+  "ok": true,
+  "violations": [],
+  "samples": [
+   {
+    "t": 3.68,
+    "active": [
+     "s0"
+    ]
+   },
+   {
+    "t": 11.05,
+    "active": [
+     "s1"
+    ]
+   },
+   {
+    "t": 18.42,
+    "active": [
+     "s2"
+    ]
+   },
+   {
+    "t": 25.79,
+    "active": [
+     "s3"
+    ]
+   },
+   {
+    "t": 33.16,
+    "active": [
+     "s4"
+    ]
+   }
+  ]
+ }
+}

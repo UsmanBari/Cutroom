@@ -163,11 +163,11 @@ class GradientDescent2dScene(LearnMathScene):
             seg = Line(c0, c1, color=PALETTE["i_hat"], stroke_width=3.6)
             next_tex = self.make_tex(_step_latex(p1, lr), color=PALETTE["accent"], target_h=0.48, max_w=band.width * 0.92, display=False)
             next_tex.move_to(step_tex.get_center())
+            self.remove(cur_step_mob)
+            self.add(next_tex)
             self.play_timed(
                 Create(seg),
                 ball.animate.move_to(c1),
-                FadeOut(cur_step_mob, run_time=step_dt * 0.35),
-                FadeIn(next_tex, run_time=step_dt * 0.35),
                 run_time=step_dt,
             )
             trail.add(seg)

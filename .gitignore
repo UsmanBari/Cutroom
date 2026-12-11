@@ -11,3 +11,6 @@ __pycache__/
 *.pyc
 .env
 learn_pack/
+examples/learn/samples/*/project/
+examples/learn/samples/*/timeline.json
+examples/**/.cache/

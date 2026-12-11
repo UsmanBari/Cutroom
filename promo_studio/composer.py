@@ -594,10 +594,19 @@ def _statement_layout(sc, content_w: float, avail_h: float, u: float) -> dict:
     fs = fit_font([sc.text], 112 * u, content_w * 0.92, avail_h * 0.62, lh=1.18, min_fs=40)
     pre, mid, post = sc.text, "", ""
     if sc.highlight:
+        hl_clean = sc.highlight.strip("[] ")
         idx = sc.text.lower().find(sc.highlight.lower())
+        if idx < 0 and hl_clean:
+            idx = sc.text.lower().find(hl_clean.lower())
+            target_len = len(hl_clean)
+        else:
+            target_len = len(sc.highlight)
         if idx >= 0:
-            end = idx + len(sc.highlight)
-            pre, mid, post = sc.text[:idx], sc.text[idx:end], sc.text[end:]
+            end = idx + target_len
+            pre, mid, post = sc.text[:idx], sc.text[idx:end].strip("[]"), sc.text[end:]
+            if getattr(sc, "brackets", True) and pre.rstrip().endswith("[") and post.lstrip().startswith("]"):
+                pre = pre.rstrip()[:-1]
+                post = post.lstrip()[1:]
     return {"fs": fs, "st_pre": pre, "st_mid": mid, "st_post": post}
 
 
