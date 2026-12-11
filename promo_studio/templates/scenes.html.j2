@@ -368,3 +368,121 @@
   tl.fromTo("#{{ s.id }} .st-hl", { opacity: 0.4, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.55, ease: "back.out(1.6)" }, {{ '%.3f' % (s.t0 + 0.45) }});
   {% if s.sub %}tl.fromTo("#{{ s.id }} .statement-sub", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, {{ '%.3f' % (s.t0 + 0.65) }});{% endif %}
 {%- endmacro %}
+
+{# ================================================================ LEARN: EQCARD #}
+{% macro _eqcard_box(cid, eq) -%}
+<div class="eq-card" id="{{ cid }}">
+  {% if eq.title %}<div class="eq-title">{{ eq.title }}</div>{% endif %}
+  <div class="eq-formula" id="{{ cid }}_eq"></div>
+  {% for sl in eq.sliders %}
+    <div class="eq-row"><div class="eq-k" id="{{ cid }}_sk{{ loop.index0 }}"></div><div class="eq-track"><div class="eq-fill" data-sl-fill="{{ loop.index0 }}"></div><div class="eq-knob" data-sl-knob="{{ loop.index0 }}"></div></div><div class="eq-v" data-sl-val="{{ loop.index0 }}">0.00</div></div>
+  {% endfor %}
+  {% for rd in eq.readouts %}
+    <div class="eq-row"><div class="eq-k" id="{{ cid }}_rk{{ loop.index0 }}"></div><div class="eq-spacer"></div><div class="eq-v" data-rd-val="{{ loop.index0 }}">0.00</div></div>
+  {% endfor %}
+  {% if eq.status %}<div class="eq-pill tone-{{ eq.status[0].tone }}" data-eq-pill>{{ eq.status[0].text }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro _eqcard_katex_js(cid, eq) -%}
+  (function () {
+    const { katex, runtime } = window.CutroomLearn;
+    const eqCfg = {{ eq|tojson }};
+    const root = document.getElementById({{ cid|tojson }});
+    if (!root) return;
+    katex.render(eqCfg.latex, document.getElementById({{ (cid ~ '_eq')|tojson }}), { displayMode: true, throwOnError: false });
+    (eqCfg.sliders || []).forEach((sl, idx) => {
+      const el = document.getElementById({{ cid|tojson }} + "_sk" + idx);
+      if (el) katex.render(sl.label_latex, el, { throwOnError: false });
+    });
+    (eqCfg.readouts || []).forEach((rd, idx) => {
+      const el = document.getElementById({{ cid|tojson }} + "_rk" + idx);
+      if (el) katex.render(rd.label_latex, el, { throwOnError: false });
+    });
+    if (eqCfg.static_signals && Object.keys(eqCfg.static_signals).length) {
+      runtime.updateEqCard(root, eqCfg.static_signals, eqCfg);
+    }
+  })();
+{%- endmacro %}
+
+{% macro eqcard_html(s) -%}
+{{ open(s, "eq-scene") }}
+  {{ _eqcard_box(s.id + "_card", s.eq_cfg) }}
+</div>
+{%- endmacro %}
+{% macro eqcard_js(s) -%}
+  {{ _eqcard_katex_js(s.id + "_card", s.eq_cfg) }}
+  tl.fromTo("#{{ s.id }}_card", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.08) }});
+{%- endmacro %}
+
+{# ================================================================ LEARN: SIM3D #}
+{% macro sim3d_html(s) -%}
+{{ open(s, "sim3d-scene on-dark") }}
+  <canvas class="sim3d-gl" id="{{ s.id }}_gl"></canvas>
+  <div class="sim3d-vig"></div>
+</div>
+{%- endmacro %}
+{% macro sim3d_js(s, card_id="", eq_cfg=None) -%}
+  window.__learnInit.push(async () => {
+    const { runtime, templates } = window.CutroomLearn;
+    const cfg = {{ s.sim_cfg|tojson }};
+    const tpl = templates[cfg.template];
+    const canvas = document.getElementById("{{ s.id }}_gl");
+    const W = canvas.width = canvas.clientWidth || Number(document.getElementById("root").dataset.width);
+    const H = canvas.height = canvas.clientHeight || Number(document.getElementById("root").dataset.height);
+    const renderer = runtime.createRenderer(canvas, W, H);
+    const ctx = {
+      width: W, height: H, fps: cfg.fps || 30, duration: {{ '%.3f' % s.clipdur }},
+      renderer, cameraRig: cfg.camera, band: cfg.band, calm: !!cfg.calm, checkBand: true,
+    };
+    const state = await tpl.setup(ctx, cfg.params || {});
+    {% if card_id and eq_cfg %}const cardEl = document.getElementById({{ card_id|tojson }}); const eqCfg = {{ eq_cfg|tojson }};{% else %}const cardEl = null, eqCfg = null;{% endif %}
+    const clock = { t: 0 };
+    const startT = {{ '%.3f' % s.t0 }}, clipDur = {{ '%.3f' % s.clipdur }};
+    tl.fromTo(clock, { t: 0 }, { t: clipDur, duration: clipDur, ease: "none", onUpdate() {
+      const localT = Math.max(0, Math.min(clipDur, clock.t));
+      const sig = tpl.frame(localT, ctx, state);
+      window.__learnSignals["{{ s.id }}"] = sig;
+      if (cardEl && eqCfg) runtime.updateEqCard(cardEl, sig, eqCfg);
+    } }, startT);
+    const initSig = tpl.frame(0, ctx, state);
+    window.__learnSignals["{{ s.id }}"] = initSig;
+    if (cardEl && eqCfg) runtime.updateEqCard(cardEl, initSig, eqCfg);
+  });
+{%- endmacro %}
+
+{# ================================================================ LEARN: SPLIT #}
+{% macro split_html(s) -%}
+{{ open(s, "split-scene on-dark") }}
+  <canvas class="sim3d-gl" id="{{ s.id }}_gl"></canvas>
+  <div class="sim3d-vig"></div>
+  <div class="split-card-slot">
+    {% if s.split_card.type == "eqcard" %}
+      {{ _eqcard_box(s.id + "_card", s.split_card.eq_cfg) }}
+    {% elif s.split_card.type == "stat" %}
+      <div class="eq-card" id="{{ s.id }}_card">
+        {% if s.split_card.kicker %}<div class="eq-title">{{ s.split_card.kicker }}</div>{% endif %}
+        <div class="disp" style="font-size: {{ s.split_card.fs }}px; font-weight: 800; color: var(--primary);">{{ s.split_card.prefix }}{{ s.split_card.value }}{{ s.split_card.suffix }}</div>
+        <div style="font-size: calc(var(--u)*34); margin-top: calc(var(--u)*10); color: #E8EEF3;">{{ s.split_card.label }}</div>
+      </div>
+    {% elif s.split_card.type == "ui" %}
+      <div class="ui-stage" id="{{ s.id }}_stage" style="--u: calc(min(100vw, 100vh) / 1080 * {{ s.split_card.scale }})">
+        <div class="ui-grid cols-{{ s.split_card.cols }}">
+          {% for comp in s.split_card.components %}
+            <div class="ui-slot"><div class="ui-card">{{ _ui_comp(comp) }}</div></div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{%- endmacro %}
+{% macro split_js(s) -%}
+  {% if s.split_card.type == "eqcard" %}
+    {{ _eqcard_katex_js(s.id + "_card", s.split_card.eq_cfg) }}
+    {{ sim3d_js(s, s.id + "_card", s.split_card.eq_cfg) }}
+  {% else %}
+    {{ sim3d_js(s) }}
+  {% endif %}
+  tl.fromTo("#{{ s.id }} .split-card-slot", { opacity: 0, y: -32 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.08) }});
+{%- endmacro %}

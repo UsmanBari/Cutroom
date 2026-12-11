@@ -17,6 +17,7 @@ from markupsafe import Markup
 from PIL import Image
 
 from . import audio, learn, manim_scenes, styles, voice
+from .learn import registry as learn_registry
 from .schema import SIZES, Brand, Storyboard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,9 +28,10 @@ MIN_DUR = {
     "hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0,
     "screen": 4.6, "features": 4.6, "chart": 4.8,
     "kinetic": 2.3, "ui": 5.2, "chaos": 4.2, "statement": 3.2,
+    "sim3d": 6.0, "eqcard": 4.2, "split": 6.5,
     "cta": 4.2,
 }
-CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat"}  # ui/chaos are content-dense: no caption pill over them
+CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat", "sim3d", "split"}  # ui/chaos are content-dense: no caption pill over them
 # Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
 # (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
 # "full": for LinkedIn, websites and ads where no app UI covers the frame.
@@ -162,6 +164,28 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     safe = SAFE[safe_zone][fmt]
     u = min(W, H) / 1080
+    has_learn = any(sc.type in ("sim3d", "eqcard", "split") for sc in sb.scenes)
+    learn_band = (
+        learn_registry.LEARN_BANDS["social" if safe_zone == "social" else "full"]
+        if fmt == "portrait"
+        else {
+            "top_card": (round(H * 0.08), round(H * 0.44)),
+            "subject": (round(H * 0.46), round(H * 0.84)),
+            "caption": (round(H * 0.85), round(H * 0.93)),
+            "hud": (round(H * 0.94), round(H * 0.98)),
+            "margin": (safe["l"], safe["r"]),
+        }
+    )
+    learn_tpl_ids: list[str] = []
+    for sc in sb.scenes:
+        if sc.type == "sim3d":
+            learn_tpl_ids.append(sc.template)
+        elif sc.type == "split":
+            learn_tpl_ids.append(sc.sim.template)
+        elif sc.type == "eqcard" and not learn_tpl_ids:
+            learn_tpl_ids.append("_core")
+    learn_bundles = package_learn_assets(learn_tpl_ids, proj, cache, log=log) if learn_tpl_ids else []
+
     hud_enabled = bool(sb.chapter_hud and inten.id != "calm")
     hud_h = round(68 * u) if hud_enabled else 0
     content_w = W - safe["l"] - safe["r"]
@@ -185,7 +209,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         lead = (0.12 if i == 0 else LEAD) * profile.duration_mult
         gap = GAP * profile.duration_mult
         min_d = MIN_DUR[sc.type] * profile.duration_mult
-        dur = max(min_d, sc.min_duration, lead + line.duration + gap)
+        dur_hint = getattr(sc, "duration_hint", 0.0) or (getattr(sc.sim, "duration_hint", 0.0) if sc.type == "split" else 0.0)
+        dur = max(min_d, sc.min_duration, dur_hint, lead + line.duration + gap)
         if sc.type == "cta":
             dur += END_HOLD * profile.duration_mult
         vo_start = t + lead
@@ -244,6 +269,12 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             s.update(_chaos_layout(sc, inten, content_w, avail_h, u))
         elif typ == "statement":
             s.update(_statement_layout(sc, content_w, avail_h, u))
+        elif typ == "sim3d":
+            s.update(_sim3d_layout(sc, learn_band, out_fps, inten))
+        elif typ == "eqcard":
+            s.update(_eqcard_layout(sc, learn_band, content_w, u))
+        elif typ == "split":
+            s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u))
         elif typ == "screen":
             s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], it["dur"] + (0 if last else OVERLAP)))
             s["emph_words"] = []
@@ -271,7 +302,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3), "narration": sc.narration, "transition": eff_trans})
 
     # opaque backgrounds so overlapping clips never show through
-    css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type != "manim")
+    css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type not in ("manim", "sim3d", "split"))
 
     # ------------------------------------------------ whips
     colors = [brand.colors.primary, brand.colors.ink, brand.colors.accent2]
@@ -312,6 +343,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         fonts=fonts, font_display="Display", font_body="Body", font_mono="Mono",
         safe=safe, total=total, style=profile, inten=inten, fps=out_fps,
         hud=hud_data, hud_h=hud_h, particles=particles,
+        has_learn=has_learn, learn_band=learn_band, learn_bundles=learn_bundles,
         scenes_html=Markup("\n".join(str(h) for h in html_parts)), scenes_js=Markup("\n".join(str(j) for j in js_parts)),
         captions_html=Markup(cap_html), captions_js=Markup(cap_js), whips=whips, audio=audio_src,
     )
@@ -492,6 +524,56 @@ def _statement_layout(sc, content_w: float, avail_h: float, u: float) -> dict:
     return {"fs": fs, "st_pre": pre, "st_mid": mid, "st_post": post}
 
 
+def _sim3d_layout(sc, learn_band: dict, fps: int, inten: styles.IntensityProfile, params_override: dict | None = None) -> dict:
+    cleaned = learn_registry.validate_params(sc.template, params_override if params_override is not None else sc.params)
+    manifest = learn_registry.get_template(sc.template)
+    rig = sc.camera or (manifest.get("camera", [""])[0] if manifest.get("camera") else "")
+    return {
+        "sim_template": sc.template,
+        "sim_cfg": {
+            "template": sc.template,
+            "params": cleaned,
+            "camera": rig,
+            "fps": fps,
+            "calm": inten.id == "calm",
+            "band": {
+                "subjectTop": learn_band["subject"][0],
+                "subjectBottom": learn_band["subject"][1],
+            },
+        },
+    }
+
+
+def _eqcard_layout(sc, learn_band: dict, content_w: float, u: float, in_split: bool = False) -> dict:
+    return {
+        "eq_cfg": {
+            "title": sc.title,
+            "latex": sc.latex,
+            "sliders": [x.model_dump() for x in sc.sliders],
+            "readouts": [x.model_dump() for x in sc.readouts],
+            "status": [x.model_dump() for x in sc.status],
+            "static_signals": sc.static_signals,
+        },
+        "in_split": in_split,
+        "card_band": learn_band["top_card"],
+    }
+
+
+def _split_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, learn_band: dict, fps: int, content_w: float, u: float) -> dict:
+    sim_data = _sim3d_layout(sc.sim, learn_band, fps, inten)
+    card = sc.card
+    card_dict = card.model_dump()
+    if card.type == "eqcard":
+        card_dict.update(_eqcard_layout(card, learn_band, content_w, u, in_split=True))
+    elif card.type == "ui":
+        card_dict.update(_ui_layout(card, brand, inten, fmt, content_w, learn_band["top_card"][1] - learn_band["top_card"][0], u))
+        card_dict["scale"] = min(card_dict["scale"], 1.05)
+    elif card.type == "stat":
+        txt = f"{card.prefix}{card.value:.{card.decimals}f}{card.suffix}"
+        card_dict["fs"] = fit_font([txt], 180 * u, content_w, 240 * u)
+    return {**sim_data, "split_card": card_dict, "card_band": learn_band["top_card"]}
+
+
 def _chapter_hud(items: list[dict], sb: Storyboard, inten: styles.IntensityProfile) -> dict | None:
     groups: list[dict] = []
     for i, it in enumerate(items):
@@ -661,6 +743,55 @@ def check(built: Built) -> dict:
         return json.loads(p.stdout[p.stdout.find("{"):])
     except Exception:
         return {"raw": (p.stdout + p.stderr)[-3000:]}
+
+
+def find_headless_chrome() -> str | None:
+    for root_dir in (Path.home() / ".cache" / "hyperframes", Path.home() / ".cache" / "puppeteer"):
+        if root_dir.exists():
+            for name in ("chrome-headless-shell.exe", "chrome.exe", "chrome-headless-shell", "chrome"):
+                hits = list(root_dir.rglob(name))
+                if hits:
+                    return str(hits[0])
+    return shutil.which("chrome") or shutil.which("chromium")
+
+
+def check_learn_bands(built: Built, samples: int = 5) -> dict:
+    """Assert Learn cards, 3D subject projected boxes, captions, and HUD stay strictly inside their bands."""
+    exe = find_headless_chrome()
+    if not exe:
+        return {"ok": True, "skipped": True, "reason": "No headless Chrome found"}
+    script = """
+const pc = require('puppeteer-core'), fs = require('fs'), path = require('path'), http = require('http');
+const [exe, rootDir, durStr, nStr] = process.argv.slice(1);
+(async () => {
+  const root = path.resolve(rootDir);
+  const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.woff2':'font/woff2' };
+  const srv = http.createServer((req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0];
+    const f = path.join(root, cleanUrl === '/' ? 'index.html' : cleanUrl);
+    if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { res.statusCode = 404; res.end(); return; }
+    res.setHeader('Content-Type', mime[path.extname(f)] || 'application/octet-stream');
+    res.end(fs.readFileSync(f));
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const b = await pc.launch({ executablePath: exe, headless: true, args: ['--no-sandbox', '--enable-webgl'] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/?checkBand=1', { waitUntil: 'networkidle0' });
+  await p.waitForFunction(() => window.__ready === true, { timeout: 25000 });
+  const dur = Number(durStr), n = Number(nStr);
+  const res = await p.evaluate((d, k) => window.__auditLearnBands(d, k), dur, n);
+  await b.close(); srv.close();
+  console.log(JSON.stringify(res));
+})();
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, exe, str(built.project.resolve()), str(built.total), str(samples)],
+        capture_output=True, text=True, cwd=ROOT,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Learn band check failed:\n{(proc.stderr or proc.stdout)[-2000:]}")
+    return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
 def _copy_font_family(proj: Path, fam_key: str, fam_name: str, weights=(400, 500, 600, 700, 800)) -> list[dict]:

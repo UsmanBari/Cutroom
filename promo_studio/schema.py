@@ -253,8 +253,60 @@ class CTA(_Scene):
     url: str = ""
 
 
+class Sim3dScene(_Scene):
+    """Parameterised three.js + Rapier 3D experiment scene."""
+    type: Literal["sim3d"] = "sim3d"
+    template: str = Field(..., description="Experiment template id from promo_studio/learn/templates/.")
+    params: dict[str, Union[int, float, str, bool]] = Field(default_factory=dict)
+    camera: str = Field("", description="Allowed camera rig name from the template manifest.")
+    duration_hint: float = Field(0.0, ge=0, description="Preferred seconds for the experiment beat.")
+    sync: dict[str, str] = Field(default_factory=dict, description="Map template event name -> spoken narration word.")
+
+
+class EqSlider(BaseModel):
+    label_latex: str
+    signal: str
+    min: float = 0.0
+    max: float = 1.0
+    fmt: str = ".2f"
+
+
+class EqReadout(BaseModel):
+    label_latex: str
+    signal: str
+    fmt: str = ".2f"
+    warn_when: str = ""
+
+
+class EqStatusRule(BaseModel):
+    when: str
+    text: str
+    tone: Literal["ok", "bad", "warn"] = "ok"
+
+
+class EqCardScene(_Scene):
+    """KaTeX equation card with live sliders and status pills driven by simulation signals."""
+    type: Literal["eqcard"] = "eqcard"
+    title: str = Field("", description="Short micro-label above equation.")
+    latex: str = Field(..., min_length=1, description="KaTeX display equation.")
+    sliders: list[EqSlider] = Field(default_factory=list, max_length=3)
+    readouts: list[EqReadout] = Field(default_factory=list, max_length=3)
+    status: list[EqStatusRule] = Field(default_factory=list, max_length=5)
+    static_signals: dict[str, float] = Field(default_factory=dict, description="Optional fixed signals when standalone.")
+
+
+SplitCard = Annotated[Union[EqCardScene, UIScene, Stat], Field(discriminator="type")]
+
+
+class SplitScene(_Scene):
+    """Graduate-ML split layout: card anchored in upper band, 3D experiment in lower subject band."""
+    type: Literal["split"] = "split"
+    card: SplitCard
+    sim: Sim3dScene
+
+
 Scene = Annotated[
-    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, KineticScene, UIScene, ChaosScene, StatementScene, CTA],
+    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, KineticScene, UIScene, ChaosScene, StatementScene, Sim3dScene, EqCardScene, SplitScene, CTA],
     Field(discriminator="type"),
 ]
 
