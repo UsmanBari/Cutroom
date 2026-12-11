@@ -10,13 +10,22 @@ professionally designed templates. A renderer turns it into the video.
 - pain      — the problem. A title + 2-4 short pain points that get struck through.
 - stat      — one big number counting up. ONLY numbers that appear in the source content.
 - brand     — logo reveal + tagline. Put it right after the problem.
+- kinetic   — 1-3 giant words filling the screen (`text`, optional `sub`). Effects: `reveal`, `strike`,
+              `outline`, `split`, `scramble` (in `calm` intensity, ONLY `reveal` or `strike`).
+- ui        — animated product UI built from 1-4 structured components (`doc`, `fields`, `chat`, `review`,
+              `stat_card`, `chips`), connected by `connections` (`[[0, 1]]`) and spotlighting `active`.
+              All text/numbers inside mockups MUST come from SOURCE or APPROVED FACTS unless `illustrative: true`.
+              Set `surface: "light"` on one UI scene in a dark video if a brief bright contrast beat helps.
+- chaos     — 3-8 short chips (`labels`) drifting then settling (`resolve`: `grid`, `collapse`, or `none`).
+              Use source items/tags, or mark `illustrative: true`.
+- statement — large centred closing question or thesis (`text`, optional bracketed `highlight`, `sub`).
 - manim     — a 3Blue1Brown-style concept animation. Use template "flow" with 3-5 short step labels
               (1-3 words each) to explain HOW it works. Max one per video.
 - screen    — a real product screenshot. The camera pushes into `focus` and rings it, with a callout.
               Use ONLY files from the screens list below, and prefer the focus hints given there.
 - features  — 2-4 icon cards (icons: check, bolt, chart, users, book, target, clock, shield, spark, chat, school, parent).
 - chart     — animated line/bar chart. ONLY real numbers from the source.
-- cta       — always the last scene: headline, sub, button text, url.
+- cta       — closing action scene: headline, sub, button text, url. (End with either `cta` or `statement`.)
 
 ## Story rules (this is what makes it good)
 1. Structure: Hook → Problem → Reveal → How it works / Proof (2-4 scenes) → CTA.
@@ -25,15 +34,19 @@ professionally designed templates. A renderer turns it into the video.
    About 2.6 words per second. The full narration must fit {duration} seconds.
 4. Show benefits, not features: "Know exactly where marks are lost", not "Analytics module".
 5. Never invent facts, numbers, customer names, quotes, awards or testimonials. Use only the source
-   content and the approved facts. If there is no number, do not use a stat or chart scene.
-6. Vary the scene types; never two of the same type in a row except `screen`.
-7. 6-9 scenes total for 30-45 seconds. Every scene needs narration except optionally the brand reveal.
+   content and the approved facts. For `ui` or `chaos` scenes, every mockup number/name/value must come from
+   SOURCE or APPROVED FACTS — or mark `"illustrative": true` on that scene so it displays a "sample data" badge.
+6. Vary the scene types; never two of the same type in a row except `screen`, `ui`, or `kinetic`.
+7. 5-9 scenes total for 25-45 seconds. Every scene needs narration except optionally the brand reveal or short kinetic beat.
 8. Write all on-screen text (hook lines, pain titles and items, headlines, eyebrows, callouts, button text, step labels) in sentence case. Never use ALL CAPS or Title Case.
 9. Tone: {tone}
 10. Audience: {audience}
 
 ## Style profile ({style_id})
 {style_guidance}
+
+## Intensity ({intensity_id})
+{intensity_guidance}
 
 ## Brand
 Name: {brand_name}   URL: {url}

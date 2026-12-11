@@ -43,15 +43,24 @@ def run(args) -> int:
     else:
         source = _read_content(args.content)
         sb = director.generate(source, brand, duration=args.duration, fmt=args.format or "portrait",
-                               style=args.style or styles.DEFAULT_STYLE, rounds=args.rounds, critic=not args.no_critic)
+                               style=args.style or styles.DEFAULT_STYLE, rounds=args.rounds, critic=not args.no_critic,
+                               intensity=args.intensity or styles.DEFAULT_INTENSITY)
     if args.style and args.storyboard:
         sb.style = styles.get_style(args.style).id
+    if args.intensity:
+        sb.intensity = styles.get_intensity(args.intensity).id
+    if args.fps:
+        sb.fps = args.fps
     sb.save(out / "storyboard.json")
     print(f"[plan] storyboard -> {out / 'storyboard.json'}")
     if args.cmd == "plan":
         return 0
 
-    built = composer.build(sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone, style=args.style or sb.style)
+    fps = composer.resolve_fps(sb, sb.intensity, args.fps)
+    if fps == 60:
+        print("[warn] 60 fps: rendering takes roughly twice as long as 30 fps.")
+    built = composer.build(sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone,
+                           style=args.style or sb.style, intensity=sb.intensity, fps=fps)
     if args.check:
         res = composer.check(built)
         (out / "check.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
@@ -78,6 +87,10 @@ def main(argv=None) -> int:
     ap.add_argument("--format", choices=["portrait", "landscape", "square"])
     ap.add_argument("--style", choices=list(styles.STYLES.keys()), default=None,
                     help="copy and visual style (as_written, clear, witty, story)")
+    ap.add_argument("--intensity", choices=list(styles.INTENSITIES.keys()), default=None,
+                    help="motion intensity: calm (toned down), standard (default), cinematic")
+    ap.add_argument("--fps", type=int, choices=[30, 60], default=None,
+                    help="frame rate (default 30; cinematic defaults to 60). 60 fps renders take ~2x longer.")
     ap.add_argument("--out", default="out/run")
     ap.add_argument("--quality", default="looks", choices=["draft", "looks", "delivery"])
     ap.add_argument("--rounds", type=int, default=3)

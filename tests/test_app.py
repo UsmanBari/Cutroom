@@ -93,10 +93,12 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
 
     seen_safe_zones = []
     seen_styles = []
+    seen_intensities = []
 
-    def fake_build(sb, brand, out_dir, log=print, no_voice=False, safe_zone="social", style=None):
+    def fake_build(sb, brand, out_dir, log=print, no_voice=False, safe_zone="social", style=None, intensity=None, fps=None):
         seen_safe_zones.append(safe_zone)
         seen_styles.append(style)
+        seen_intensities.append((intensity, fps))
         log("[voice] fake")
         log("[manim] fake")
         log("[compose] fake")
@@ -124,7 +126,7 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
 
     ok_resp = client.post(
         "/api/render",
-        json={"brand_id": "jugnu", "storyboard": good, "safe_zone": "full", "style": "witty"},
+        json={"brand_id": "jugnu", "storyboard": good, "safe_zone": "full", "style": "witty", "intensity": "cinematic"},
     )
     assert ok_resp.status_code == 200
     job_id = ok_resp.json()["job_id"]
@@ -133,6 +135,7 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     assert job["state"] == "done"
     assert seen_safe_zones == ["full"]
     assert seen_styles == ["witty"]
+    assert seen_intensities == [("cinematic", 60)]
     vid = job["video_id"]
     assert vid
 
@@ -141,11 +144,15 @@ def test_render_validation_422_and_share_page(tmp_path, monkeypatch):
     assert videos[0]["id"] == vid
     assert videos[0]["safe_zone"] == "full"
     assert videos[0]["style"] == "witty"
+    assert videos[0]["intensity"] == "cinematic"
+    assert videos[0]["fps"] == 60
 
     share = client.get(f"/v/{vid}")
     assert share.status_code == 200
     html = share.text
     assert "Style: Witty" in html
+    assert "Intensity: Cinematic" in html
+    assert "60 fps" in html
     assert 'property="og:title"' in html
     assert 'property="og:image"' in html
     assert 'property="og:video"' in html

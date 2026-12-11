@@ -197,8 +197,10 @@ class JobManager:
         voice_id: str = "",
         style: str = styles.DEFAULT_STYLE,
         llm_config: llm.LLMConfig | None = None,
+        intensity: str = styles.DEFAULT_INTENSITY,
     ) -> dict[str, Any]:
         style_profile = styles.get_style(style)
+        inten = styles.get_intensity(intensity)
         secret = llm_config.api_key if llm_config else ""
         try:
             resolved = llm.resolve_config(llm_config)
@@ -230,6 +232,7 @@ class JobManager:
                 style=style_profile.id,
                 log=on_log,
                 llm_config=llm_config,
+                intensity=inten.id,
             )
             if voice_id:
                 sb.voice = voice_id
@@ -246,6 +249,8 @@ class JobManager:
             secret=secret,
             style=style_profile.id,
             style_label=style_profile.label,
+            intensity=inten.id,
+            intensity_label=inten.label,
             llm_provider=used_provider,
             llm_model=used_model,
         )
@@ -258,10 +263,17 @@ class JobManager:
         style: str | None = None,
         llm_provider: str = "",
         llm_model: str = "",
+        intensity: str | None = None,
+        fps: int | None = None,
     ) -> dict[str, Any]:
         sb_copy = Storyboard.model_validate(sb.model_dump())
         style_profile = styles.get_style(style or sb_copy.style)
         sb_copy.style = style_profile.id
+        inten = styles.get_intensity(intensity or sb_copy.intensity)
+        sb_copy.intensity = inten.id
+        if fps:
+            sb_copy.fps = fps
+        out_fps = composer.resolve_fps(sb_copy, inten.id, fps)
 
         def task(job_id: str) -> None:
             brand = Brand.load(self.brands_dir / brand_id)
@@ -279,7 +291,8 @@ class JobManager:
                     self._update(job_id, state="composing", progress=0.4)
 
             built = composer.build(
-                sb_copy, brand, run_dir, log=on_log, safe_zone=safe_zone, style=style_profile.id
+                sb_copy, brand, run_dir, log=on_log, safe_zone=safe_zone, style=style_profile.id,
+                intensity=inten.id, fps=out_fps,
             )
             self._update(job_id, state="rendering", progress=0.45)
 
@@ -320,6 +333,9 @@ class JobManager:
                 "safe_zone": safe_zone,
                 "style": style_profile.id,
                 "style_label": style_profile.label,
+                "intensity": inten.id,
+                "intensity_label": inten.label,
+                "fps": out_fps,
                 "llm_provider": llm_provider,
                 "llm_model": llm_model,
                 "width": W,
@@ -344,6 +360,9 @@ class JobManager:
             task,
             style=style_profile.id,
             style_label=style_profile.label,
+            intensity=inten.id,
+            intensity_label=inten.label,
+            fps=out_fps,
             llm_provider=llm_provider,
             llm_model=llm_model,
         )

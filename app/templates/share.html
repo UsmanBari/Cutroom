@@ -36,7 +36,7 @@
     </div>
     <div class="share-meta">
       <h1 class="share-title">{{ meta.title }}</h1>
-      {% if meta.style_label or meta.style %}<p class="share-style">Style: {{ meta.style_label or meta.style }}</p>{% endif %}
+      {% if meta.style_label or meta.style %}<p class="share-style">Style: {{ meta.style_label or meta.style }}{% if meta.intensity_label %} · Intensity: {{ meta.intensity_label }}{% endif %}{% if meta.fps %} · {{ meta.fps }} fps{% endif %}</p>{% endif %}
       <div class="share-actions">
         <a class="btn btn-primary" href="{{ video_path }}" download="{{ meta.id }}.mp4">Download MP4</a>
         <button class="btn btn-secondary" type="button" id="copy-share">Copy link</button>

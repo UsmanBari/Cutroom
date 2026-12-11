@@ -26,21 +26,46 @@ def _fill(template: str, **kw) -> str:
     return template
 
 
+def _scene_on_screen_texts(scene) -> list[str]:
+    d = scene.model_dump() if hasattr(scene, "model_dump") else dict(scene)
+    out: list[str] = []
+    for k in ("lines", "items", "title", "label", "headline", "callout", "sub", "tagline", "kicker",
+              "steps", "text", "highlight", "labels", "chapter"):
+        v = d.get(k)
+        if isinstance(v, str) and v:
+            out.append(v)
+        elif isinstance(v, list):
+            for x in v:
+                out.append(x["title"] + " " + x.get("text", "") if isinstance(x, dict) else str(x))
+    if d.get("type") == "stat":
+        out.append(f'{d["prefix"]}{d["value"]}{d["suffix"]}')
+    elif d.get("type") == "chart":
+        out += [str(v) for v in d["values"]]
+    elif d.get("type") == "ui":
+        for comp in d.get("components", []):
+            ck = comp.get("kind")
+            for f in ("title", "tag", "status", "label", "value", "flag", "sub", "active_tag"):
+                if comp.get(f):
+                    out.append(str(comp[f]))
+            for ln in comp.get("lines", []):
+                out.append(str(ln))
+            for r in comp.get("rows", []):
+                out.append(f"{r.get('label', '')} {r.get('value', '')} {r.get('badge', '')}")
+            for m in comp.get("messages", []):
+                out.append(f"{m.get('tag', '')} {m.get('text', '')}")
+            for ft in comp.get("floating_tags", []):
+                out.append(str(ft))
+            for ch in comp.get("chips", []):
+                out.append(f"{ch.get('label', '')} {ch.get('value', '')}")
+            for tg in comp.get("tags", []):
+                out.append(str(tg))
+    return out
+
+
 def _on_screen_texts(sb: Storyboard) -> list[str]:
-    out = []
+    out = list(getattr(sb, "rail", []) or [])
     for s in sb.scenes:
-        d = s.model_dump()
-        for k in ("lines", "items", "title", "label", "headline", "callout", "sub", "tagline", "kicker", "steps"):
-            v = d.get(k)
-            if isinstance(v, str):
-                out.append(v)
-            elif isinstance(v, list):
-                for x in v:
-                    out.append(x["title"] + " " + x.get("text", "") if isinstance(x, dict) else str(x))
-        if d.get("type") in ("stat",):
-            out.append(f'{d["prefix"]}{d["value"]}{d["suffix"]}')
-        if d.get("type") == "chart":
-            out += [str(v) for v in d["values"]]
+        out.extend(_scene_on_screen_texts(s))
     return out
 
 
@@ -91,25 +116,69 @@ def _check_verbatim(sb: Storyboard, source: str) -> list[str]:
     return problems
 
 
-def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE) -> list[str]:
+def _canon_num(raw: str) -> str:
+    s = raw.replace(",", "")
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s
+
+
+def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str = styles.DEFAULT_STYLE,
+          intensity: str = styles.DEFAULT_INTENSITY) -> list[str]:
     """Deterministic checks that an LLM cannot be trusted to do alone."""
     problems: list[str] = []
+    inten = styles.get_intensity(intensity)
     allowed = source + "\n" + "\n".join(brand.facts)
-    allowed_nums = {n.replace(",", "") for n in _NUM.findall(allowed)}
-    for t in _on_screen_texts(sb) + [s.narration for s in sb.scenes]:
+    norm_allowed = {_canon_num(n) for n in _NUM.findall(allowed)}
+
+    for t in (getattr(sb, "rail", []) or []):
         for n in _NUM.findall(t):
-            n2 = n.replace(",", "")
-            if n2.rstrip("0").rstrip(".") not in {a.rstrip("0").rstrip(".") for a in allowed_nums}:
-                problems.append(f'Number "{n}" in "{t[:60]}" is not in the source content. Remove it or use a real one.')
-    for s in sb.scenes:
+            if _canon_num(n) not in norm_allowed:
+                problems.append(f'Number "{n}" in rail "{t[:40]}" is not in the source content.')
+
+    for idx, s in enumerate(sb.scenes, 1):
+        # Narration is ALWAYS strictly checked for invented numbers regardless of illustrative flag.
+        for n in _NUM.findall(s.narration):
+            if _canon_num(n) not in norm_allowed:
+                problems.append(f'Number "{n}" in scene {idx} narration "{s.narration[:60]}" is not in the source content. Remove it or use a real one.')
+        is_illus = bool(getattr(s, "illustrative", False)) and s.type in ("ui", "chaos")
+        if not is_illus:
+            for t in _scene_on_screen_texts(s):
+                for n in _NUM.findall(t):
+                    if _canon_num(n) not in norm_allowed:
+                        hint = " or mark illustrative=true" if s.type in ("ui", "chaos") else ""
+                        problems.append(f'Number "{n}" in scene {idx} ({s.type}) "{t[:50]}" is not in the source content{hint}.')
+
         if s.type == "screen" and s.asset not in brand.screens and not (brand.root / "screens" / s.asset).exists():
             problems.append(f'Screen asset "{s.asset}" does not exist. Use one of: {", ".join(brand.screens)}')
         if s.type == "hook" and sum(len(l.split()) for l in s.lines) > 10:
             problems.append("Hook is too wordy: max ~10 words on screen.")
+        if s.type == "kinetic":
+            kwords = s.text.split()
+            if len(kwords) > 3:
+                problems.append(f'Kinetic text "{s.text}" is too long: max 3 words.')
+            if any(len(w) > 16 for w in kwords):
+                problems.append(f'Kinetic word in "{s.text}" is too wide and may overlap or clip.')
+            if s.effect not in inten.kinetic_effects:
+                problems.append(f'{inten.id} intensity does not allow kinetic effect "{s.effect}". Use: {", ".join(inten.kinetic_effects)}.')
+        if s.type == "chaos":
+            if len(s.labels) > 8:
+                problems.append(f"Chaos scene {idx} has {len(s.labels)} labels; max 8.")
+            if any(len(lb.split()) > 4 for lb in s.labels):
+                problems.append(f"Chaos label in scene {idx} exceeds 4 words; keep labels concise.")
+        if s.type == "ui":
+            n_comp = len(s.components)
+            if n_comp > 4:
+                problems.append(f"UI scene {idx} has {n_comp} components; max 4.")
+            if s.active is not None and not (0 <= s.active < n_comp):
+                problems.append(f"UI scene {idx} active index {s.active} is out of bounds.")
+            for a, b in s.connections:
+                if not (0 <= a < n_comp and 0 <= b < n_comp and a != b):
+                    problems.append(f"UI scene {idx} connection ({a}, {b}) is invalid.")
         for field in ("headline", "title"):
             v = getattr(s, field, None)
-            if isinstance(v, str) and len(v.split()) > 9:
-                problems.append(f'{s.type} {field} "{v}" is too long for a phone; max ~7 words.')
+            if isinstance(v, str) and v and len(v.split()) > 9:
+                problems.append(f'{s.type} {field} "{v}" is too long; max ~7 words.')
     words = sum(len(s.narration.split()) for s in sb.scenes)
     est = words / WORDS_PER_SEC + 0.9 * len(sb.scenes)
     if est > duration * 1.25:
@@ -117,11 +186,14 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
     if est < duration * 0.6:
         problems.append(f"Narration is too short: ~{est:.0f}s estimated vs {duration:.0f}s target.")
     types = [s.type for s in sb.scenes]
-    if types[0] != "hook":
-        problems.append("First scene must be a hook.")
+    allowed_openers = ("hook", "kinetic", "ui") if inten.id == "cinematic" else ("hook", "kinetic")
+    if types[0] not in allowed_openers:
+        problems.append(f"First scene must be one of: {', '.join(allowed_openers)}.")
     for a, b in zip(types, types[1:]):
-        if a == b and a != "screen":
+        if a == b and a not in ("screen", "ui", "kinetic"):
             problems.append(f"Two '{a}' scenes in a row; vary the rhythm.")
+    if inten.id == "calm" and sb.chapter_hud:
+        problems.append("Calm intensity must keep chapter_hud false.")
     if style == "as_written":
         problems.extend(_check_verbatim(sb, source))
     return problems
@@ -192,7 +264,21 @@ def _style_guidance(profile: styles.StyleProfile) -> str:
     ])
 
 
-def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfile) -> str:
+def _intensity_guidance(profile: styles.StyleProfile, inten: styles.IntensityProfile) -> str:
+    lines = [f"- {inten.planner_note}"]
+    if inten.id == "cinematic" or profile.id == "story":
+        lines.append(
+            "- Narrative arc: structure the video as a short argument — "
+            "problem / failure moment -> claim -> proof or product reveal -> closing question (`statement`) or `cta`."
+        )
+    if inten.hud_default:
+        lines.append("- Set `chapter_hud: true`, supply concise `chapter` labels on scenes (grouping 1-3 scenes per chapter), and set `rail` (2-4 short milestone markers).")
+    return "\n".join(lines)
+
+
+def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfile,
+            inten: styles.IntensityProfile | None = None) -> str:
+    inten = inten or styles.get_intensity(None)
     tmpl = (PROMPTS / "director.md").read_text(encoding="utf-8")
     return _fill(
         tmpl,
@@ -202,15 +288,18 @@ def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfil
         screens="\n".join(f"- {k}: {v}" for k, v in brand.screens.items()) or "- (none)",
         style_id=profile.id,
         style_guidance=_style_guidance(profile),
+        intensity_id=inten.id,
+        intensity_guidance=_intensity_guidance(profile, inten),
         schema=storyboard_json_schema(),
     )
 
 
 def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portrait",
              style: str = styles.DEFAULT_STYLE, rounds: int = 3, critic: bool = True,
-             log=print, llm_config=None) -> Storyboard:
+             log=print, llm_config=None, intensity: str = styles.DEFAULT_INTENSITY) -> Storyboard:
     profile = styles.get_style(style)
-    system = _system(brand, duration, fmt, profile)
+    inten = styles.get_intensity(intensity)
+    system = _system(brand, duration, fmt, profile, inten)
 
     brief_block = ""
     if profile.rewrite:
@@ -232,7 +321,8 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
             continue
         sb.format = fmt  # type: ignore[assignment]
         sb.style = profile.id
-        problems = check(sb, brand, source, duration, style=profile.id)
+        sb.intensity = inten.id
+        problems = check(sb, brand, source, duration, style=profile.id, intensity=inten.id)
         if not problems:
             log("[director] claim check")
             problems = claim_check(sb, brand, source, style=profile.id, llm_config=llm_config)
@@ -240,7 +330,7 @@ def generate(source: str, brand: Brand, duration: float = 35, fmt: str = "portra
             log("[director] critic review")
             crit = llm.complete(
                 (PROMPTS / "critic.md").read_text(encoding="utf-8"),
-                f"TARGET: {duration}s {fmt} | STYLE: {profile.id}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
+                f"TARGET: {duration}s {fmt} | STYLE: {profile.id} | INTENSITY: {inten.id}\nSOURCE:\n{source}\n\nAPPROVED FACTS:\n" + "\n".join(brand.facts)
                 + f"\n\nSCREENS:\n{json.dumps(brand.screens, indent=1)}\n\nSTORYBOARD:\n{sb.model_dump_json(indent=1)}",
                 max_tokens=2000,
                 config=llm_config,

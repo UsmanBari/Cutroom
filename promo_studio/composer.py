@@ -23,9 +23,13 @@ ROOT = Path(__file__).resolve().parent.parent
 TPL = Path(__file__).parent / "templates"
 NODE_MODULES = ROOT / "node_modules"
 
-MIN_DUR = {"hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0, "screen": 4.6,
-           "features": 4.6, "chart": 4.8, "cta": 4.2}
-CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat"}
+MIN_DUR = {
+    "hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0,
+    "screen": 4.6, "features": 4.6, "chart": 4.8,
+    "kinetic": 2.3, "ui": 5.2, "chaos": 4.2, "statement": 3.2,
+    "cta": 4.2,
+}
+CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat", "ui", "chaos"}
 # Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
 # (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
 # "full": for LinkedIn, websites and ads where no app UI covers the frame.
@@ -109,10 +113,22 @@ class Built:
     project: Path
     total: float
     timeline: list[dict]
+    fps: int = 30
 
 
-def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social", style: str | None = None) -> Built:
-    profile = styles.get_style(style or sb.style)
+def resolve_fps(sb: Storyboard, intensity: str | None = None, fps: int | None = None) -> int:
+    """Explicit fps wins, then the storyboard's, then the intensity default."""
+    val = fps or sb.fps or styles.get_intensity(intensity or sb.intensity).fps
+    if val not in (30, 60):
+        raise ValueError("fps must be 30 or 60")
+    return int(val)
+
+
+def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social",
+          style: str | None = None, intensity: str | None = None, fps: int | None = None) -> Built:
+    inten = styles.get_intensity(intensity or sb.intensity)
+    profile = styles.combine(style or sb.style, inten.id)
+    out_fps = resolve_fps(sb, inten.id, fps)
     fmt = sb.format
     W, H = SIZES[fmt]
     proj = out_dir / "project"
@@ -126,7 +142,12 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     shutil.copy(NODE_MODULES / "gsap/dist/gsap.min.js", proj / "vendor/gsap.min.js")
     fonts = []
-    for fam_key, fam_name in ((brand.font_display, "Display"), (brand.font_body, "Body")):
+    font_specs = [
+        (brand.font_display, "Display"),
+        (brand.font_body, "Body"),
+        (brand.font_mono, "Mono"),
+    ]
+    for fam_key, fam_name in font_specs:
         pkg = NODE_MODULES / "@fontsource" / fam_key / "files"
         for wt in (400, 500, 600, 700, 800):
             f = pkg / f"{fam_key}-latin-{wt}-normal.woff2"
@@ -141,8 +162,10 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     safe = SAFE[safe_zone][fmt]
     u = min(W, H) / 1080
+    hud_enabled = bool(sb.chapter_hud and inten.id != "calm")
+    hud_h = round(68 * u) if hud_enabled else 0
     content_w = W - safe["l"] - safe["r"]
-    full_h = H - safe["t"] - safe["b"]          # scenes without captions
+    full_h = H - safe["t"] - safe["b"] - hud_h   # scenes without captions
     content_h = full_h - safe["cap"]            # scenes with captions
 
     # ------------------------------------------------ voice + timing
@@ -174,7 +197,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration})
         t += dur
     total = round(t, 3)
-    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}")
+    log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}, intensity={inten.id}, fps={out_fps}")
 
     # ------------------------------------------------ scene layout
     env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
@@ -201,6 +224,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif typ == "brand":
             s["logo"] = logo_src
             s["brand_name"] = brand.name
+            s["wordmark"] = brand.wordmark
         elif typ == "features":
             s["fs"] = fit_font([sc.title], 86 * u, content_w, 220 * u)
             s["icons"] = {k: _svg(v) for k, v in ICONS.items()}
@@ -211,6 +235,15 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             s["logo"] = logo_src
             s["emph_words"] = []
             s["pulses"] = max(1, int((it["dur"] - 1.9) / 0.5) - 1)
+            s["btn_ink"] = _contrast_ink(brand.colors.primary)
+        elif typ == "kinetic":
+            s.update(_kinetic_layout(sc, inten, content_w, avail_h, u))
+        elif typ == "ui":
+            s.update(_ui_layout(sc, brand, inten, fmt, content_w, avail_h, u))
+        elif typ == "chaos":
+            s.update(_chaos_layout(sc, inten, content_w, avail_h, u))
+        elif typ == "statement":
+            s.update(_statement_layout(sc, content_w, avail_h, u))
         elif typ == "screen":
             s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], it["dur"] + (0 if last else OVERLAP)))
             s["emph_words"] = []
@@ -252,6 +285,10 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     # ------------------------------------------------ captions
     cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim, trans_dur=profile.transition_dur)
 
+    # ------------------------------------------------ chapter HUD + atmosphere
+    hud_data = _chapter_hud(items, sb, inten) if hud_enabled else None
+    particles = _particles(W, H, u) if inten.atmosphere == "full" else []
+
     # ------------------------------------------------ audio
     log("[compose] mixing audio and building project")
     audio_src = ""
@@ -271,8 +308,10 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     base = env.get_template("base.html.j2")
     html = base.render(
-        fmt=fmt, W=W, H=H, c=brand.colors, fonts=fonts, font_display="Display", font_body="Body",
-        safe=safe, total=total, style=profile,
+        fmt=fmt, W=W, H=H, c=brand.colors, theme=brand.theme,
+        fonts=fonts, font_display="Display", font_body="Body", font_mono="Mono",
+        safe=safe, total=total, style=profile, inten=inten, fps=out_fps,
+        hud=hud_data, hud_h=hud_h, particles=particles,
         scenes_html=Markup("\n".join(str(h) for h in html_parts)), scenes_js=Markup("\n".join(str(j) for j in js_parts)),
         captions_html=Markup(cap_html), captions_js=Markup(cap_js), whips=whips, audio=audio_src,
     )
@@ -281,7 +320,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     (proj / "meta.json").write_text(json.dumps({"id": "promo", "name": sb.title}), encoding="utf-8")
     (proj / "hyperframes.json").write_text(json.dumps({"name": "promo"}), encoding="utf-8")
     (out_dir / "timeline.json").write_text(json.dumps({"total": total, "scenes": timeline}, indent=1), encoding="utf-8")
-    return Built(proj, total, timeline)
+    return Built(proj, total, timeline, out_fps)
 
 
 def _screen_layout(sc, brand: Brand, proj: Path, W, H, u, content_w, content_h, fmt, t0, clipdur) -> dict:
@@ -375,6 +414,119 @@ def _chart_svg(sc, brand: Brand) -> dict:
     return {"svg": "".join(out), "plen": round(plen, 1)}
 
 
+def _contrast_ink(hex_color: str) -> str:
+    h = hex_color.lstrip("#")
+    if len(h) != 6:
+        return "#ffffff"
+    r, g, b = int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return "#0B1117" if lum > 0.45 else "#ffffff"
+
+
+def _kinetic_layout(sc, inten: styles.IntensityProfile, content_w: float, avail_h: float, u: float) -> dict:
+    eff = sc.effect if sc.effect in inten.kinetic_effects else "reveal"
+    words = sc.text.split()
+    single = [sc.text]
+    stacked = words if len(words) <= 3 else [" ".join(words[:2]), " ".join(words[2:])]
+    fs_one = fit_font(single, 240 * u, content_w, avail_h * 0.72, lh=1.02, min_fs=42, single_line=True)
+    fs_stack = fit_font(stacked, 220 * u, content_w, avail_h * 0.72, lh=1.04, min_fs=42, single_line=True)
+    if len(stacked) > 1 and fs_stack > fs_one * 1.15:
+        lines, fs = stacked, fs_stack
+    else:
+        lines, fs = single, fs_one
+    return {"effect": eff, "k_lines": lines, "fs": fs}
+
+
+def _ui_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, content_w: float, avail_h: float, u: float) -> dict:
+    n = len(sc.components)
+    cols = 1
+    if fmt == "landscape":
+        cols = n if n <= 3 else 2
+    elif fmt == "square":
+        cols = 2 if n >= 2 else 1
+    else:
+        cols = 2 if n >= 3 else 1
+    fs = fit_font([sc.title], 64 * u, content_w, 120 * u, min_fs=34) if sc.title else 48
+    conns = [[a, b] for a, b in sc.connections if 0 <= a < n and 0 <= b < n and a != b]
+    active = sc.active if (sc.active is not None and 0 <= sc.active < n) else None
+    is_light = (sc.surface == "light") or (sc.surface == "auto" and brand.theme == "light")
+    return {
+        "fs": fs,
+        "cols": cols,
+        "conns": conns,
+        "active_idx": active,
+        "perspective": inten.perspective,
+        "plate_class": "plate-light" if is_light else "plate-dark",
+        "compact": (cols >= 3) or (fmt == "portrait" and n >= 3),
+    }
+
+
+def _chaos_layout(sc, inten: styles.IntensityProfile, content_w: float, avail_h: float, u: float) -> dict:
+    n = len(sc.labels)
+    calm = inten.id == "calm"
+    chips = []
+    for k, label in enumerate(sc.labels):
+        # Deterministic scatter around stage center while respecting bounds.
+        angle = k * 2.399963 + 0.55
+        radius_x = 0.16 + 0.22 * ((k % 3) / 2)
+        radius_y = 0.14 + 0.20 * (((k + 1) % 3) / 2)
+        dx = math.cos(angle) * content_w * radius_x
+        dy = math.sin(angle) * avail_h * radius_y
+        rot = 0 if calm else round((math.sin(k * 1.9) * 14), 1)
+        scale = 1.0 if calm else round(0.88 + 0.26 * ((k % 4) / 3), 2)
+        chips.append({"label": label, "dx": round(dx, 1), "dy": round(dy, 1), "rot": rot, "scale": scale})
+    fs = fit_font([sc.title], 64 * u, content_w, 120 * u, min_fs=34) if sc.title else 48
+    return {"chips": chips, "fs": fs, "calm": calm}
+
+
+def _statement_layout(sc, content_w: float, avail_h: float, u: float) -> dict:
+    fs = fit_font([sc.text], 112 * u, content_w * 0.92, avail_h * 0.62, lh=1.18, min_fs=40)
+    pre, mid, post = sc.text, "", ""
+    if sc.highlight:
+        idx = sc.text.lower().find(sc.highlight.lower())
+        if idx >= 0:
+            end = idx + len(sc.highlight)
+            pre, mid, post = sc.text[:idx], sc.text[idx:end], sc.text[end:]
+    return {"fs": fs, "st_pre": pre, "st_mid": mid, "st_post": post}
+
+
+def _chapter_hud(items: list[dict], sb: Storyboard, inten: styles.IntensityProfile) -> dict | None:
+    groups: list[dict] = []
+    for i, it in enumerate(items):
+        raw = (getattr(it["scene"], "chapter", "") or "").strip()
+        label = raw or f"part {len(groups) + 1}" if groups or any((getattr(x["scene"], "chapter", "") or "").strip() for x in items) else ""
+        if not raw and not label:
+            continue
+        if groups and groups[-1]["raw"] == raw and raw:
+            groups[-1]["end"] = it["t0"] + it["dur"]
+            groups[-1]["indices"].append(i)
+        elif raw:
+            groups.append({"raw": raw, "label": raw, "t0": it["t0"], "end": it["t0"] + it["dur"], "indices": [i]})
+    if not groups:
+        # chapter_hud=True requested without per-scene labels: synthesize sequential chapters from scene types
+        for k, it in enumerate(items):
+            groups.append({"raw": f"s{k}", "label": it["scene"].type, "t0": it["t0"], "end": it["t0"] + it["dur"], "indices": [k]})
+    total_ch = len(groups)
+    chapters = [
+        {"num": f"{idx:02d} / {total_ch:02d}", "label": g["label"], "t0": round(g["t0"], 3), "end": round(g["end"], 3)}
+        for idx, g in enumerate(groups, 1)
+    ]
+    rail = list(sb.rail) if sb.rail else [c["label"] for c in chapters[:4]]
+    return {"chapters": chapters, "rail": rail}
+
+
+def _particles(W: int, H: int, u: float, count: int = 28) -> list[dict]:
+    pts = []
+    for i in range(count):
+        x = round(((i * 0.6180339887) % 1.0) * W, 1)
+        y = round(((i * 0.381966 + 0.13) % 1.0) * H, 1)
+        r = round((2.0 + (i % 3) * 1.4) * u, 1)
+        op = round(0.18 + (i % 4) * 0.1, 2)
+        dy = round(-(50 + (i % 5) * 28) * u, 1)
+        pts.append({"x": x, "y": y, "r": r, "op": op, "dy": dy})
+    return pts
+
+
 def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -423,8 +575,9 @@ def _captions(
         if fade > 0.02:
             js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
         js.append(f'  tl.set("#c{k}", {{ opacity: 0, visibility: "hidden" }}, {end:.3f});')
+        active_ink = _contrast_ink(c.primary)
         for j, w in enumerate(ch):
-            js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "{c.primary}", color: "#ffffff" }}, {max(start, w[1]):.3f});')
+            js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "{c.primary}", color: "{active_ink}" }}, {max(start, w[1]):.3f});')
             if j < len(ch) - 1:
                 js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "rgba(0,0,0,0)", color: "{c.ink}" }}, {ch[j + 1][1]:.3f});')
     return "\n".join(html), "\n".join(js)
@@ -443,7 +596,8 @@ def _hf_bin() -> str:
 def render(built: Built, out_mp4: Path, quality: str = "looks", log=print, progress=None) -> Path:
     hf = _hf_bin()
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [str(hf), "render", str(built.project.resolve()), "-o", str(out_mp4.resolve()), "--quality", quality]
+    cmd = [str(hf), "render", str(built.project.resolve()), "-o", str(out_mp4.resolve()), "--quality", quality,
+           "--fps", str(built.fps)]
     if progress is None:
         cmd.append("--quiet")
     log("[render] " + " ".join(cmd[1:]))

@@ -69,6 +69,18 @@ To add a fifth style:
 1. Add one `StyleProfile` entry to `STYLES` in `promo_studio/styles.py`.
 2. Add the matching `promo_studio/prompts/style_<id>.md` prompt file. No director changes are needed.
 
+## Intensity dial (`calm` | `standard` | `cinematic`)
+
+Independent of copy style, pick a motion/atmosphere **intensity** with `--intensity` on the CLI or in the web app (`standard` is default). Every render runs `style x intensity`:
+
+| Intensity | Motion & atmosphere | Defaults |
+|---|---|---|
+| `calm` | Fewer effects, no particle field or grid, no scramble/split kinetic effects, no chapter HUD, slower holds & softer music | 30 fps |
+| `standard` | Today's clean motion, whips, captions and subtle backdrop dots | 30 fps |
+| `cinematic` | Full grid + deterministic particle field + vignette, 3D UI perspective tilt, `[01 / 04]` chapter HUD + progress rail, narrative argument arc | 60 fps (`--fps 60`) |
+
+> Note: Rendering at `--fps 60` doubles captured frames and takes roughly twice as long as 30 fps.
+
 ## Bring-your-own API key (Settings page)
 
 Open **Settings** (`/settings`) in the web app to pick a provider (`Gemini`, `Anthropic (Claude)`, `OpenAI-compatible`), adjust the model or base URL, and paste your developer API key.
@@ -99,6 +111,8 @@ Useful flags:
 |---|---|
 | `--format portrait\|landscape\|square` | 9:16 Reels/Shorts, 16:9 YouTube/LinkedIn, 1:1 feed |
 | `--style as_written\|clear\|witty\|story` | copy rewrite + visual/pacing preset (default `clear`) |
+| `--intensity calm\|standard\|cinematic` | motion intensity layer combined with `--style` (default `standard`) |
+| `--fps 30\|60` | output frame rate (`cinematic` defaults to `60`; roughly 2x slower to render) |
 | `--safe-zone social\|full` | `social` keeps text clear of app UI. `full` uses more of the frame (LinkedIn, website, ads) |
 | `--quality draft\|looks\|delivery` | faster previews, or higher quality |
 | `--no-voice` | silent preview, with timing estimated from the words |
@@ -149,12 +163,31 @@ Voices (Kokoro): `af_heart` (default, warm female), `af_bella`, `am_michael`, `a
 | `screen` | Screenshot + camera push + ring + callout |
 | `features` | 2–4 icon cards |
 | `chart` | Animated line/bar chart (real numbers only) |
-| `cta` | Logo, headline, button, URL (always last) |
+| `kinetic` | 1–3 giant words (`reveal`, `strike`, `outline`, `split`, `scramble`) |
+| `ui` | Animated UI mockup composed of `doc`, `fields`, `chat`, `review`, `stat_card`, `chips` with connector lines (`illustrative: true` adds a `sample data` badge) |
+| `chaos` | Drifting labelled chips resolving into an ordered `grid`, `collapse`, or remaining floating (`none`) |
+| `statement` | Large centred closing question or statement, with optional `[bracket]` accent |
+| `cta` | Logo, headline, button, URL (videos end with `cta` or `statement`) |
 
-To add a scene type:
-1. Add a model to `schema.py`.
-2. Add `<type>_html` and `<type>_js` macros to `templates/scenes.html.j2`.
-3. Describe it in `prompts/director.md`.
+### `ui` component spec & adding a component
+
+Each `ui` scene renders 1–4 components in a responsive grid (with optional `connections` pairs and an `active` focus index), inside dark (`theme: "dark"`) or light themes (`surface: "light"` flips to a clean light contrast plate):
+
+| `kind` | Key fields | Purpose |
+|---|---|---|
+| `doc` | `title`, `tag`, `lines[]`, `highlight` | Document snippet with a highlighted key line |
+| `fields` | `title`, `status`, `rows[{label, value, badge, tone}]` | Extracted fields panel with status/confidence badges |
+| `chat` | `title`, `messages[{role, text, tag}]`, `floating_tags[]` | Live typing user/assistant exchange + failure tags |
+| `review` | `title`, `label`, `value`, `flag`, `tone` | Flagged human-review check card |
+| `stat_card` | `title`, `value`, `sub`, `chips[{label, value}]` | Metric highlight card with micro stat chips |
+| `chips` | `title`, `tags[]`, `active_tag` | Wrapped row of category/signal pills |
+
+Rule: any numbers, names or metrics inside `ui` or `chaos` must come from source notes / approved facts, or the scene must set `"illustrative": true` (rendered with a `sample data` corner tag; narration still never invents facts).
+
+To add a scene type or `ui` component:
+1. Add the Pydantic model (`Scene` or `UIComponent` union) to `promo_studio/schema.py`.
+2. Add the layout helper to `promo_studio/composer.py` and HTML/GSAP macros to `promo_studio/templates/scenes.html.j2` (or `_ui_comp` inside `scenes.html.j2`) plus CSS tokens to `promo_studio/templates/base.html.j2`.
+3. Update text extraction/checks in `promo_studio/director.py` and document it in `promo_studio/prompts/director.md`.
 
 ## Code map
 

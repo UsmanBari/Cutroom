@@ -1,0 +1,122 @@
+{
+  "title": "Kaelybr — Claim versus proof",
+  "format": "landscape",
+  "style": "clear",
+  "intensity": "calm",
+  "fps": null,
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": false,
+  "rail": [],
+  "scenes": [
+    {
+      "narration": "On paper, every team looks ready until an assistant makes up an answer without account access.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "hook",
+      "lines": [
+        "Anyone can",
+        "claim it.",
+        "Prove it."
+      ],
+      "emphasis": [
+        "Prove it."
+      ]
+    },
+    {
+      "narration": "Credentials alone fail. Claim versus proof: can you actually work with AI?",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "pain",
+      "title": "Credentials fail",
+      "items": [
+        "Relying on paper resumes",
+        "Assuming AI readiness",
+        "No real performance proof"
+      ],
+      "strike": true
+    },
+    {
+      "narration": "Kaelybr tests real readiness using the Context Lab context engineering challenge.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "brand",
+      "pre": "Meet",
+      "tagline": "Kaelybr measures whether people can actually work with AI through demonstrated performance, not credentials."
+    },
+    {
+      "narration": "Candidates complete a one hundred twenty minute session across three rounds.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "stat",
+      "value": 3.0,
+      "decimals": 0,
+      "prefix": "",
+      "suffix": " rounds",
+      "label": "Context Lab challenge rounds",
+      "kicker": "Context Lab challenge"
+    },
+    {
+      "narration": "They build structured context bundles with goals, instructions, facts, and assumptions.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "ui",
+      "title": "Context Bundle",
+      "illustrative": true,
+      "surface": "auto",
+      "components": [
+        {
+          "kind": "doc",
+          "title": "Bundle Specs",
+          "tag": "Max 500 words",
+          "lines": [
+            "Goals and instructions",
+            "Facts and assumptions",
+            "Token limit: 50,000"
+          ],
+          "highlight": 0
+        }
+      ],
+      "connections": [],
+      "active": null
+    },
+    {
+      "narration": "Assistants are then tested against hidden questions the candidate never sees.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "features",
+      "title": "Rigorous Evaluation",
+      "items": [
+        {
+          "icon": "shield",
+          "title": "Hidden questions",
+          "text": "Evaluated on questions the candidate never sees."
+        },
+        {
+          "icon": "bolt",
+          "title": "Strict Oracle",
+          "text": "Answers only from hidden sources and states unknowns."
+        }
+      ]
+    },
+    {
+      "narration": "Measure true capability with demonstrated performance instead of credentials.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "",
+      "type": "cta",
+      "headline": "Prove your AI capability",
+      "sub": "Measure true capability with demonstrated performance instead of credentials.",
+      "button": "Explore Kaelybr",
+      "url": "kaelybr.com"
+    }
+  ]
+}

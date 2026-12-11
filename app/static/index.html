@@ -96,6 +96,28 @@
             <p class="style-desc" id="style-desc"></p>
           </div>
 
+          <div class="controls-bar">
+            <div class="field">
+              <fieldset class="seg-group">
+                <legend>Intensity</legend>
+                <div class="seg" id="intensity-seg" role="radiogroup" aria-label="Motion intensity"></div>
+              </fieldset>
+              <p class="style-desc" id="intensity-desc"></p>
+            </div>
+
+            <div class="field">
+              <fieldset class="seg-group">
+                <legend>Frame rate</legend>
+                <div class="seg" id="fps-seg" role="radiogroup" aria-label="Frame rate">
+                  <button type="button" class="seg-btn is-active" data-fps="auto" aria-pressed="true">Auto</button>
+                  <button type="button" class="seg-btn" data-fps="30" aria-pressed="false">30 fps</button>
+                  <button type="button" class="seg-btn" data-fps="60" aria-pressed="false">60 fps</button>
+                </div>
+              </fieldset>
+              <p class="style-desc" id="fps-desc"></p>
+            </div>
+          </div>
+
           <div class="action-row">
             <div class="field voice-field">
               <label for="voice-select">Voice</label>

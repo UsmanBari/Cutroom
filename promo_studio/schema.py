@@ -22,6 +22,7 @@ class _Scene(BaseModel):
     narration: str = Field("", description="Voice-over for this scene. Short, spoken English. Empty = no voice.")
     min_duration: float = Field(0, description="Optional minimum seconds on screen.")
     transition: Transition = Field("whip", description="How this scene enters.")
+    chapter: str = Field("", description="Optional short chapter HUD label, e.g. 'the polite failure'.")
 
     @field_validator("narration")
     @classmethod
@@ -135,6 +136,113 @@ class ManimScene(_Scene):
         return self
 
 
+class KineticScene(_Scene):
+    """1-3 giant typographic words filling the frame."""
+    type: Literal["kinetic"] = "kinetic"
+    text: str = Field(..., min_length=1, description="1-3 words max.")
+    effect: Literal["reveal", "strike", "outline", "split", "scramble"] = "reveal"
+    sub: str = Field("", description="Optional small monospace sub-label.")
+
+
+class UIDoc(BaseModel):
+    kind: Literal["doc"] = "doc"
+    title: str
+    tag: str = ""
+    lines: list[str] = Field(..., min_length=1, max_length=6)
+    highlight: Optional[int] = Field(None, ge=0, description="0-based index of the highlighted line.")
+
+
+class UIFieldRow(BaseModel):
+    label: str
+    value: str
+    badge: str = ""
+    tone: Literal["default", "ok", "warn", "danger"] = "default"
+
+
+class UIFields(BaseModel):
+    kind: Literal["fields"] = "fields"
+    title: str
+    status: str = ""
+    rows: list[UIFieldRow] = Field(..., min_length=1, max_length=5)
+
+
+class UIChatMsg(BaseModel):
+    role: Literal["user", "assistant"] = "user"
+    text: str
+    tag: str = ""
+
+
+class UIChat(BaseModel):
+    kind: Literal["chat"] = "chat"
+    title: str = ""
+    messages: list[UIChatMsg] = Field(..., min_length=1, max_length=4)
+    floating_tags: list[str] = Field(default_factory=list, max_length=4)
+
+
+class UIReview(BaseModel):
+    kind: Literal["review"] = "review"
+    title: str = "Human Review"
+    label: str
+    value: str
+    flag: str = "Needs review"
+    tone: Literal["warn", "danger", "ok"] = "warn"
+
+
+class UIStatChip(BaseModel):
+    label: str
+    value: str = ""
+
+
+class UIStatCard(BaseModel):
+    kind: Literal["stat_card"] = "stat_card"
+    title: str
+    value: str
+    sub: str = ""
+    chips: list[UIStatChip] = Field(default_factory=list, max_length=4)
+
+
+class UIChips(BaseModel):
+    kind: Literal["chips"] = "chips"
+    title: str = ""
+    tags: list[str] = Field(..., min_length=2, max_length=8)
+    active_tag: str = ""
+
+
+UIComponent = Annotated[
+    Union[UIDoc, UIFields, UIChat, UIReview, UIStatCard, UIChips],
+    Field(discriminator="kind"),
+]
+
+
+class UIScene(_Scene):
+    """Animated product UI built from structured components and connectors."""
+    type: Literal["ui"] = "ui"
+    title: str = Field("", description="Optional short header above components.")
+    illustrative: bool = Field(False, description="Set true when mock numbers/names are illustrative sample data.")
+    surface: Literal["auto", "dark", "light"] = Field("auto", description="Set 'light' for a crisp light contrast beat inside a dark video.")
+    components: list[UIComponent] = Field(..., min_length=1, max_length=4)
+    connections: list[tuple[int, int]] = Field(default_factory=list, description="Pairs [from_idx, to_idx] linked by lines.")
+    active: Optional[int] = Field(None, ge=0, description="Component index to spotlight.")
+
+
+class ChaosScene(_Scene):
+    """Field of drifting labelled chips that resolves into order or collapses."""
+    type: Literal["chaos"] = "chaos"
+    title: str = Field("", description="Optional short label on settle.")
+    labels: list[str] = Field(..., min_length=3, max_length=10)
+    resolve: Literal["grid", "collapse", "none"] = "grid"
+    illustrative: bool = Field(False, description="Set true if filenames/error tags are illustrative samples.")
+
+
+class StatementScene(_Scene):
+    """Centred closing question or strong statement, optionally bracketed."""
+    type: Literal["statement"] = "statement"
+    text: str = Field(..., min_length=1, description="Centred statement or closing question.")
+    highlight: str = Field("", description="Short phrase inside `text` accented with [brackets].")
+    sub: str = ""
+    brackets: bool = True
+
+
 class CTA(_Scene):
     type: Literal["cta"] = "cta"
     headline: str
@@ -144,7 +252,7 @@ class CTA(_Scene):
 
 
 Scene = Annotated[
-    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, CTA],
+    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, KineticScene, UIScene, ChaosScene, StatementScene, CTA],
     Field(discriminator="type"),
 ]
 
@@ -156,10 +264,14 @@ class Storyboard(BaseModel):
     title: str
     format: Format = "portrait"
     style: str = Field(styles.DEFAULT_STYLE, description="Copy and visual style id (as_written, clear, witty, story).")
+    intensity: str = Field(styles.DEFAULT_INTENSITY, description="Motion intensity: calm, standard or cinematic.")
+    fps: Optional[Literal[30, 60]] = Field(None, description="Frame rate; empty = intensity default (cinematic 60, else 30).")
     voice: str = Field("", description="Kokoro voice id; empty = brand default.")
     speed: float = Field(1.05, ge=0.7, le=1.4)
     captions: bool = True
     music: str = Field("auto", description="'auto' (generated bed), 'none', or a file in the brand's music/ folder.")
+    chapter_hud: bool = Field(False, description="Bottom-left [01 / 04] // chapter marker and progress rail.")
+    rail: list[str] = Field(default_factory=list, max_length=5, description="Short milestone labels on the bottom rail, e.g. ['CLAIM', 'PROOF'].")
     scenes: list[Scene] = Field(..., min_length=3, max_length=12)
 
     @field_validator("style")
@@ -167,10 +279,15 @@ class Storyboard(BaseModel):
     def _valid_style(cls, v: str) -> str:
         return styles.get_style(v).id
 
+    @field_validator("intensity")
+    @classmethod
+    def _valid_intensity(cls, v: str) -> str:
+        return styles.get_intensity(v).id
+
     @model_validator(mode="after")
     def _shape(self):
-        if self.scenes[-1].type != "cta":
-            raise ValueError("the last scene must be a 'cta'")
+        if self.scenes[-1].type not in ("cta", "statement"):
+            raise ValueError("the last scene must be a 'cta' or 'statement'")
         return self
 
     @classmethod
@@ -201,7 +318,9 @@ class Brand(BaseModel):
     colors: Colors = Colors()
     font_display: str = "outfit"
     font_body: str = "inter"
+    font_mono: str = "ibm-plex-mono"
     logo: str = "logo.png"
+    wordmark: str = ""
     mark: str = ""
     voice: str = "af_heart"
     pronounce: dict[str, str] = Field(default_factory=dict, description="Name -> IPA for words the voice says wrong, e.g. {'Jugnu': 'dʒˈʊɡnuː'}")
