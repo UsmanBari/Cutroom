@@ -265,10 +265,18 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
         _check_learn_scene(idx, s, problems)
     words = sum(len(s.narration.split()) for s in sb.scenes)
     est = words / WORDS_PER_SEC + 0.9 * len(sb.scenes)
+    target_min_words = max(15, round((duration * 0.68 - 0.9 * len(sb.scenes)) * WORDS_PER_SEC))
+    target_max_words = max(target_min_words + 15, round((duration * 1.15 - 0.9 * len(sb.scenes)) * WORDS_PER_SEC))
     if est > duration * 1.25:
-        problems.append(f"Narration is too long: ~{est:.0f}s estimated vs {duration:.0f}s target. Cut words.")
+        problems.append(
+            f"Narration is too long: currently {words} words (~{est:.0f}s vs {duration:.0f}s target). "
+            f"Trim to roughly {target_min_words}-{target_max_words} total words across all scenes."
+        )
     if est < duration * 0.6:
-        problems.append(f"Narration is too short: ~{est:.0f}s estimated vs {duration:.0f}s target.")
+        problems.append(
+            f"Narration is too short: currently {words} words (~{est:.0f}s vs {duration:.0f}s target). "
+            f"Expand to roughly {target_min_words}-{target_max_words} total words across all scenes."
+        )
     types = [s.type for s in sb.scenes]
     has_learn = any(t in ("sim3d", "eqcard", "split", "math2d") for t in types)
     allowed_openers = ("hook", "kinetic", "ui", "split", "sim3d", "eqcard", "math2d") if (inten.id == "cinematic" or has_learn) else ("hook", "kinetic")

@@ -1,0 +1,28 @@
+{
+  "name": "Solar Studio",
+  "url": "cutroom.studio",
+  "theme": "dark",
+  "colors": {
+    "bg": "#191129",
+    "bg2": "#2C1B47",
+    "ink": "#FFF8F0",
+    "muted": "#C4B5FD",
+    "primary": "#FFB703",
+    "accent": "#FF4D6D",
+    "accent2": "#2EC4B6",
+    "card": "#231738",
+    "danger": "#FF595E"
+  },
+  "font_display": "space-grotesk",
+  "font_body": "ibm-plex-sans",
+  "font_mono": "ibm-plex-mono",
+  "logo": "",
+  "wordmark": "solar*",
+  "mark": "",
+  "voice": "blend_hype",
+  "pronounce": {},
+  "tone": "Bold, colourful, high-contrast studio energy inspired by modern motion design.",
+  "audience": "Creators, learners and product launches.",
+  "facts": [],
+  "screens": {}
+}

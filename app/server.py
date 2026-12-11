@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from promo_studio import lesson_director, llm, styles, voice
 from promo_studio.config import PROVIDER_DEFAULTS
+from promo_studio.learn import registry as learn_registry
 from promo_studio.schema import SIZES, Brand, Format, Storyboard
 
 from .jobs import JobManager
@@ -28,8 +29,15 @@ TEMPLATES_DIR = APP_DIR / "templates"
 NODE_MODULES = ROOT / "node_modules"
 
 VOICES = [
-    {"id": "af_heart", "label": "Heart (Warm female, US)"},
+    {"id": "blend_spark", "label": "Spark (Energetic creator blend, US)"},
+    {"id": "blend_hype", "label": "Hype (Punchy launch host blend, US)"},
+    {"id": "af_nova", "label": "Nova (Bright & dynamic female, US)"},
+    {"id": "am_puck", "label": "Puck (Playful & snappy male, US)"},
+    {"id": "am_fenrir", "label": "Fenrir (Bold trailer male, US)"},
+    {"id": "blend_story", "label": "Storyteller (Warm documentary blend)"},
+    {"id": "blend_velvet", "label": "Velvet (Modern founder blend, US)"},
     {"id": "af_bella", "label": "Bella (Clear female, US)"},
+    {"id": "af_heart", "label": "Heart (Warm female, US)"},
     {"id": "af_nicole", "label": "Nicole (Soft female, US)"},
     {"id": "af_sarah", "label": "Sarah (Natural female, US)"},
     {"id": "am_michael", "label": "Michael (Confident male, US)"},
@@ -197,7 +205,7 @@ class PlanRequest(BaseModel):
 
 
 class PlanLessonRequest(BaseModel):
-    brand_id: str = "kaelybr"
+    brand_id: str = "prism"
     topic: str = Field(..., min_length=1)
     notes: str = ""
     level: Literal["beginner", "intermediate"] = "beginner"
@@ -208,7 +216,7 @@ class PlanLessonRequest(BaseModel):
 
 
 class VerifyLessonRequest(BaseModel):
-    brand_id: str = "kaelybr"
+    brand_id: str = "prism"
     topic: str = ""
     notes: str = ""
     duration: float = 45
@@ -224,6 +232,10 @@ class RenderRequest(BaseModel):
     fps: Literal[30, 60] | None = None
     llm_provider: str = ""
     llm_model: str = ""
+    mode: Literal["ad", "lesson"] = "ad"
+    topic: str = ""
+    level: str = ""
+    check_log: dict[str, Any] | None = None
 
 
 class KeyTestRequest(BaseModel):
@@ -234,7 +246,8 @@ class KeyTestRequest(BaseModel):
 
 class TTSPreviewRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=200)
-    voice: str = "af_heart"
+    voice: str = "blend_spark"
+    speed: float = Field(1.12, ge=0.8, le=1.4)
     pronounce: dict[str, str] = Field(default_factory=dict)
 
 
@@ -397,9 +410,9 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
                 status_code=400,
                 detail="Voice model is not downloaded yet. Run scripts/download_models.ps1.",
             )
-        key = hashlib.sha1(f"{req.voice}|{req.text}|{sorted(req.pronounce.items())}".encode()).hexdigest()[:12]
+        key = hashlib.sha1(f"{req.voice}|{req.speed}|{req.text}|{sorted(req.pronounce.items())}".encode()).hexdigest()[:12]
         cache_dir = jobs.work_dir / ".cache" / "preview" / key
-        line = voice.synth(req.text, req.voice, 1.0, cache_dir, req.pronounce)
+        line = voice.synth(req.text, req.voice, req.speed, cache_dir, req.pronounce)
         if not line.wav or not line.wav.exists():
             raise HTTPException(status_code=400, detail="Nothing to speak.")
         return Response(content=line.wav.read_bytes(), media_type="audio/wav")
@@ -511,7 +524,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
 
     @app.post("/api/render", dependencies=[Depends(_passcode_guard)])
     def api_render(req: RenderRequest) -> Any:
-        _brand_folder(req.brand_id)
+        brand_folder = _brand_folder(req.brand_id)
         try:
             sb = Storyboard.model_validate(req.storyboard)
             chosen_style = styles.get_style(req.style or sb.style).id
@@ -520,6 +533,21 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             return JSONResponse(status_code=422, content={"detail": json.loads(exc.json())})
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        final_check_log = req.check_log
+        if req.mode == "lesson":
+            brand = Brand.load(brand_folder)
+            est_dur = max(15.0, min(65.0, sum(len(sc.narration.split()) / 2.6 + 0.9 for sc in sb.scenes)))
+            probs, verified_log = lesson_director.verify_lesson_storyboard(
+                sb, req.topic or sb.title, "", brand, est_dur,
+            )
+            final_check_log = verified_log
+            if probs:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Accuracy checks failed: " + "; ".join(probs[:3]),
+                )
+
         job = jobs.enqueue_render(
             _slug(req.brand_id),
             sb,
@@ -529,55 +557,58 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
             fps=req.fps,
             llm_provider=req.llm_provider.strip(),
             llm_model=req.llm_model.strip(),
+            mode=req.mode,
+            topic=req.topic.strip(),
+            level=req.level.strip(),
+            check_log=final_check_log,
         )
         return {"job_id": job["id"], "job": job}
 
-    @app.post("/api/plan-lesson", dependencies=[Depends(_passcode_guard)])
-    def api_plan_lesson(
-        req: PlanLessonRequest,
-        request: Request,
-        x_llm_key: str | None = Header(default=None, alias="X-LLM-Key"),
-        x_llm_provider: str | None = Header(default=None, alias="X-LLM-Provider"),
-        x_llm_model: str | None = Header(default=None, alias="X-LLM-Model"),
-        x_llm_base_url: str | None = Header(default=None, alias="X-LLM-Base-Url"),
-    ) -> dict[str, Any]:
-        _brand_folder(req.brand_id)
-        try:
-            chosen_intensity = styles.get_intensity(req.intensity).id
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        cfg = _extract_llm_config(
-            request,
-            x_llm_key=x_llm_key,
-            x_llm_provider=x_llm_provider,
-            x_llm_model=x_llm_model,
-            x_llm_base_url=x_llm_base_url,
-        )
-        job = jobs.enqueue_plan_lesson(
-            _slug(req.brand_id),
-            req.topic.strip(),
-            notes=req.notes.strip(),
-            level=req.level,
-            duration=req.duration,
-            fmt=req.format,
-            voice_id=req.voice,
-            intensity=chosen_intensity,
-            llm_config=cfg,
-        )
-        return {"job_id": job["id"], "job": job}
+    def _find_learn_demo_mp4(tid: str) -> Path | None:
+        direct = {
+            "tower_com": [ROOT / "out/exp_tower_com/portrait.mp4", ROOT / "examples/learn/samples/tower_fall/portrait.mp4"],
+            "loss_surface_ball": [ROOT / "out/exp_loss_surface_ball/portrait.mp4", ROOT / "examples/learn/samples/big_lr/portrait.mp4"],
+            "bridge_load": [ROOT / "out/exp_bridge_load/portrait.mp4"],
+            "classifier_boundary": [ROOT / "out/exp_classifier_boundary/portrait.mp4"],
+            "embedding_space": [ROOT / "out/exp_embedding_space/portrait.mp4"],
+            "linear_transform": [ROOT / "out/math2d_eigenvector/project/assets/math2d_0.mp4"],
+            "eigenvectors": [ROOT / "out/math2d_eigenvector/project/assets/math2d_1.mp4", ROOT / "examples/learn/samples/eigenvector/portrait.mp4"],
+            "pca_projection": [ROOT / "out/math2d_pca/project/assets/math2d_1.mp4"],
+            "equation_morph": [ROOT / "out/math2d_pca/project/assets/math2d_2.mp4"],
+        }
+        for p in direct.get(tid, []):
+            if p.exists():
+                return p
+        for p in sorted((ROOT / "out/.cache").rglob(f"{tid}_*.mp4")) if (ROOT / "out/.cache").exists() else []:
+            return p
+        return None
 
-    @app.post("/api/lesson/verify")
-    def api_verify_lesson(req: VerifyLessonRequest) -> dict[str, Any]:
-        folder = _brand_folder(req.brand_id)
-        brand = Brand.load(folder)
-        try:
-            sb = Storyboard.model_validate(req.storyboard)
-        except ValidationError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        problems, audit_log = lesson_director.verify_lesson_storyboard(
-            sb, req.topic or sb.title, req.notes, brand, req.duration,
-        )
-        return {"ok": len(problems) == 0, "problems": problems, "check_log": audit_log}
+    @app.get("/api/learn/templates")
+    def api_learn_templates() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for tid, m in learn_registry.list_templates().items():
+            demo = _find_learn_demo_mp4(tid)
+            out.append({
+                **m,
+                "kind": "sim3d",
+                "demo_video_url": f"/api/learn/demo/{tid}/video" if demo else None,
+            })
+        for tid, m in learn_registry.list_manim_templates().items():
+            demo = _find_learn_demo_mp4(tid)
+            out.append({
+                **m,
+                "kind": "math2d",
+                "demo_video_url": f"/api/learn/demo/{tid}/video" if demo else None,
+            })
+        return out
+
+    @app.get("/api/learn/demo/{template_id}/video")
+    def api_learn_demo_video(template_id: str) -> FileResponse:
+        tid = _slug(template_id).replace("-", "_")
+        mp4 = _find_learn_demo_mp4(tid)
+        if not mp4:
+            raise HTTPException(status_code=404, detail=f"No demo video found for '{template_id}'.")
+        return FileResponse(mp4, media_type="video/mp4")
 
     @app.get("/api/jobs/{job_id}")
     def api_job(job_id: str) -> dict[str, Any]:
@@ -676,6 +707,7 @@ def create_app(data_dir: Path | None = None, sync_jobs: bool = False) -> FastAPI
     @app.get("/", response_class=HTMLResponse)
     @app.get("/brands", response_class=HTMLResponse)
     @app.get("/library", response_class=HTMLResponse)
+    @app.get("/templates", response_class=HTMLResponse)
     @app.get("/settings", response_class=HTMLResponse)
     def index_page() -> HTMLResponse:
         return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))

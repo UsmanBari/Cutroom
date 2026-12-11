@@ -109,3 +109,17 @@ python -m promo_studio make-lesson --topic "Why can a big learning rate break tr
   3. Traces every digit/number in narration and on-screen text to source notes, chosen params, Node-precomputed signals, or numpy/sympy outputs (`check_log.json`).
   4. Runs an LLM teaching critic rubric (`prompts/lesson_critic.md`) checking misconception risk, undefined terms, unanswered hooks, and unclear takeaways, iterating up to 3 rounds.
 - **Generated samples (`examples/learn/samples/`)**: `tower_fall/`, `big_lr/`, `eigenvector/` (each containing `storyboard.json`, `portrait.mp4`, `portrait_frames.png`, `check_log.json`).
+
+## Web App Lesson Mode & `/templates` Gallery
+
+- **Mode switch (`Ad | Lesson`)**: On `/`, switching to `Lesson` swaps the form to `Topic`, optional `Notes`, `Level` (`Beginner` / `Intermediate`), and a **Visual look** palette picker (**Prism Daylight** default, **Aurora Pop**, **Solar Studio**, **Clean Blue**, **Midnight Tech**), calling `POST /api/plan-lesson` with `"Plan lesson"`. Ad mode stays unchanged.
+- **Studio voices & multi-mood audio**: Ships custom blended Kokoro style embeddings (`blend_spark`, `blend_hype`, `blend_story`, `blend_velvet`) processed through a broadcast vocal presence chain (85 Hz rumble filter, 2.5–6 kHz presence lift, soft-knee warmth) with an instant **Listen** preview button (`POST /api/tts-preview`), paired with beat-1 procedural studio soundtracks (`curious`, `upbeat`, `cinematic`) and transition accents.
+- **Sunlit 3D world & light-paper Manim**: Light palettes (`prism`, `aurora`, `jugnu`) render Three.js + Rapier 3D scenes in a sunlit low-poly daylight stage and Manim 2D math scenes on warm editorial paper (`PALETTE_LIGHT`) with frosted white equation and caption pills; dark palettes (`sunset`, `kaelybr`) render in luminous cosmic indigo (`PALETTE_DARK`).
+- **Storyboard strip & param editor**: Scene cards display template IDs and parameter summaries (for example, `tower_com · d up to 0.30`). Selecting a `sim3d`, `math2d`, or `split` card opens manifest-driven parameter inputs (`min`/`max`/allowed values validated client-side) that run synchronous accuracy re-verification (`POST /api/lesson/verify`).
+- **Accuracy panel & render gate**: Shows each `check_log` item (`traced` from Node/numpy/sympy/params, `unchecked`, or `failed`). Red failures block `POST /api/render` (server returns HTTP `422`) and disable **Make video** until resolved or re-verified.
+- **`/templates` gallery**: Lists all 11 verified templates (`sim3d` + `math2d`) with muted looping demo videos served from `GET /api/learn/demo/{template_id}/video`, parameter tables, and a **Try in Lesson studio** shortcut that prefills the topic on `/`.
+- **Library & share page**: Saved Lesson videos store `mode`, `topic`, `level`, and `check_log` in `meta.json`, showing a `Lesson` badge + topic in `/library` and `/v/<id>` (and in `og:description`).
+
+![Lesson mode form](learn_shots/web_lesson_form.png)
+![Lesson storyboard strip & accuracy checks](learn_shots/web_lesson_strip.png)
+![Templates gallery](learn_shots/web_templates_gallery.png)

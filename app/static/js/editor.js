@@ -128,7 +128,9 @@ export function renderEditor({
   sceneIndex,
   brand,
   targetDuration,
+  learnTemplates = [],
   onMutate,
+  onVerifyLesson = null,
   focusFirst = false,
 }) {
   container.replaceChildren();
@@ -428,6 +430,132 @@ export function renderEditor({
       fieldWrap("URL", textInput(sc.url, (v) => { sc.url = v; emit(); }))
     );
     specStack.appendChild(g);
+  } else if (sc.type === "kinetic") {
+    const g = document.createElement("div");
+    g.className = "editor-grid";
+    g.append(
+      fieldWrap("Kinetic text (1-3 words)", textInput(sc.text, (v) => { sc.text = v; emit(); })),
+      fieldWrap("Effect", selectInput(["reveal", "strike", "outline", "split", "scramble"], sc.effect || "reveal", (v) => { sc.effect = v; emit(); })),
+      fieldWrap("Sub-label", textInput(sc.sub, (v) => { sc.sub = v; emit(); }))
+    );
+    specStack.appendChild(g);
+  } else if (sc.type === "statement") {
+    const g = document.createElement("div");
+    g.className = "editor-grid";
+    g.append(
+      fieldWrap("Statement", textInput(sc.text, (v) => { sc.text = v; emit(); })),
+      fieldWrap("Highlight phrase", textInput(sc.highlight, (v) => { sc.highlight = v; emit(); })),
+      fieldWrap("Sub-line", textInput(sc.sub, (v) => { sc.sub = v; emit(); }))
+    );
+    specStack.appendChild(g);
+  } else if (sc.type === "sim3d" || sc.type === "split" || sc.type === "math2d") {
+    const tplTarget = sc.type === "split" ? sc.sim : sc;
+    const tplId = tplTarget?.template;
+    const manifest = learnTemplates.find((m) => m.id === tplId);
+
+    if (sc.type === "split" && sc.card?.type === "eqcard") {
+      const cardRow = document.createElement("div");
+      cardRow.className = "editor-grid";
+      cardRow.append(
+        fieldWrap("Card title", textInput(sc.card.title, (v) => { sc.card.title = v; emit(); })),
+        fieldWrap("KaTeX formula", textInput(sc.card.latex, (v) => { sc.card.latex = v; emit(); }))
+      );
+      specStack.appendChild(cardRow);
+    }
+
+    if (tplTarget && manifest) {
+      const pBox = document.createElement("div");
+      pBox.className = "param-editor-box";
+      const pHead = document.createElement("div");
+      pHead.className = "param-editor-head";
+      const pTitle = document.createElement("strong");
+      pTitle.textContent = `${tplId} parameters`;
+      pHead.appendChild(pTitle);
+
+      if (onVerifyLesson) {
+        const vBtn = document.createElement("button");
+        vBtn.type = "button";
+        vBtn.className = "btn btn-secondary btn-sm";
+        vBtn.textContent = "Re-verify checks";
+        vBtn.addEventListener("click", () => onVerifyLesson());
+        pHead.appendChild(vBtn);
+      }
+      pBox.appendChild(pHead);
+
+      tplTarget.params = tplTarget.params || {};
+      const pGrid = document.createElement("div");
+      pGrid.className = "editor-grid";
+
+      for (const [pname, spec] of Object.entries(manifest.params || {})) {
+        const ptype = spec.type || "float";
+        const curVal = tplTarget.params[pname] ?? spec.default;
+        const unitStr = spec.unit ? ` ${spec.unit}` : "";
+        const boundsStr = spec.min !== undefined && spec.max !== undefined ? ` (${spec.min}..${spec.max}${unitStr})` : "";
+
+        if (ptype === "int" || ptype === "float") {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.step = ptype === "int" ? "1" : "0.01";
+          if (spec.min !== undefined) inp.min = String(spec.min);
+          if (spec.max !== undefined) inp.max = String(spec.max);
+          inp.value = curVal ?? 0;
+          const applyVal = () => {
+            let v = Number(inp.value);
+            if (!Number.isFinite(v)) v = Number(spec.default ?? 0);
+            if (ptype === "int") v = Math.round(v);
+            if (spec.min !== undefined) v = Math.max(spec.min, v);
+            if (spec.max !== undefined) v = Math.min(spec.max, v);
+            inp.value = String(v);
+            tplTarget.params[pname] = v;
+            emit();
+            if (onVerifyLesson) onVerifyLesson();
+          };
+          inp.addEventListener("change", applyVal);
+          inp.addEventListener("blur", applyVal);
+          pGrid.appendChild(fieldWrap(`${pname}${boundsStr}`, inp));
+        } else if (ptype === "bool") {
+          const chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.checked = Boolean(curVal);
+          chk.addEventListener("change", () => {
+            tplTarget.params[pname] = chk.checked;
+            emit();
+            if (onVerifyLesson) onVerifyLesson();
+          });
+          const lbl = document.createElement("label");
+          lbl.className = "checkbox-label";
+          lbl.append(chk, document.createTextNode(spec.description || pname));
+          pGrid.appendChild(lbl);
+        } else if (ptype === "matrix2x2") {
+          const mWrap = document.createElement("div");
+          mWrap.className = "field";
+          const ml = document.createElement("label");
+          ml.textContent = `${pname} (2x2)`;
+          const mg = document.createElement("div");
+          mg.className = "matrix-grid";
+          const mat = Array.isArray(curVal) ? curVal.map((r) => [...r]) : [[2, 1], [1, 2]];
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 2; c++) {
+              const cell = numberInput(mat[r][c], (v) => {
+                mat[r][c] = v;
+                tplTarget.params[pname] = mat;
+                emit();
+                if (onVerifyLesson) onVerifyLesson();
+              }, "0.1");
+              mg.appendChild(cell);
+            }
+          }
+          mWrap.append(ml, mg);
+          pGrid.appendChild(mWrap);
+        } else if (ptype === "string" || ptype === "math_expr") {
+          const strInp = textInput(curVal ?? "", (v) => { tplTarget.params[pname] = v; emit(); });
+          strInp.addEventListener("change", () => { if (onVerifyLesson) onVerifyLesson(); });
+          pGrid.appendChild(fieldWrap(pname, strInp));
+        }
+      }
+      pBox.appendChild(pGrid);
+      specStack.appendChild(pBox);
+    }
   }
 
   container.appendChild(specStack);

@@ -17,7 +17,16 @@ import numpy as np
 import soundfile as sf
 
 SR = 24000
+VOICE_CHAIN_VERSION = "v2"
 MODEL_DIR = Path(os.environ.get("PROMO_KOKORO_DIR", Path(__file__).resolve().parent.parent / "models"))
+
+# Studio blended voices: custom linear combinations of Kokoro 256-d style embeddings.
+VOICE_BLENDS: dict[str, list[tuple[str, float]]] = {
+    "blend_spark": [("af_nova", 0.62), ("af_bella", 0.38)],
+    "blend_hype": [("am_puck", 0.58), ("am_fenrir", 0.42)],
+    "blend_story": [("bm_fable", 0.58), ("am_liam", 0.42)],
+    "blend_velvet": [("af_sky", 0.55), ("af_jessica", 0.45)],
+}
 
 # IPA overrides (verified against Kokoro tokenizer vocabulary) for maths & ML terms TTS mispronounces.
 LEARN_PRONOUNCE: dict[str, str] = {
@@ -102,11 +111,58 @@ def _phonemes(text: str, pronounce: dict[str, str]) -> str:
     return ph
 
 
+def _resolve_voice_arg(eng, voice_id: str):
+    """Resolve either a native Kokoro voice name or a custom studio blended style embedding."""
+    if voice_id in VOICE_BLENDS:
+        acc = None
+        for comp_id, weight in VOICE_BLENDS[voice_id]:
+            vec = np.asarray(eng.get_voice_style(comp_id), dtype=np.float32) * float(weight)
+            acc = vec if acc is None else (acc + vec)
+        return acc
+    # Also support ad-hoc "af_nova+af_bella" syntax
+    if "+" in voice_id:
+        parts = [p.strip() for p in voice_id.split("+") if p.strip()]
+        if len(parts) >= 2:
+            w = 1.0 / len(parts)
+            acc = None
+            for p in parts:
+                vec = np.asarray(eng.get_voice_style(p), dtype=np.float32) * w
+                acc = vec if acc is None else (acc + vec)
+            return acc
+    return voice_id
+
+
+def _polish_voice(a: np.ndarray, sr: int = SR) -> np.ndarray:
+    """Broadcast vocal chain: 85 Hz rumble cut, +3 dB 2.5-6 kHz presence lift, and warm soft-knee saturation.
+
+    Preserves exact sample count so phoneme/word timestamps stay sample-accurate.
+    """
+    if len(a) < 64:
+        return a.astype(np.float32)
+    x = a.astype(np.float64) - float(np.mean(a))
+    # High-pass ~85 Hz via subtracted moving average
+    k_hp = max(3, int(sr / 185)) | 1
+    rumble = np.convolve(x, np.ones(k_hp) / k_hp, mode="same")
+    hp = x - rumble
+    # Presence & air lift above ~2.5 kHz
+    k_pr = max(3, int(sr / 5400)) | 1
+    dull = np.convolve(hp, np.ones(k_pr) / k_pr, mode="same")
+    bright = hp + 0.42 * (hp - dull)
+    peak = float(np.max(np.abs(bright)))
+    if peak > 1e-6:
+        normed = bright / peak
+        # Soft-knee warm harmonic saturation for punchy spoken clarity
+        drive = 1.30
+        shaped = np.tanh(normed * drive) / np.tanh(drive) * 0.94
+        return shaped.astype(np.float32)
+    return bright.astype(np.float32)
+
+
 def _trim_bounds(a: np.ndarray, thr: float = 0.01) -> tuple[int, int]:
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0:
         return 0, len(a)
-    return max(0, int(idx[0]) - int(0.02 * SR)), min(len(a), int(idx[-1]) + int(0.06 * SR))
+    return max(0, int(idx[0]) - int(0.015 * SR)), min(len(a), int(idx[-1]) + int(0.045 * SR))
 
 
 def _trim(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
@@ -242,7 +298,7 @@ def synth(
         return Line(text, None, 0.0)
     cache.mkdir(parents=True, exist_ok=True)
     pronounce = pronounce or {}
-    key = hashlib.sha1(f"{voice}|{speed}|{text}|{sorted(pronounce.items())}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{VOICE_CHAIN_VERSION}|{voice}|{speed}|{text}|{sorted(pronounce.items())}".encode()).hexdigest()[:16]
     wav_path = cache / f"vo_{key}.wav"
     words_path = cache / f"vo_{key}.words.json"
 
@@ -252,14 +308,22 @@ def synth(
         return Line(text, wav_path, float(meta["duration"]), words, str(meta.get("timing_source", "kokoro")))
 
     eng = _engine()
+    voice_arg = _resolve_voice_arg(eng, voice)
     ph = _phonemes(_say_text(text), pronounce)
     if eng.has_timings:
         samples, sr, spoken = eng.create_timed(
-            ph, voice=voice, speed=speed, lang="en-us", is_phonemes=True, trim=True
+            ph,
+            voice=voice_arg,
+            speed=speed,
+            lang="en-us",
+            is_phonemes=True,
+            trim=True,
+            sentence_pause=0.13,
+            clause_pause=0.055,
         )
         samples = np.asarray(samples, dtype=np.float32)
         s_idx, e_idx = _trim_bounds(samples)
-        trimmed = samples[s_idx:e_idx]
+        trimmed = _polish_voice(samples[s_idx:e_idx], sr)
         trim_s = s_idx / sr
         dur = len(trimmed) / sr
         assert sr == SR, sr
@@ -268,8 +332,8 @@ def synth(
         src = "kokoro"
     else:
         if not wav_path.exists():
-            samples, sr = eng.create(ph, voice=voice, speed=speed, lang="en-us", is_phonemes=True)
-            samples = _trim(np.asarray(samples, dtype=np.float32))
+            samples, sr = eng.create(ph, voice=voice_arg, speed=speed, lang="en-us", is_phonemes=True)
+            samples = _polish_voice(_trim(np.asarray(samples, dtype=np.float32)), sr)
             assert sr == SR, sr
             sf.write(wav_path, samples, SR)
         info = sf.info(wav_path)

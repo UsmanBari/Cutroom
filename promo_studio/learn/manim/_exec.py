@@ -36,6 +36,9 @@ def main(argv: list[str]) -> int:
     quality = str(spec.get("quality", "looks"))
     media_dir = Path(spec["media_dir"])
     os.environ["CUTROOM_MATH2D_SPEC"] = str(spec_path)
+    from promo_studio.learn.manim import _base
+
+    _base.apply_palette_for_bg(str(spec.get("bg_color") or _base.PALETTE["bg"]))
 
     mod_name, cls_name = SCENE_MAP[template_id]
     mod = importlib.import_module(mod_name)

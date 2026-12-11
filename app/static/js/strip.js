@@ -4,9 +4,17 @@ const MIN_DUR = {
   stat: 3.6,
   brand: 2.6,
   manim: 5.0,
+  math2d: 6.0,
   screen: 4.6,
   features: 4.6,
   chart: 4.8,
+  kinetic: 2.3,
+  ui: 5.2,
+  chaos: 4.2,
+  statement: 3.2,
+  sim3d: 6.0,
+  eqcard: 4.2,
+  split: 6.5,
   cta: 4.2,
 };
 
@@ -16,9 +24,17 @@ const SCENE_LABELS = {
   stat: "Stat",
   brand: "Brand",
   manim: "Manim",
+  math2d: "Math 2D",
   screen: "Screen",
   features: "Features",
   chart: "Chart",
+  kinetic: "Kinetic",
+  ui: "UI",
+  chaos: "Chaos",
+  statement: "Statement",
+  sim3d: "Sim 3D",
+  eqcard: "Equation",
+  split: "Split 3D",
   cta: "CTA",
 };
 
@@ -28,9 +44,17 @@ const SCENE_COLORS = {
   stat: "#0E7490",
   brand: "#16202C",
   manim: "#6D28D9",
+  math2d: "#5B21B6",
   screen: "#2F855A",
   features: "#B7791F",
   chart: "#2B6CB0",
+  kinetic: "#0F766E",
+  ui: "#1D4ED8",
+  chaos: "#B45309",
+  statement: "#334155",
+  sim3d: "#0369A1",
+  eqcard: "#4338CA",
+  split: "#0F766E",
   cta: "#BE185D",
 };
 
@@ -65,6 +89,35 @@ export function formatTimecode(sec) {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
+function formatTemplateSummary(templateId, params = {}) {
+  if (!templateId) return "";
+  if (templateId === "tower_com") {
+    const d = params.d_max ?? 0.3;
+    return `tower_com · d up to ${Number(d).toFixed(2)}`;
+  }
+  if (templateId === "loss_surface_ball") {
+    const eta = params.eta ?? 0.35;
+    return `loss_surface_ball · eta ${eta}`;
+  }
+  if (templateId === "bridge_load") {
+    return `bridge_load · load ${params.load_mass ?? 2.4}t`;
+  }
+  if (templateId === "classifier_boundary") {
+    return `classifier_boundary · ${params.n_points ?? 24} pts`;
+  }
+  if (templateId === "embedding_space") {
+    return `embedding_space · ${params.word_a || "king"} - ${params.word_b || "man"} + ${params.word_c || "woman"}`;
+  }
+  if (params.matrix) {
+    return `${templateId} · [[${params.matrix[0].join(",")}],[${params.matrix[1].join(",")}]]`;
+  }
+  const pairs = Object.entries(params)
+    .filter(([, v]) => v !== null && typeof v !== "object")
+    .slice(0, 2)
+    .map(([k, v]) => `${k} ${v}`);
+  return pairs.length ? `${templateId} · ${pairs.join(", ")}` : templateId;
+}
+
 function scenePreviewText(sc) {
   switch (sc.type) {
     case "hook":
@@ -77,6 +130,22 @@ function scenePreviewText(sc) {
       return `${sc.pre || ""} ${sc.tagline || ""}`.trim();
     case "manim":
       return sc.title || (sc.steps || []).join(" - ") || sc.brief || "";
+    case "math2d":
+      return formatTemplateSummary(sc.template, sc.params || {});
+    case "sim3d":
+      return formatTemplateSummary(sc.template, sc.params || {});
+    case "split":
+      return sc.sim ? formatTemplateSummary(sc.sim.template, sc.sim.params || {}) : "Split 3D";
+    case "eqcard":
+      return sc.title || sc.latex || "";
+    case "kinetic":
+      return sc.text || "";
+    case "statement":
+      return sc.text || "";
+    case "ui":
+      return sc.title || `${(sc.components || []).length} UI cards`;
+    case "chaos":
+      return sc.title || (sc.labels || []).slice(0, 3).join(", ");
     case "screen":
       return sc.headline || sc.callout || sc.asset || "";
     case "features":

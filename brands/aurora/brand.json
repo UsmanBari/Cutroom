@@ -1,0 +1,28 @@
+{
+  "name": "Aurora Pop",
+  "url": "cutroom.studio",
+  "theme": "light",
+  "colors": {
+    "bg": "#F4F7FF",
+    "bg2": "#E0E7FF",
+    "ink": "#0F172A",
+    "muted": "#475569",
+    "primary": "#4F46E5",
+    "accent": "#F43F5E",
+    "accent2": "#10B981",
+    "card": "#FFFFFF",
+    "danger": "#E11D48"
+  },
+  "font_display": "outfit",
+  "font_body": "schibsted-grotesk",
+  "font_mono": "ibm-plex-mono",
+  "logo": "",
+  "wordmark": "aurora",
+  "mark": "",
+  "voice": "af_nova",
+  "pronounce": {},
+  "tone": "Playful, sharp, modern creator energy with zero fluff.",
+  "audience": "Founders, product teams, creators and curious minds.",
+  "facts": [],
+  "screens": {}
+}

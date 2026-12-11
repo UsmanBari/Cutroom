@@ -17,6 +17,7 @@
     <div class="topbar-inner">
       <a class="wordmark" href="/" data-nav="/">Cutroom</a>
       <nav class="topnav" aria-label="Primary">
+        <a href="/templates" data-nav="/templates">Templates</a>
         <a href="/library" data-nav="/library">Library</a>
         <a href="/brands" data-nav="/brands">Brands</a>
         <a href="/settings" data-nav="/settings">Settings</a>
@@ -29,7 +30,13 @@
     <!-- ==================== WORKSPACE (/) ==================== -->
     <section id="view-workspace" class="view workspace-grid" aria-label="Video studio">
       <div class="composer-col">
-        <h1 class="hero-title">Turn product notes into a short ad.</h1>
+        <div class="mode-switch-row">
+          <div class="seg" id="mode-seg" role="radiogroup" aria-label="Studio mode">
+            <button type="button" class="seg-btn is-active" data-mode="ad" aria-pressed="true">Ad</button>
+            <button type="button" class="seg-btn" data-mode="lesson" aria-pressed="false">Lesson</button>
+          </div>
+        </div>
+        <h1 class="hero-title" id="hero-title">Turn product notes into a short ad.</h1>
 
         <div id="health-banner" class="notice-banner" role="status" hidden>
           <span id="health-text"></span>
@@ -37,27 +44,63 @@
         </div>
 
         <form id="plan-form" class="composer-form" novalidate>
-          <div class="field-row">
-            <div class="field grow">
-              <label for="brand-select">Brand</label>
-              <div class="inline-control">
-                <select id="brand-select" name="brand_id"></select>
-                <a class="btn btn-secondary" href="/brands" data-nav="/brands">New brand</a>
+          <div id="ad-fields">
+            <div class="field-row">
+              <div class="field grow">
+                <label for="brand-select">Brand</label>
+                <div class="inline-control">
+                  <select id="brand-select" name="brand_id"></select>
+                  <a class="btn btn-secondary" href="/brands" data-nav="/brands">New brand</a>
+                </div>
               </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="content-input">Product notes</label>
+                <button type="button" class="btn-link" id="load-example-link">Open the Jugnu example plan</button>
+              </div>
+              <textarea
+                id="content-input"
+                name="content"
+                rows="5"
+                placeholder="Paste what the product does, who it's for, and any real numbers…"
+              ></textarea>
             </div>
           </div>
 
-          <div class="field">
-            <div class="label-row">
-              <label for="content-input">Product notes</label>
-              <button type="button" class="btn-link" id="load-example-link">Open the Jugnu example plan</button>
+          <div id="lesson-fields" hidden>
+            <div class="field">
+              <div class="label-row">
+                <label for="lesson-topic">Topic</label>
+                <button type="button" class="btn-link" id="load-lesson-example">Try a tower collapse lesson</button>
+              </div>
+              <input id="lesson-topic" type="text" placeholder="Why does a tower fall?" />
             </div>
-            <textarea
-              id="content-input"
-              name="content"
-              rows="5"
-              placeholder="Paste what the product does, who it's for, and any real numbers…"
-            ></textarea>
+
+            <div class="field">
+              <label for="lesson-notes">Notes (optional)</label>
+              <textarea
+                id="lesson-notes"
+                rows="3"
+                placeholder="Paste key definitions, equations, or numbers to ground the explanation…"
+              ></textarea>
+            </div>
+
+            <div class="controls-bar">
+              <fieldset class="seg-group">
+                <legend>Level</legend>
+                <div class="seg" id="level-seg" role="radiogroup" aria-label="Lesson level">
+                  <button type="button" class="seg-btn is-active" data-level="beginner" aria-pressed="true">Beginner</button>
+                  <button type="button" class="seg-btn" data-level="intermediate" aria-pressed="false">Intermediate</button>
+                </div>
+              </fieldset>
+
+              <fieldset class="seg-group">
+                <legend>Visual look</legend>
+                <div class="seg" id="lesson-look-seg" role="radiogroup" aria-label="Lesson visual palette"></div>
+              </fieldset>
+            </div>
           </div>
 
           <div class="controls-bar">
@@ -88,7 +131,7 @@
             </fieldset>
           </div>
 
-          <div class="field">
+          <div class="field" id="style-field">
             <fieldset class="seg-group">
               <legend>Style</legend>
               <div class="seg" id="style-seg" role="radiogroup" aria-label="Copy and visual style"></div>
@@ -121,7 +164,10 @@
           <div class="action-row">
             <div class="field voice-field">
               <label for="voice-select">Voice</label>
-              <select id="voice-select" name="voice"></select>
+              <div class="inline-control">
+                <select id="voice-select" name="voice"></select>
+                <button type="button" class="btn btn-secondary" id="voice-preview-btn">Listen</button>
+              </div>
             </div>
             <button type="submit" class="btn btn-primary" id="plan-btn">Plan video</button>
           </div>
@@ -173,6 +219,14 @@
         </div>
 
         <div class="strip-legend" id="strip-legend" aria-label="Scene types"></div>
+
+        <div class="accuracy-panel" id="accuracy-panel" hidden>
+          <div class="accuracy-head">
+            <span class="accuracy-title">Accuracy checks</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="verify-lesson-btn">Re-verify</button>
+          </div>
+          <ul class="accuracy-list" id="accuracy-list"></ul>
+        </div>
       </section>
 
       <!-- ==================== SCENE EDITOR ==================== -->
@@ -192,6 +246,18 @@
           <p class="empty-copy">Select a scene block above to edit its wording, voice-over, or screenshot focus box.</p>
         </div>
       </section>
+    </section>
+
+    <!-- ==================== TEMPLATE GALLERY (/templates) ==================== -->
+    <section id="view-templates" class="view" aria-label="Template gallery" hidden>
+      <div class="page-head">
+        <div>
+          <h1 class="hero-title">Templates</h1>
+          <p class="gallery-sub">Deterministic 3D experiments and 2D Manim maths templates with parameter bounds and computed signals.</p>
+        </div>
+        <a class="btn btn-secondary" href="/" data-nav="/">Back to editor</a>
+      </div>
+      <div id="templates-list" class="templates-grid"></div>
     </section>
 
     <!-- ==================== LIBRARY (/library) ==================== -->

@@ -177,3 +177,10 @@ features `#B7791F`, chart `#2B6CB0`, cta `#BE185D`.
 - With `GEMINI_API_KEY` set: pasting `examples/jugnu/content.md` → Plan video → a valid plan appears in the strip.
 - A new brand made in the brand builder can plan and render a video.
 - `pytest` passes (add API tests with FastAPI's TestClient, using a fake LLM like `tests/test_director.py`).
+
+## Cutroom Learn Extension
+
+- **Top-bar mode switch (`Ad | Lesson`)**: Preserves Ad mode verbatim while switching the studio form to Lesson inputs (`Topic`, optional `Notes`, `Level`: Beginner / Intermediate / Technical) and calling `POST /api/plan-lesson`.
+- **Lesson strip cards & manifest param editor**: Scene cards surface template summaries; inspecting a Lesson scene reveals manifest-driven inputs for `sim3d.params` and `math2d.params` with live range enforcement and `POST /api/lesson/verify` re-checking.
+- **Accuracy panel**: Renders `check_log` status pills (`verified`, `unchecked`, `failed`) beside the strip and blocks **Make video** / `POST /api/render` (`422`) when any failed check is present.
+- **`/templates` gallery**: Fourth nav route displaying looping muted demo MP4 previews (`GET /api/learn/demo/{id}/video`), parameter metadata, and a **Try in Lesson studio** jump back to `/` with `Lesson` preselected.

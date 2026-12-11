@@ -3,21 +3,21 @@
   "url": "jugnu.ai",
   "theme": "light",
   "colors": {
-    "bg": "#F3F6FF",
-    "bg2": "#DCE7FF",
-    "ink": "#06194A",
-    "muted": "#56658A",
-    "primary": "#2F6FED",
-    "accent": "#8BD450",
-    "accent2": "#3FB6A8",
+    "bg": "#F5F8FF",
+    "bg2": "#DBE8FF",
+    "ink": "#07163B",
+    "muted": "#4B5C82",
+    "primary": "#2563EB",
+    "accent": "#84CC16",
+    "accent2": "#0D9488",
     "card": "#FFFFFF",
-    "danger": "#E5484D"
+    "danger": "#E11D48"
   },
   "font_display": "outfit",
   "font_body": "inter",
   "logo": "logo.png",
   "mark": "mark.png",
-  "voice": "af_heart",
+  "voice": "blend_spark",
   "pronounce": {
     "Jugnu": "dʒˈʊɡnuː"
   },

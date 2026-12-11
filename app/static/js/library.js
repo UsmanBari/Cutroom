@@ -33,11 +33,18 @@ export function initLibrary({ onOpenStoryboard }) {
 
       const title = document.createElement("div");
       title.className = "library-title";
-      title.textContent = vid.title;
+      if (vid.mode === "lesson") {
+        const tag = document.createElement("span");
+        tag.className = "lesson-tag";
+        tag.textContent = "Lesson";
+        title.append(tag, document.createTextNode(vid.title));
+      } else {
+        title.textContent = vid.title;
+      }
 
       const brand = document.createElement("div");
       brand.className = "library-cell";
-      brand.textContent = vid.brand_name || vid.brand;
+      brand.textContent = vid.mode === "lesson" && vid.topic ? vid.topic : (vid.brand_name || vid.brand);
 
       const styleCell = document.createElement("div");
       styleCell.className = "library-cell";

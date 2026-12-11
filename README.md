@@ -202,7 +202,13 @@ To add a scene type or `ui` component:
 | `promo_studio/composer.py` | timing, layout maths, camera moves, captions, transitions → HyperFrames project |
 | `promo_studio/audio.py` | music bed, whooshes, ducking, -14 LUFS mix |
 | `promo_studio/templates/` | the designed scene templates (HTML/CSS + GSAP) |
-| `tests/` | director loop test with a fake LLM |
+| `promo_studio/lesson_director.py` | topic-to-lesson planner, Node/SymPy precompute, accuracy critic |
+| `promo_studio/learn/` | Three.js + Rapier 3D scenes, Manim 2D math scenes, registries & runtime |
+| `tests/` | director, web app, math2d, 3D experiment, and lesson verification tests |
+
+## Cutroom Learn (`Ad | Lesson`)
+
+Cutroom also ships **Cutroom Learn**, a deterministic educational video mode with 11 parameterised simulation and math templates (5 Three.js + Rapier 3D scenes and 6 Manim 2D math scenes), Kokoro word-synced inline KaTeX captions, SymPy/Node precompute verification, and a `Lesson` studio mode + `/templates` demo gallery in the web app. See [docs/LEARN.md](docs/LEARN.md) for architecture, templates, `make-lesson` CLI usage, and verification rules.
 
 ## Known limits (v1)
 
