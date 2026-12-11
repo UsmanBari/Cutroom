@@ -17,7 +17,7 @@ export default {
   },
   signals: ["d", "com_x", "base_edge", "fallen"],
   events: ["slide_start", "release", "settled"],
-  camera: ["pull_back_on_event:release", "orbit_slow"],
+  camera: ["pull_back_on_event:release", "orbit_slow", "edge_closeup"],
 
   async setup(ctx, rawParams = {}) {
     const p = {

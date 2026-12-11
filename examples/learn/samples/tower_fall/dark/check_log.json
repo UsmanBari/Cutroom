@@ -1,0 +1,395 @@
+{
+ "topic": "Why does a tower fall?",
+ "notes_chars": 62,
+ "ok": true,
+ "problems": [],
+ "katex_checks": [
+  {
+   "where": "scene 1 caption_latex[x]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 1 eqcard.latex",
+   "latex": "\\bar{x} = \\frac{1}{n}\\sum x_i",
+   "ok": true
+  },
+  {
+   "where": "scene 1 slider[0]",
+   "latex": "d",
+   "ok": true
+  },
+  {
+   "where": "scene 1 readout[0]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 1 readout[1]",
+   "latex": "edge",
+   "ok": true
+  },
+  {
+   "where": "scene 2 caption_latex[x]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 2 eqcard.latex",
+   "latex": "\\bar{x} \\leq 0.50",
+   "ok": true
+  },
+  {
+   "where": "scene 2 slider[0]",
+   "latex": "d",
+   "ok": true
+  },
+  {
+   "where": "scene 2 readout[0]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 3 overlay_latex",
+   "latex": "n = 5, \\ d_max = 0.28",
+   "ok": true
+  },
+  {
+   "where": "scene 4 overlay_latex",
+   "latex": "\\bar{x} > 0.50 \\implies \\text{collapse}",
+   "ok": true
+  },
+  {
+   "where": "scene 5 text inline math",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 5 highlight inline math",
+   "latex": "\\bar{x}",
+   "ok": true
+  }
+ ],
+ "sympy_checks": [
+  {
+   "step": "\\bar{x} = \\frac{1}{n}\\sum x_i",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 1 eqcard.latex"
+  },
+  {
+   "step": "\\bar{x} \\leq 0.50",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic notation)",
+   "where": "scene 2 eqcard.latex"
+  }
+ ],
+ "precompute_traces": [
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "release"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.3,
+     "start": 0,
+     "end": 0.3
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.75,
+     "start": 0,
+     "end": 0.75
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 1,
+     "start": 0,
+     "end": 1
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.3,
+    "com_x": 0.75,
+    "base_edge": 0.5,
+    "fallen": 1
+   },
+   "scene": 1
+  },
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "balanced"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.14,
+     "start": 0,
+     "end": 0.14
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.35000000000000003,
+     "start": 0,
+     "end": 0.35000000000000003
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 0,
+     "start": 0,
+     "end": 0
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.14,
+    "com_x": 0.35000000000000003,
+    "base_edge": 0.5,
+    "fallen": 0
+   },
+   "scene": 2
+  },
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "release"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.28,
+     "start": 0,
+     "end": 0.28
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.56,
+     "start": 0,
+     "end": 0.56
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 1,
+     "start": 0,
+     "end": 1
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.28,
+    "com_x": 0.56,
+    "base_edge": 0.5,
+    "fallen": 1
+   },
+   "scene": 3
+  },
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "release"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.18,
+     "start": 0,
+     "end": 0.18
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.63,
+     "start": 0,
+     "end": 0.63
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 1,
+     "start": 0,
+     "end": 1
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.18,
+    "com_x": 0.63,
+    "base_edge": 0.5,
+    "fallen": 1
+   },
+   "scene": 4
+  }
+ ],
+ "number_trace": [
+  {
+   "where": "scene_2.narration",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "If we reduce the step size so the total x-bar stays below 0.50, gravity pulls downward inside the base and the tower remains completely stable.",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_4.narration",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "Zooming in on the base edge, an eight block stack with larger overhang pushes x-bar past 0.50 and triggers an immediate structural collapse.",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_4.on_screen",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "Crossing the 0.50 tipping boundary",
+   "status": "traced",
+   "source": "source:topic/notes"
+  }
+ ],
+ "text_only_runtime_pct": 11.5,
+ "estimated_runtime_s": 38.33,
+ "level": "beginner",
+ "duration": 40.0,
+ "format": "portrait",
+ "provider": "gemini",
+ "model": "gemini-flash-lite-latest",
+ "rounds_used": 4,
+ "round_history": [
+  {
+   "round": 1,
+   "ok": false,
+   "problems": [
+    "Scene 2 template check/precompute failed: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'.",
+    "Estimated video length is 30.5s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~27 more spoken words across visual scenes.",
+    "Scene 2: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'."
+   ]
+  },
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
+    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
+    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
+   ]
+  },
+  {
+   "round": 3,
+   "ok": false,
+   "problems": [
+    "Number \"0.55\" in scene 2 narration \"If we reduce the step size so the total x-bar stays below 0.\" is not in the source content. Remove it or use a real one.",
+    "Untraced number '0.55' in scene_2.narration (\"If we reduce the step size so the total x-bar stays below 0.\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy."
+   ]
+  },
+  {
+   "round": 4,
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "critic_verdicts": [
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
+    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
+    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
+   ],
+   "verdict": {
+    "misconception_risk": "issue",
+    "missing_definition": "issue",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "issue"
+   }
+  },
+  {
+   "round": 4,
+   "ok": true,
+   "problems": [],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
+   }
+  }
+ ],
+ "band_audit": {
+  "ok": true,
+  "violations": [],
+  "samples": [
+   {
+    "t": 4.27,
+    "active": [
+     "s0"
+    ]
+   },
+   {
+    "t": 12.82,
+    "active": [
+     "s1"
+    ]
+   },
+   {
+    "t": 21.37,
+    "active": [
+     "s2"
+    ]
+   },
+   {
+    "t": 29.92,
+    "active": [
+     "s3"
+    ]
+   },
+   {
+    "t": 38.47,
+    "active": [
+     "s3"
+    ]
+   }
+  ]
+ },
+ "frame_audit": {
+  "ok": true,
+  "sampled": 85,
+  "blank_frames": []
+ },
+ "requested_duration": 40.0,
+ "actual_duration": 42.77,
+ "built_total": 42.74,
+ "planner_model": "gemini/gemini-flash-lite-latest"
+}

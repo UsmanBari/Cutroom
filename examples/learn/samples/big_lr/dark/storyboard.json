@@ -1,0 +1,295 @@
+{
+  "title": "Why can a big learning rate break training?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "voice": "",
+  "speed": 1.05,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": [
+    "OVERSHOOT",
+    "CONTOURS",
+    "CURVATURE",
+    "STABLE",
+    "TAKEAWAY"
+  ],
+  "scenes": [
+    {
+      "narration": "When the learning rate eta is set too high at 0.98, gradient descent overshoots the minimum and violently diverges across the loss landscape.",
+      "min_duration": 8.5,
+      "transition": "cut",
+      "chapter": "overshoot",
+      "caption_latex": {
+        "eta": "\\eta"
+      },
+      "hook_text": "Why does a big learning rate break training?",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "split",
+      "card": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "eqcard",
+        "title": "// loss surface update",
+        "latex": "x \\leftarrow x - \\eta \\nabla f(x)",
+        "sliders": [
+          {
+            "label_latex": "\\eta",
+            "signal": "eta",
+            "min": 0.02,
+            "max": 1.4,
+            "fmt": ".2f"
+          }
+        ],
+        "readouts": [
+          {
+            "label_latex": "\\text{loss}",
+            "signal": "loss",
+            "fmt": ".2f",
+            "warn_when": "overshot > 0.5"
+          }
+        ],
+        "status": [
+          {
+            "when": "overshot > 0.5",
+            "text": "eta too large -> overshoots",
+            "tone": "bad"
+          },
+          {
+            "when": "overshot <= 0.5",
+            "text": "stepping down the slope",
+            "tone": "ok"
+          }
+        ],
+        "static_signals": {}
+      },
+      "sim": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {
+          "expr": "0.35*x**2 + 1.15*y**2",
+          "x0": 2.5,
+          "y0": 1.8,
+          "eta": 0.98,
+          "steps": 8,
+          "start_at": 0.4,
+          "step_dt": 0.65
+        },
+        "camera": "pull_back_on_event:overshoot",
+        "duration_hint": 0.0,
+        "sync": {
+          "overshoot": "overshoots"
+        }
+      }
+    },
+    {
+      "narration": "On a two-dimensional contour map, the ball rolls inward perpendicular to the curves, guided directly by the gradient toward the valley floor.",
+      "min_duration": 8.0,
+      "transition": "fade",
+      "chapter": "contour descent",
+      "caption_latex": {
+        "contours": "f(x,y)"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "math2d",
+      "template": "gradient_descent_2d",
+      "params": {
+        "expr": "0.35*x**2 + 1.15*y**2",
+        "x0": 2.6,
+        "y0": 2.1,
+        "lr": 0.36,
+        "steps": 7
+      },
+      "sync": {
+        "show_contours": "contours",
+        "start_descent": "step",
+        "converge": "valley"
+      },
+      "duration_hint": 0.0
+    },
+    {
+      "narration": "When a region has steep walls, even a moderate learning rate of 0.65 can bounce erratically back and forth across the narrow ravine.",
+      "min_duration": 8.0,
+      "transition": "fade",
+      "chapter": "steep curvature",
+      "caption_latex": {
+        "eta": "\\eta"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "split",
+      "card": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "eqcard",
+        "title": "// steep ravine",
+        "latex": "\\eta = 0.65 \\text{ (steep walls)}",
+        "sliders": [
+          {
+            "label_latex": "\\eta",
+            "signal": "eta",
+            "min": 0.02,
+            "max": 1.4,
+            "fmt": ".2f"
+          }
+        ],
+        "readouts": [
+          {
+            "label_latex": "\\text{loss}",
+            "signal": "loss",
+            "fmt": ".2f",
+            "warn_when": "overshot > 0.5"
+          }
+        ],
+        "status": [
+          {
+            "when": "overshot > 0.5",
+            "text": "bouncing across steep walls",
+            "tone": "warn"
+          }
+        ],
+        "static_signals": {}
+      },
+      "sim": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {
+          "expr": "0.20*x**2 + 1.80*y**2",
+          "x0": 2.2,
+          "y0": 2.0,
+          "eta": 0.65,
+          "steps": 8,
+          "start_at": 0.4,
+          "step_dt": 0.65
+        },
+        "camera": "orbit_slow",
+        "duration_hint": 0.0,
+        "sync": {}
+      }
+    },
+    {
+      "narration": "Lower eta to 0.22, and each step shrinks safely until the ball settles precisely at the bottom of the smooth loss bowl.",
+      "min_duration": 8.0,
+      "transition": "fade",
+      "chapter": "stable descent",
+      "caption_latex": {
+        "eta": "\\eta"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "split",
+      "card": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "eqcard",
+        "title": "// stable update",
+        "latex": "\\eta = 0.22 \\le 0.45",
+        "sliders": [
+          {
+            "label_latex": "\\eta",
+            "signal": "eta",
+            "min": 0.02,
+            "max": 1.4,
+            "fmt": ".2f"
+          }
+        ],
+        "readouts": [
+          {
+            "label_latex": "\\text{loss}",
+            "signal": "loss",
+            "fmt": ".2f",
+            "warn_when": ""
+          }
+        ],
+        "status": [
+          {
+            "when": "overshot <= 0.5",
+            "text": "converges smoothly to minimum",
+            "tone": "ok"
+          }
+        ],
+        "static_signals": {}
+      },
+      "sim": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {
+          "expr": "0.35*x**2 + 1.15*y**2",
+          "x0": 2.8,
+          "y0": 2.0,
+          "eta": 0.22,
+          "steps": 8,
+          "start_at": 0.4,
+          "step_dt": 0.65
+        },
+        "camera": "orbit_slow",
+        "duration_hint": 0.0,
+        "sync": {}
+      }
+    },
+    {
+      "narration": "Keep eta small enough to stay inside the bowl.",
+      "min_duration": 3.4,
+      "transition": "fade",
+      "chapter": "takeaway",
+      "caption_latex": {},
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "type": "statement",
+      "text": "Keep [$\\eta$] below the valley's curvature limit.",
+      "highlight": "$\\eta$",
+      "sub": "Large steps leap past the minimum and diverge.",
+      "brackets": true
+    }
+  ]
+}

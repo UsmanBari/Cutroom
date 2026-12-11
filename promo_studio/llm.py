@@ -191,7 +191,9 @@ def complete(
             raise
         except Exception as exc:
             classified = classify_error(exc, resolved.api_key)
-            if attempt < len(delays) and "(429)" in classified:
+            low_cls = classified.lower()
+            is_transient = "(429)" in classified or any(t in low_cls for t in ("502", "503", "504", "unavailable", "overloaded"))
+            if attempt < len(delays) and is_transient:
                 time.sleep(delays[attempt])
                 attempt += 1
                 continue

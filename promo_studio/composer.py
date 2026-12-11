@@ -322,7 +322,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             caps=caps,
             hook_text_html=render_inline_math_html(sc.hook_text, sc.caption_latex, spoken_symbols=has_learn) if sc.hook_text else "",
             overlay_label_html=render_inline_math_html(sc.overlay_label, sc.caption_latex, spoken_symbols=has_learn) if sc.overlay_label else "",
-            overlay_latex=sc.overlay_latex,
+            overlay_latex=_norm_katex(sc.overlay_latex),
         )
         avail_h = content_h if caps else full_h
         if typ == "hook":
@@ -360,7 +360,10 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif typ == "chaos":
             s.update(_chaos_layout(sc, inten, content_w, avail_h, u))
         elif typ == "statement":
-            s.update(_statement_layout(sc, content_w, avail_h, u, spoken_symbols=has_learn))
+            st_lay = _statement_layout(sc, content_w, avail_h, u, spoken_symbols=has_learn)
+            if has_learn:
+                st_lay["brackets"] = False
+            s.update(st_lay)
         elif typ == "sim3d":
             s.update(_sim3d_layout(sc, learn_band, out_fps, inten, params_override=it.get("synced_params")))
         elif typ == "eqcard":
@@ -675,7 +678,7 @@ def render_inline_math_html(text: str, extra_map: dict[str, str] | None = None, 
     for m in _INLINE_TEX_RE.finditer(text):
         before = text[pos : m.start()]
         out_parts.append(_replace_spoken_symbols(before, sym_map, sym_pattern))
-        tex = m.group(1).strip()
+        tex = _norm_katex(m.group(1).strip())
         out_parts.append(f'<span class="cap-katex" data-latex="{_esc(tex)}">{_esc(tex)}</span>')
         pos = m.end()
     out_parts.append(_replace_spoken_symbols(text[pos:], sym_map, sym_pattern))
@@ -818,8 +821,95 @@ def _particles(W: int, H: int, u: float, count: int = 28) -> list[dict]:
     return pts
 
 
+_INLINE_WORD_SUBS = re.compile(
+    r"(?<=[A-Za-z0-9}])_(max|min|avg|opt|new|old|base|step|edge|prev|next|init|true|pred|loss|grad|blocks)\b"
+)
+
+
+def _norm_katex(tex: str) -> str:
+    """Wrap common unbraced multi-letter subscripts (e.g. d_max -> d_{\\text{max}}) for clean KaTeX rendering."""
+    if not tex:
+        return tex
+    return _INLINE_WORD_SUBS.sub(lambda m: f"_{{\\text{{{m.group(1)}}}}}", tex)
+
+
 def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _merge_caption_math_words(
+    words: list[tuple[str, float, float, int]],
+    items,
+) -> list[tuple[str, float, float, int, str | None]]:
+    """Merge multi-word formula spans/caption_latex phrases into single KaTeX tokens (zero token soup)."""
+    out: list[tuple[str, float, float, int, str | None]] = []
+    i = 0
+    n = len(words)
+    while i < n:
+        w_txt, a, b, s_idx = words[i]
+        sc_obj = items[s_idx]["scene"]
+        latex_map = dict(learn_registry.SPOKEN_SYMBOL_LATEX)
+        latex_map.update({str(lk).lower(): str(lv) for lk, lv in (getattr(sc_obj, "caption_latex", {}) or {}).items()})
+
+        # Drop standalone lone punctuation tokens emitted by aligners
+        if not w_txt.strip(".,;:!?\"'()[] "):
+            i += 1
+            continue
+
+        # Try longest multi-word phrase match from latex_map within the same scene (up to 4 words)
+        matched_multi = False
+        for span_len in range(min(4, n - i), 1, -1):
+            sub = words[i : i + span_len]
+            if any(x[3] != s_idx for x in sub):
+                continue
+            phrase = " ".join(x[0].strip(",;:!?\"'") for x in sub).lower()
+            if phrase in latex_map:
+                out.append((" ".join(x[0] for x in sub), sub[0][1], sub[-1][2], s_idx, latex_map[phrase]))
+                i += span_len
+                matched_multi = True
+                break
+        if matched_multi:
+            continue
+
+        # Collapse spoken equations like "det ( A ) = 3." or "det(A) = 3" into one unified KaTeX span
+        low = w_txt.lower().rstrip(".,;:")
+        if (low == "det" or low.startswith("det(")) and i + 1 < n and words[i + 1][3] == s_idx:
+            # Look ahead through symbols/numbers belonging to an equation (=, (, ), multi-digit/decimal nums, single letters)
+            j = i + 1
+            while j < min(n, i + 8) and words[j][3] == s_idx:
+                nxt_raw = words[j][0].strip(",;:")
+                nxt_num = nxt_raw.rstrip(".!?")
+                if re.match(r"^(?:[=()+\-*/]|-?\d+(?:\.\d+)?|[A-Za-z]|\([^)]*\)|lambda|eta)$", nxt_num, re.I):
+                    j += 1
+                    # Stop after the RHS numeric value if sentence ended on this word
+                    if re.search(r"[.!?]$", nxt_raw) and "=" in " ".join(x[0] for x in words[i:j]):
+                        break
+                else:
+                    break
+            if j > i + 1:
+                seg = words[i:j]
+                expr = " ".join(x[0].strip(",;:!?") for x in seg)
+                if "=" in expr:
+                    expr = re.sub(r"\bdet\b", r"\\det", expr)
+                    expr = re.sub(r"\blambda\b", r"\\lambda", expr, flags=re.I)
+                    expr = re.sub(r"\s+\(", "(", expr)
+                    expr = re.sub(r"\(\s+", "(", expr)
+                    expr = re.sub(r"\s+\)", ")", expr)
+                    expr = re.sub(r"\s*=\s*", " = ", expr)
+                    expr = re.sub(r"\.\s*$", "", expr)
+                    out.append((expr, seg[0][1], seg[-1][2], s_idx, expr))
+                    i = j
+                    continue
+
+        bare = w_txt.strip(",;:").strip(".!?\"'()[]").lower()
+        tex = latex_map.get(bare)
+        if not tex and w_txt.strip(",;:").startswith("$") and w_txt.strip(",;:").rstrip(".!?").endswith("$"):
+            raw_t = w_txt.strip(",;:").rstrip(".!?")[1:-1]
+            if raw_t:
+                tex = raw_t
+        out.append((w_txt, a, b, s_idx, tex))
+        i += 1
+    return out
 
 
 def _captions(
@@ -833,9 +923,14 @@ def _captions(
     """Group words into phrase chunks; show each chunk while spoken and highlight active word."""
     max_words = 5 if cap_mode == "learn" else 3
     max_chars = 24 if cap_mode == "learn" else 17
-    chunks: list[list[tuple[str, float, float, int]]] = []
+    merged = (
+        _merge_caption_math_words(words, items)
+        if cap_mode == "learn"
+        else [(w[0], w[1], w[2], w[3], None) for w in words]
+    )
+    chunks: list[list[tuple[str, float, float, int, str | None]]] = []
     cur: list = []
-    for w in words:
+    for w in merged:
         if cur and (len(cur) >= max_words or sum(len(x[0]) for x in cur) + len(w[0]) > max_chars or w[3] != cur[-1][3]
                     or re.search(r"[.!?,;:]$", cur[-1][0])):
             chunks.append(cur)
@@ -859,9 +954,6 @@ def _captions(
     for k, ch in enumerate(chunks):
         start, end = max(0.1, ch[0][1] - 0.02), ch[-1][2] + 0.15
         scene_idx = ch[0][3]
-        scene_obj = items[scene_idx]["scene"]
-        latex_map = dict(learn_registry.SPOKEN_SYMBOL_LATEX) if cap_mode == "learn" else {}
-        latex_map.update({str(lk).lower(): str(lv) for lk, lv in (getattr(scene_obj, "caption_latex", {}) or {}).items()})
         scene_end = items[scene_idx]["t0"] + items[scene_idx]["dur"]
         hard_stop = scene_end - 0.05
         if k + 1 < len(chunks):  # strictly one group on screen at a time
@@ -871,13 +963,13 @@ def _captions(
         span_parts = []
         for j, w in enumerate(ch):
             clean = w[0].strip(",;:")
-            bare_key = clean.strip(".!?\"'()[]").lower()
-            trail_punct = clean[len(clean.rstrip(".!?"))] if clean.rstrip(".!?") != clean else ""
-            if cap_mode == "learn" and clean.startswith("$") and clean.rstrip(".!?").endswith("$") and len(clean.rstrip(".!?")) > 2:
-                raw_tex = clean.rstrip(".!?")[1:-1]
-                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(raw_tex)}">{_esc(raw_tex)}</span>{_esc(trail_punct)}</span>')
-            elif cap_mode == "learn" and bare_key in latex_map:
-                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(latex_map[bare_key])}">{_esc(bare_key)}</span>{_esc(trail_punct)}</span>')
+            tex = w[4]
+            if cap_mode == "learn" and tex:
+                # Keep expressive ?/! if meaningful, but drop trailing "." after full math formulas so no lone full stop renders
+                raw_trail = clean[len(clean.rstrip(".!?"))] if clean.rstrip(".!?") != clean else ""
+                is_formula = any(op in tex for op in ("=", "(", "\\frac", "\\det", "\\sum"))
+                trail_punct = "" if (is_formula and raw_trail == ".") else raw_trail
+                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(tex)}">{_esc(clean)}</span>{_esc(trail_punct)}</span>')
             else:
                 span_parts.append(f'<span id="c{k}w{j}">{_esc(clean)}</span>')
         spans = " ".join(span_parts) if cap_mode == "learn" else "".join(span_parts)
@@ -889,9 +981,10 @@ def _captions(
             js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
         js.append(f'  tl.set("#c{k}", {{ opacity: 0, visibility: "hidden" }}, {end:.3f});')
         if cap_mode == "learn":
-            hi_col = c.accent if brand.theme == "light" else "#FF5A5F"
-            base_col = c.ink if brand.theme == "light" else "#F8FAFC"
+            hi_col = c.accent if brand.theme == "light" else "#F2C94C"
+            base_col = c.ink if brand.theme == "light" else "#F4F7FA"
             for j, w in enumerate(ch):
+                js.append(f'  tl.set("#c{k}w{j}", {{ color: "{base_col}" }}, {start:.3f});')
                 js.append(f'  tl.set("#c{k}w{j}", {{ color: "{hi_col}" }}, {max(start, w[1]):.3f});')
                 if j < len(ch) - 1:
                     js.append(f'  tl.set("#c{k}w{j}", {{ color: "{base_col}" }}, {ch[j + 1][1]:.3f});')

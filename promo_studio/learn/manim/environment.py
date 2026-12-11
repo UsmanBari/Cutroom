@@ -50,8 +50,25 @@ def check_latex(log: Callable[[str], None] = print, warn_once: bool = True) -> d
 
 
 def katex_asset_key(latex: str, color: str = "#F4F7FA", display: bool = True) -> str:
-    payload = json.dumps({"latex": latex, "color": color, "display": display}, sort_keys=True)
+    payload = json.dumps({"v": 2, "latex": latex, "color": color, "display": display}, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
+
+
+def _crop_transparent_png(path: Path, pad: int = 2) -> None:
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            rgba = im.convert("RGBA")
+            bbox = rgba.getbbox()
+            if bbox:
+                x0 = max(0, bbox[0] - pad)
+                y0 = max(0, bbox[1] - pad)
+                x1 = min(rgba.width, bbox[2] + pad)
+                y1 = min(rgba.height, bbox[3] + pad)
+                rgba.crop((x0, y0, x1, y1)).save(path)
+    except Exception:
+        pass
 
 
 def render_katex_batch(
@@ -90,6 +107,8 @@ def render_katex_batch(
             if proc.returncode != 0:
                 err = (proc.stderr or proc.stdout).strip()
                 raise RuntimeError(f"KaTeX fallback renderer failed: {err}")
+            for j in jobs:
+                _crop_transparent_png(Path(j["out"]), pad=2)
             log(f"[math2d] rendered {len(jobs)} KaTeX formula asset(s)")
         finally:
             if jobs_file.exists():

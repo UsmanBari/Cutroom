@@ -89,7 +89,7 @@ def apply_palette_for_bg(bg_color: str) -> dict[str, str]:
 
 
 def _katex_asset_key(latex: str, color: str = "#F4F7FA", display: bool = True) -> str:
-    payload = json.dumps({"latex": latex, "color": color, "display": display}, sort_keys=True)
+    payload = json.dumps({"v": 2, "latex": latex, "color": color, "display": display}, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
 
 
@@ -108,6 +108,7 @@ class FrameBand:
     right_x: float
     top_y: float
     bottom_y: float
+    plot_top: float = 0.0
 
 
 def compute_band(W: int, H: int, safe_zone: str = "full", has_caps: bool = True) -> FrameBand:
@@ -139,9 +140,9 @@ def compute_band(W: int, H: int, safe_zone: str = "full", has_caps: bool = True)
     center_x = 0.5 * (left_x + right_x)
     center_y = 0.5 * (top_y + bottom_y)
 
-    header_h = min(2.75, height * 0.26)
-    header_y = top_y - header_h * 0.52
-    gap = 0.18
+    header_h = min(3.10, height * 0.28)
+    header_y = top_y - header_h * 0.50
+    gap = 0.16
     plot_top = top_y - header_h - gap
     plot_h = max(4.2, plot_top - bottom_y)
     plot_y = 0.5 * (plot_top + bottom_y)
@@ -159,6 +160,7 @@ def compute_band(W: int, H: int, safe_zone: str = "full", has_caps: bool = True)
         right_x=right_x,
         top_y=top_y,
         bottom_y=bottom_y,
+        plot_top=plot_top,
     )
 
 
@@ -217,14 +219,14 @@ class LearnMathScene(Scene):
         self,
         latex: str,
         color: str | None = None,
-        target_h: float = 0.78,
+        target_h: float = 0.72,
         max_w: float | None = None,
         display: bool = True,
         substrings_to_isolate: list[str] | None = None,
     ) -> Mobject:
         color = color or PALETTE["ink"]
-        # Enforce phone-legible minimums at 1080 width (1.0 unit = 120 px -> 0.62 = 74.4 px eqs, 0.42 = 50.4 px symbols)
-        min_h = 0.62 if display else 0.42
+        # After tight PNG cropping, 1 Manim unit = 120 px at 1080 width -> >= 0.42 = >= 50 px real ink height.
+        min_h = 0.50 if display else 0.42
         target_h = max(min_h, float(target_h))
         if self._has_latex:
             kw: dict[str, Any] = {}
@@ -240,7 +242,7 @@ class LearnMathScene(Scene):
                 mob = ImageMobject(png)
                 mob.height = target_h
             else:
-                mob = Text(latex.replace("\\", ""), color=color, font_size=44)
+                mob = Text(latex.replace("\\", ""), color=color, font_size=46)
                 if mob.height > 0:
                     mob.scale(target_h / mob.height)
         if max_w and mob.width > max_w:
@@ -248,16 +250,109 @@ class LearnMathScene(Scene):
         mob.set_z_index(10)
         return mob
 
-    def make_label(self, text: str, color: str | None = None, font_size: float = 40, max_w: float | None = None) -> Text:
+    def make_label(self, text: str, color: str | None = None, font_size: float = 42, max_w: float | None = None) -> Text:
         color = color or PALETTE["muted"]
-        font_size = max(38.0, float(font_size))
+        font_size = max(40.0, float(font_size))
         lbl = Text(text, color=color, font="Schibsted Grotesk", font_size=font_size)
-        if lbl.height > 0 and lbl.height < 0.38:  # >= 45.6 px at 1080 width
-            lbl.scale(0.38 / lbl.height)
+        if lbl.height > 0 and lbl.height < 0.41:  # >= 49.2 px at 1080 width
+            lbl.scale(0.41 / lbl.height)
         if max_w and lbl.width > max_w:
             lbl.scale(max_w / lbl.width)
         lbl.set_z_index(10)
         return lbl
+
+    def add_clip_masks(self, band: FrameBand | None = None, show_border: bool = True) -> list[Mobject]:
+        """Opaque background masks outside the plot rectangle so warped grid/axes NEVER bleed off-screen or into the header card."""
+        from manim import Rectangle, RoundedRectangle
+
+        b = band or self._band
+        fw = float(config.frame_width)
+        fh = float(config.frame_height)
+        half_w, half_h = fw * 0.5, fh * 0.5
+        ptop = b.plot_top if b.plot_top else (b.plot_y + b.plot_h * 0.5)
+        pbot = b.bottom_y
+        pleft = b.left_x
+        pright = b.right_x
+        masks: list[Mobject] = []
+
+        def _rect(w: float, h: float, cx: float, cy: float) -> Rectangle:
+            r = Rectangle(width=max(0.05, w), height=max(0.05, h), fill_color=PALETTE["bg"], fill_opacity=1.0, stroke_width=0)
+            r.move_to(np.array([cx, cy, 0.0]))
+            r.set_z_index(4)
+            return r
+
+        # Top mask from plot_top up to top of frame, bottom mask from pbot down, left/right side strips
+        if half_h - ptop > 0.01:
+            masks.append(_rect(fw + 0.4, (half_h - ptop) + 0.3, 0.0, 0.5 * (half_h + ptop) + 0.1))
+        if pbot + half_h > 0.01:
+            masks.append(_rect(fw + 0.4, (pbot + half_h) + 0.3, 0.0, 0.5 * (pbot - half_h) - 0.1))
+        if pleft + half_w > 0.01:
+            masks.append(_rect((pleft + half_w) + 0.3, fh + 0.4, 0.5 * (pleft - half_w) - 0.1, 0.0))
+        if half_w - pright > 0.01:
+            masks.append(_rect((half_w - pright) + 0.3, fh + 0.4, 0.5 * (half_w + pright) + 0.1, 0.0))
+        if show_border:
+            frame_rect = RoundedRectangle(
+                width=max(0.5, pright - pleft),
+                height=max(0.5, ptop - pbot),
+                corner_radius=0.14,
+                stroke_color=PALETTE["grid_major"],
+                stroke_width=1.8,
+                stroke_opacity=0.65,
+                fill_opacity=0.0,
+            )
+            frame_rect.move_to(np.array([0.5 * (pleft + pright), 0.5 * (ptop + pbot), 0.0]))
+            frame_rect.set_z_index(5)
+            masks.append(frame_rect)
+        self.add(*masks)
+        return masks
+
+    def add_top_card(self, band: FrameBand | None = None, pad_x: float = 0.02, pad_y: float = 0.08) -> Mobject:
+        """Unified full-width rounded top card anchored cleanly inside band.header (replaces scattered tiny corner chips)."""
+        from manim import RoundedRectangle
+
+        b = band or self._band
+        card = RoundedRectangle(
+            width=max(2.0, b.width - pad_x * 2),
+            height=max(1.2, b.header_h - pad_y * 2),
+            corner_radius=0.22,
+            fill_color=PALETTE["panel"],
+            fill_opacity=0.94,
+            stroke_color=PALETTE["grid_major"],
+            stroke_width=2.0,
+            stroke_opacity=0.82,
+        )
+        card.move_to(np.array([b.center_x, b.header_y, 0.0]))
+        card.set_z_index(6)
+        return card
+
+    def clip_point_in_plot(self, pt: np.ndarray, origin: np.ndarray, band: FrameBand | None = None, pad: float = 0.24) -> np.ndarray:
+        """Intersect ray from `origin` toward `pt` with padded plot rectangle so arrows always end inside the band."""
+        b = band or self._band
+        ptop = (b.plot_top if b.plot_top else (b.plot_y + b.plot_h * 0.5)) - pad
+        pbot = b.bottom_y + pad
+        pleft = b.left_x + pad
+        pright = b.right_x - pad
+        dx = float(pt[0] - origin[0])
+        dy = float(pt[1] - origin[1])
+        t_max = 1.0
+        if dx > 1e-6:
+            t_max = min(t_max, (pright - origin[0]) / dx)
+        elif dx < -1e-6:
+            t_max = min(t_max, (pleft - origin[0]) / dx)
+        if dy > 1e-6:
+            t_max = min(t_max, (ptop - origin[1]) / dy)
+        elif dy < -1e-6:
+            t_max = min(t_max, (pbot - origin[1]) / dy)
+        t_max = max(0.05, t_max)
+        return np.array([origin[0] + t_max * dx, origin[1] + t_max * dy, 0.0])
+
+    def clip_line_to_plot(self, p0: np.ndarray, p1: np.ndarray, band: FrameBand | None = None, pad: float = 0.10) -> tuple[np.ndarray, np.ndarray]:
+        """Extend or clip symmetric line segment through origin cleanly to plot boundaries."""
+        b = band or self._band
+        mid = 0.5 * (p0 + p1)
+        a = self.clip_point_in_plot(p0, mid, b, pad=pad)
+        c = self.clip_point_in_plot(p1, mid, b, pad=pad)
+        return a, c
 
     def clamp_in_band(self, mob: Mobject, band: FrameBand | None = None, pad_x: float = 0.14, pad_y: float = 0.16) -> Mobject:
         b = band or self._band
@@ -301,9 +396,8 @@ class LearnMathScene(Scene):
             faded_line_ratio=2,
             axis_config={
                 "stroke_color": PALETTE["axis"],
-                "stroke_width": 2.5,
-                "include_tip": True,
-                "tip_length": 0.16,
+                "stroke_width": 2.4,
+                "include_tip": False,
             },
         )
         plane.move_to(np.array([band.center_x, band.plot_y, 0.0]))
