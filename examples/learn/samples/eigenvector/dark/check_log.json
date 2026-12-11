@@ -1,6 +1,6 @@
 {
  "topic": "What is an eigenvector?",
- "notes_chars": 105,
+ "notes_chars": 334,
  "ok": true,
  "problems": [],
  "katex_checks": [
@@ -15,12 +15,7 @@
    "ok": true
   },
   {
-   "where": "scene 3 caption_latex[sigma]",
-   "latex": "\\sigma",
-   "ok": true
-  },
-  {
-   "where": "scene 4 caption_latex[lambda]",
+   "where": "scene 3 caption_latex[lambda]",
    "latex": "\\lambda",
    "ok": true
   },
@@ -73,17 +68,6 @@
   },
   {
    "scene": 3,
-   "template": "circle_to_ellipse",
-   "kind": "math2d",
-   "summary": {
-    "singular_values": [
-     2.287379,
-     1.066723
-    ]
-   }
-  },
-  {
-   "scene": 4,
    "template": "eigenvectors",
    "kind": "math2d",
    "summary": {
@@ -102,43 +86,53 @@
      ]
     ]
    }
+  },
+  {
+   "scene": 4,
+   "template": "linear_transform",
+   "kind": "math2d",
+   "summary": {
+    "det": 1.0
+   }
   }
  ],
+ "loss_tables": [],
  "number_trace": [
+  {
+   "where": "scene_1.narration",
+   "raw": "2",
+   "canon": "2",
+   "text": "Matrix A warps the 2D grid, tilting basis vectors while scaling areas by its determinant, three.",
+   "status": "traced",
+   "source": "param:math2d.linear_transform.matrix"
+  },
   {
    "where": "scene_5.on_screen",
    "raw": "0",
    "canon": "0",
-   "text": "$\\det(A - \\lambda I) = 0$ reveals every invariant axis.",
+   "text": "$\\det(A - \\lambda I) = 0$ finds every invariant axis.",
    "status": "traced",
    "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 11.6,
- "estimated_runtime_s": 40.74,
+ "text_only_runtime_pct": 13.5,
+ "estimated_runtime_s": 37.58,
  "level": "intermediate",
  "duration": 40.0,
  "format": "portrait",
  "provider": "gemini",
  "model": "gemini-flash-lite-latest",
- "rounds_used": 2,
+ "rounds_used": 1,
  "round_history": [
   {
    "round": 1,
-   "ok": false,
-   "problems": [
-    "Estimated video length is 27.3s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~36 more spoken words across visual scenes."
-   ]
-  },
-  {
-   "round": 2,
    "ok": true,
    "problems": []
   }
  ],
  "critic_verdicts": [
   {
-   "round": 2,
+   "round": 1,
    "ok": true,
    "problems": [],
    "verdict": {
@@ -154,31 +148,31 @@
   "violations": [],
   "samples": [
    {
-    "t": 4.14,
+    "t": 3.81,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 12.41,
+    "t": 11.43,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 20.68,
+    "t": 19.05,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 28.95,
+    "t": 26.66,
     "active": [
      "s3"
     ]
    },
    {
-    "t": 37.22,
+    "t": 34.28,
     "active": [
      "s4"
     ]
@@ -187,11 +181,11 @@
  },
  "frame_audit": {
   "ok": true,
-  "sampled": 82,
+  "sampled": 76,
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 41.37,
- "built_total": 41.36,
+ "actual_duration": 38.1,
+ "built_total": 38.09,
  "planner_model": "gemini/gemini-flash-lite-latest"
 }

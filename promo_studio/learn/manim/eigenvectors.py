@@ -54,7 +54,8 @@ def required_katex(params: dict) -> list[tuple[str, str, bool]]:
     l1, l2 = float(vals[0]), float(vals[1])
     items = [
         (format_matrix_latex(params["matrix"], "A"), PALETTE["ink"], True),
-        (rf"\lambda_1 = {fmt_num(l1)},\; \lambda_2 = {fmt_num(l2)}", PALETTE["teal"], True),
+        (rf"\lambda_1 = {fmt_num(l1)}", PALETTE["vec_a"], True),
+        (rf"\lambda_2 = {fmt_num(l2)}", PALETTE["vec_b"], True),
     ]
     for st in DERIVATION_STEPS:
         items.append((st, PALETTE["accent"], True))
@@ -112,16 +113,18 @@ class EigenvectorsScene(LearnMathScene):
         tev1 = Arrow(origin, tp1, buff=0, color=PALETTE["vec_a"], stroke_width=9.5, max_tip_length_to_length_ratio=0.15)
         tev2 = Arrow(origin, tp2, buff=0, color=PALETTE["vec_b"], stroke_width=9.5, max_tip_length_to_length_ratio=0.15)
 
-        # ONE large unified header card across the top band (>= 48 px real ink height on every equation/label)
+        # ONE large unified header card across the top band (>= 48 px glyphs, >= 45 px horizontal gap between columns)
         top_card = self.add_top_card(band)
-        card_left = top_card.get_left()[0] + 0.36
-        card_right = top_card.get_right()[0] - 0.36
+        card_left = top_card.get_left()[0] + 0.34
+        card_right = top_card.get_right()[0] - 0.34
         card_cy = top_card.get_center()[1]
+        col_gap = 0.46  # ~55 px gap at 1080 width (> 40 px requirement)
 
-        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "A"), color=PALETTE["ink"], target_h=1.18, max_w=band.width * 0.40)
+        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "A"), color=PALETTE["ink"], target_h=1.22, max_w=band.width * 0.36)
         mat_tex.move_to(np.array([card_left + mat_tex.width * 0.5, card_cy, 0.0]))
+        right_col_w = max(2.2, card_right - (mat_tex.get_right()[0] + col_gap))
 
-        eq_tex = self.make_tex(DERIVATION_STEPS[0], color=PALETTE["accent"], target_h=0.64, max_w=band.width * 0.52)
+        eq_tex = self.make_tex(DERIVATION_STEPS[0], color=PALETTE["accent"], target_h=0.62, max_w=right_col_w)
         eq_tex.move_to(np.array([card_right - eq_tex.width * 0.5, card_cy + 0.44, 0.0]))
 
         if show_grid:
@@ -144,20 +147,21 @@ class EigenvectorsScene(LearnMathScene):
         self.play_timed(*tr, run_time=1.6)
 
         self.wait_for_beat("show_values", default_at=3.4)
-        lams_tex = self.make_tex(
-            rf"\lambda_1 = {fmt_num(l1)},\; \lambda_2 = {fmt_num(l2)}",
-            color=PALETTE["teal"],
-            target_h=0.56,
-            max_w=band.width * 0.52,
-        )
-        lams_tex.move_to(np.array([card_right - lams_tex.width * 0.5, card_cy - 0.50, 0.0]))
-        self.play_timed(FadeIn(lams_tex), run_time=0.65)
+        from manim import Group
+        lam1_tex = self.make_tex(rf"\lambda_1 = {fmt_num(l1)}", color=PALETTE["vec_a"], target_h=0.54)
+        lam2_tex = self.make_tex(rf"\lambda_2 = {fmt_num(l2)}", color=PALETTE["vec_b"], target_h=0.54)
+        lams_grp = Group(lam1_tex, lam2_tex).arrange(RIGHT, buff=0.34)
+        if lams_grp.width > right_col_w:
+            lams_grp.scale(right_col_w / lams_grp.width)
+        lams_grp.move_to(np.array([card_right - lams_grp.width * 0.5, card_cy - 0.50, 0.0]))
+        lams_grp.set_z_index(10)
+        self.play_timed(FadeIn(lams_grp), run_time=0.65)
 
         if show_deriv:
             self.wait_for_beat("show_derivation", default_at=4.6)
             cur_eq = eq_tex
             for step_str in DERIVATION_STEPS[1:]:
-                nxt_eq = self.make_tex(step_str, color=PALETTE["accent"], target_h=0.64, max_w=band.width * 0.54)
+                nxt_eq = self.make_tex(step_str, color=PALETTE["accent"], target_h=0.62, max_w=right_col_w)
                 nxt_eq.move_to(np.array([card_right - nxt_eq.width * 0.5, card_cy + 0.44, 0.0]))
                 self.play_timed(FadeOut(cur_eq), FadeIn(nxt_eq), run_time=0.65)
                 cur_eq = nxt_eq

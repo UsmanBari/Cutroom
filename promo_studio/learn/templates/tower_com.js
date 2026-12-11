@@ -165,13 +165,21 @@ export default {
     edgeBar.material.color.set(pastEdge ? "#FF5A5F" : "#FFFFFF");
     contactPad.material.color.set(pastEdge ? "#FF5A5F" : "#3BC9DB");
 
+    const isClose = p.rig === "edge_closeup";
     updateCameraRig(cam, t, {
       releaseAt: p.release_at,
       rig: p.rig,
       band: ctx.band,
       height: ctx.height,
-      subjectHeight: p.n_blocks * BH,
-      subjectCenterY: (p.n_blocks * BH) / 2,
+      subjectHeight: isClose ? 2.15 : p.n_blocks * BH,
+      subjectCenterY: isClose ? 0.58 : (p.n_blocks * BH) / 2,
+      bandFill: isClose ? 0.52 : 0.68,
+      lookX: isClose ? 0.48 : 0.65,
+      baseAngle: isClose ? 0.34 : -0.42,
+      radiusScale: isClose ? 0.68 : 1.0,
+      minCamY: isClose ? 1.85 : 4.2,
+      camElev: isClose ? 0.68 : 0.8,
+      pullRadius: isClose ? 0.0 : 0.8,
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);
@@ -179,7 +187,14 @@ export default {
     let screenBox = null;
     if (ctx.checkBand) {
       const box = new THREE.Box3();
-      blocks.forEach((b) => box.expandByObject(b));
+      if (isClose) {
+        box.expandByObject(edgeBar);
+        box.expandByObject(contactPad);
+        box.expandByObject(comGroundDot);
+        blocks.slice(0, Math.min(2, blocks.length)).forEach((b) => box.expandByObject(b));
+      } else {
+        blocks.forEach((b) => box.expandByObject(b));
+      }
       screenBox = projectBoxToScreen(cam, box, ctx.width, ctx.height);
     }
 

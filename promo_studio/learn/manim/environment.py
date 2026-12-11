@@ -50,7 +50,7 @@ def check_latex(log: Callable[[str], None] = print, warn_once: bool = True) -> d
 
 
 def katex_asset_key(latex: str, color: str = "#F4F7FA", display: bool = True) -> str:
-    payload = json.dumps({"v": 2, "latex": latex, "color": color, "display": display}, sort_keys=True)
+    payload = json.dumps({"v": 4, "latex": latex, "color": color, "display": display}, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
 
 

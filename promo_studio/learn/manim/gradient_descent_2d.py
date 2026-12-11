@@ -33,8 +33,8 @@ def compute_descent(params: dict) -> dict:
         gx, gy = learn_registry.eval_math_grad(expr, x=x, y=y)
         path.append({"step": k, "x": float(x), "y": float(y), "f": float(val), "gx": float(gx), "gy": float(gy)})
         if k < steps:
-            x = float(np.clip(x - lr * gx, -4.5, 4.5))
-            y = float(np.clip(y - lr * gy, -4.5, 4.5))
+            x = float(np.clip(x - lr * gx, -1e4, 1e4))
+            y = float(np.clip(y - lr * gy, -1e4, 1e4))
     return {"path": path, "lr": lr, "expr": expr}
 
 
@@ -159,8 +159,8 @@ class GradientDescent2dScene(LearnMathScene):
         cur_step_mob, cur_st_bg = step_tex, st_bg
         for k in range(n_steps):
             p0, p1 = path[k], path[k + 1]
-            c0 = plane.c2p(p0["x"], p0["y"])
-            c1 = plane.c2p(p1["x"], p1["y"])
+            c0 = plane.c2p(float(np.clip(p0["x"], -3.85, 3.85)), float(np.clip(p0["y"], -3.85, 3.85)))
+            c1 = plane.c2p(float(np.clip(p1["x"], -3.85, 3.85)), float(np.clip(p1["y"], -3.85, 3.85)))
             seg = Line(c0, c1, color=PALETTE["i_hat"], stroke_width=4.6)
             next_tex = self.make_tex(_step_latex(p1, lr), color=PALETTE["accent"], target_h=0.62, max_w=band.width * 0.92, display=False)
             next_tex.move_to(cur_step_mob.get_center())

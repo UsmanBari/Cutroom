@@ -8,6 +8,9 @@ Evaluate the storyboard strictly on these 5 teaching criteria:
 3. **Hook honesty & unanswered hook**: **The hook's exact question (`hook_text`, `card.title`, or opening narration question) MUST be directly answered by the video's own content and experiment.** Reject hooks that ask a different famous problem than what is shown (for example, reject `"How far can stacked blocks overhang?"` when the video shows the centre-of-mass tipping rule rather than harmonic overhang — ask `"When does a leaning tower fall?"` instead).
 4. **Visual-first & clean notation**: Every non-final scene must be `split`, `sim3d`, or `math2d`, and on-screen `statement` text must use KaTeX (`$\bar{x}$`, `$\eta$`, `$\lambda$`) rather than spelled-out symbol names like `"x-bar"`.
 5. **Clear takeaway**: Does the closing scene give a crisp, accurate one-line takeaway matching the demonstration?
+6. **No off-topic concept drift or mismatched loss curves**:
+   - Reject ANY beat that introduces an unrelated mathematical concept or different matrix/metric not central to the topic — for example, **do NOT introduce `circle_to_ellipse` singular values ($\sigma_1, \sigma_2$ / SVD) inside an eigenvector lesson** (contrast with another real-eigenvalue matrix or a pure rotation matrix instead).
+   - For learning-rate lessons, ALL `loss_surface_ball` and `gradient_descent_2d` scenes must share ONE identical `expr` function `f(x, y)`, show the curvature bound `2/L` once, and match status labels honestly (`diverges` only if loss actually grows each step; `oscillates` if bouncing down cleanly below `2/L`).
 
 Return ONLY one JSON object:
 {

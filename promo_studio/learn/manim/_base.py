@@ -88,9 +88,7 @@ def apply_palette_for_bg(bg_color: str) -> dict[str, str]:
     return PALETTE
 
 
-def _katex_asset_key(latex: str, color: str = "#F4F7FA", display: bool = True) -> str:
-    payload = json.dumps({"v": 2, "latex": latex, "color": color, "display": display}, sort_keys=True)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
+from promo_studio.learn.manim.environment import katex_asset_key as _katex_asset_key
 
 
 @dataclass

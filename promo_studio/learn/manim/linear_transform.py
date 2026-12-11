@@ -87,13 +87,15 @@ class LinearTransformScene(LearnMathScene):
             pts = [plane.c2p(0, 0), plane.c2p(1, 0), plane.c2p(1, 1), plane.c2p(0, 1)]
             unit_sq = Polygon(*pts, color=PALETTE["i_hat"], fill_color=PALETTE["i_hat"], fill_opacity=0.22, stroke_width=3.0)
 
-        # ONE large unified card at the top (>= 48 px glyphs)
+        # ONE large unified card at the top (>= 48 px glyphs, >= 45 px horizontal gap between columns)
         top_card = self.add_top_card(band)
-        card_left = top_card.get_left()[0] + 0.42
-        card_right = top_card.get_right()[0] - 0.42
+        card_left = top_card.get_left()[0] + 0.36
+        card_right = top_card.get_right()[0] - 0.36
+        col_gap = 0.45
 
-        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "A"), color=PALETTE["ink"], target_h=1.18, max_w=band.width * 0.44)
+        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "A"), color=PALETTE["ink"], target_h=1.22, max_w=band.width * 0.38)
         mat_tex.move_to(np.array([card_left + mat_tex.width * 0.5, top_card.get_center()[1], 0.0]))
+        right_col_w = max(2.0, card_right - (mat_tex.get_right()[0] + col_gap))
 
         i_lbl = self.make_tex(r"\hat{i}", color=PALETTE["i_hat"], target_h=0.50, display=False)
         j_lbl = self.make_tex(r"\hat{j}", color=PALETTE["j_hat"], target_h=0.50, display=False)
@@ -127,8 +129,8 @@ class LinearTransformScene(LearnMathScene):
             det_tex = self.make_tex(
                 rf"\det(A) = {fmt_num(det_val)}",
                 color=PALETTE["accent"],
-                target_h=0.72,
-                max_w=band.width * 0.46,
+                target_h=0.70,
+                max_w=right_col_w,
             )
             det_tex.move_to(np.array([card_right - det_tex.width * 0.5, top_card.get_center()[1], 0.0]))
             self.play_timed(FadeIn(det_tex), run_time=0.65)
