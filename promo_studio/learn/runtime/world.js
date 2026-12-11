@@ -1,14 +1,29 @@
 import * as THREE from "three";
 
-// Low-poly stylised stage: flat-shaded jittered terrain, cone trees, rocks, grid, lights and fog.
-export function setupLowPolyWorld(scene, rnd, opts = {}) {
-  const bg = opts.bg || "#0B1220";
-  const gridColor = opts.gridColor || "#3BC9DB";
-  scene.background = new THREE.Color(bg);
-  scene.fog = new THREE.Fog(bg, opts.fogNear ?? 14, opts.fogFar ?? 42);
+function detectLightTheme(opts = {}) {
+  if (typeof opts.light === "boolean") return opts.light;
+  if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+    const root = document.getElementById("root");
+    if (root && root.classList && root.classList.contains("theme-light")) return true;
+  }
+  return false;
+}
 
-  const hemi = new THREE.HemisphereLight("#9EC9FF", "#0E1A24", 0.9);
-  const sun = new THREE.DirectionalLight("#FFE7C2", 2.2);
+// Low-poly stylised stage: supports both Sunlit Miniature Daylight (theme-light)
+// and Luminous Cosmic Indigo (theme-dark) while consuming the exact same RNG sequence.
+export function setupLowPolyWorld(scene, rnd, opts = {}) {
+  const isLight = detectLightTheme(opts);
+  const bg = opts.bg || (isLight ? "#EAF3FF" : "#151E34");
+  const gridColor = opts.gridColor || (isLight ? "#2563EB" : "#38BDF8");
+  scene.background = new THREE.Color(bg);
+  scene.fog = new THREE.Fog(bg, opts.fogNear ?? (isLight ? 18 : 15), opts.fogFar ?? (isLight ? 52 : 44));
+
+  const hemi = new THREE.HemisphereLight(
+    isLight ? "#FFFFFF" : "#B8DCFF",
+    isLight ? "#C7E9D4" : "#1A2942",
+    isLight ? 1.35 : 1.15,
+  );
+  const sun = new THREE.DirectionalLight(isLight ? "#FFF4D4" : "#FFE7C2", isLight ? 2.55 : 2.4);
   sun.position.set(-6, 12, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -19,14 +34,17 @@ export function setupLowPolyWorld(scene, rnd, opts = {}) {
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), r = Math.hypot(x, y);
-    // Keep center stage & foreground camera corridor (-y -> +z world) flat so distant cameras never clip hills.
     const hill = (r < 6 || y < -1.5) ? 0 : (rnd() * 0.5 + Math.max(0, r - 9) * 0.12) * (0.6 + rnd());
     pos.setZ(i, hill);
   }
   g.computeVertexNormals();
   const ground = new THREE.Mesh(
     g,
-    new THREE.MeshStandardMaterial({ color: "#1B3A3F", flatShading: true, roughness: 1 }),
+    new THREE.MeshStandardMaterial({
+      color: isLight ? "#84D2AE" : "#1F4B58",
+      flatShading: true,
+      roughness: 0.92,
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -34,13 +52,25 @@ export function setupLowPolyWorld(scene, rnd, opts = {}) {
 
   const grid = new THREE.GridHelper(12, 24, gridColor, gridColor);
   grid.material.transparent = true;
-  grid.material.opacity = 0.22;
+  grid.material.opacity = isLight ? 0.24 : 0.28;
   grid.position.y = 0.005;
   scene.add(grid);
 
-  const leaf = new THREE.MeshStandardMaterial({ color: "#2F7D5B", flatShading: true, roughness: 0.9 });
-  const leaf2 = new THREE.MeshStandardMaterial({ color: "#3E9A6A", flatShading: true, roughness: 0.9 });
-  const bark = new THREE.MeshStandardMaterial({ color: "#5B3B2A", flatShading: true, roughness: 0.95 });
+  const leaf = new THREE.MeshStandardMaterial({
+    color: isLight ? "#1FA968" : "#2D9B70",
+    flatShading: true,
+    roughness: 0.85,
+  });
+  const leaf2 = new THREE.MeshStandardMaterial({
+    color: isLight ? "#34C77B" : "#40B883",
+    flatShading: true,
+    roughness: 0.85,
+  });
+  const bark = new THREE.MeshStandardMaterial({
+    color: isLight ? "#8D5538" : "#6B442E",
+    flatShading: true,
+    roughness: 0.95,
+  });
   for (let k = 0; k < 48; k++) {
     const a = rnd() * Math.PI * 2;
     const r = 10 + rnd() * 22;
@@ -62,7 +92,11 @@ export function setupLowPolyWorld(scene, rnd, opts = {}) {
     scene.add(tree);
   }
 
-  const rockMat = new THREE.MeshStandardMaterial({ color: "#3D4F63", flatShading: true, roughness: 0.92 });
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: isLight ? "#CBD5E1" : "#4B5E78",
+    flatShading: true,
+    roughness: 0.88,
+  });
   for (let k = 0; k < 16; k++) {
     const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 + rnd() * 0.45, 0), rockMat);
     rock.scale.set(1.1 + rnd() * 0.4, 0.65 + rnd() * 0.4, 1.0 + rnd() * 0.3);
@@ -101,6 +135,7 @@ export function createBevelBoxGeometry(w, h, d, bevel = 0.045) {
 }
 
 export function makeTextSprite(text, opts = {}) {
+  const isLight = detectLightTheme(opts);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const fontSize = opts.fontSize || 42;
@@ -112,23 +147,23 @@ export function makeTextSprite(text, opts = {}) {
   canvas.width = cw;
   canvas.height = ch;
   ctx.font = `700 ${fontSize}px "Schibsted Grotesk", system-ui, sans-serif`;
-  ctx.fillStyle = opts.bg || "rgba(11, 18, 32, 0.86)";
-  ctx.strokeStyle = opts.border || "rgba(59, 201, 219, 0.55)";
+  ctx.fillStyle = opts.bg || (isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(21, 30, 52, 0.90)");
+  ctx.strokeStyle = opts.border || (isLight ? "rgba(37, 99, 235, 0.55)" : "rgba(56, 189, 248, 0.65)");
   ctx.lineWidth = 3;
   const r = 14;
   ctx.beginPath();
   ctx.roundRect(2, 2, cw - 4, ch - 4, r);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = opts.color || "#F4F7FA";
+  ctx.fillStyle = opts.color || (isLight ? "#0F172A" : "#F8FAFC");
   ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  ctx.fillText(text, cw / 2, ch / 2 + 1);
+  ctx.fillText(text, padX, ch / 2 + 1);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sp = new THREE.Sprite(mat);
-  const scaleH = opts.worldHeight || 0.36;
-  sp.scale.set((cw / ch) * scaleH, scaleH, 1);
+  const scale = (opts.worldHeight || 0.34) / ch;
+  sp.scale.set(cw * scale, ch * scale, 1);
+  sp.renderOrder = 15;
   return sp;
 }

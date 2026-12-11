@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 
 from .config import PROVIDER_DEFAULTS
 
@@ -136,62 +137,72 @@ def complete(
     images: list[Path] | None = None,
     max_tokens: int = 8000,
     config: LLMConfig | None = None,
+    retry_on_rate_limit: bool = True,
 ) -> str:
     resolved = resolve_config(config)
     prov = resolved.provider
     images = images or []
-    try:
-        if prov == "anthropic":
-            import anthropic
+    delays = (15, 30) if retry_on_rate_limit else ()
+    attempt = 0
+    while True:
+        try:
+            if prov == "anthropic":
+                import anthropic
 
-            client = anthropic.Anthropic(api_key=resolved.api_key, timeout=120.0)
-            content: list = []
-            for img in images:
-                content.append({
-                    "type": "image",
-                    "source": {
-                        "type": "base64",
-                        "media_type": "image/jpeg" if img.suffix.lower() in (".jpg", ".jpeg") else "image/png",
-                        "data": base64.b64encode(img.read_bytes()).decode(),
-                    },
-                })
-            content.append({"type": "text", "text": user})
-            msg = client.messages.create(
-                model=resolved.model,
-                max_tokens=max_tokens,
-                system=system,
-                messages=[{"role": "user", "content": content}],
-            )
-            return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+                client = anthropic.Anthropic(api_key=resolved.api_key, timeout=120.0)
+                content: list = []
+                for img in images:
+                    content.append({
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg" if img.suffix.lower() in (".jpg", ".jpeg") else "image/png",
+                            "data": base64.b64encode(img.read_bytes()).decode(),
+                        },
+                    })
+                content.append({"type": "text", "text": user})
+                msg = client.messages.create(
+                    model=resolved.model,
+                    max_tokens=max_tokens,
+                    system=system,
+                    messages=[{"role": "user", "content": content}],
+                )
+                return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
-        if prov in ("openai", "gemini"):
-            from openai import OpenAI
+            if prov in ("openai", "gemini"):
+                from openai import OpenAI
 
-            base_url = resolved.base_url
-            if prov == "gemini":
-                base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-            client = OpenAI(api_key=resolved.api_key, base_url=base_url or None, timeout=120.0)
-            parts: list = [{"type": "text", "text": user}]
-            for img in images:
-                mime = "image/jpeg" if img.suffix.lower() in (".jpg", ".jpeg") else "image/png"
-                parts.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(img.read_bytes()).decode()}"}})
-            r = client.chat.completions.create(
-                model=resolved.model,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": parts}],
-                max_completion_tokens=max_tokens,
-            )
-            return r.choices[0].message.content or ""
-    except LLMError:
-        raise
-    except Exception as exc:
-        raise LLMError(classify_error(exc, resolved.api_key)) from exc
+                base_url = resolved.base_url
+                if prov == "gemini":
+                    base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+                client = OpenAI(api_key=resolved.api_key, base_url=base_url or None, timeout=120.0)
+                parts: list = [{"type": "text", "text": user}]
+                for img in images:
+                    mime = "image/jpeg" if img.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+                    parts.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(img.read_bytes()).decode()}"}})
+                r = client.chat.completions.create(
+                    model=resolved.model,
+                    messages=[{"role": "system", "content": system}, {"role": "user", "content": parts}],
+                    max_completion_tokens=max_tokens,
+                )
+                return r.choices[0].message.content or ""
+            break
+        except LLMError:
+            raise
+        except Exception as exc:
+            classified = classify_error(exc, resolved.api_key)
+            if attempt < len(delays) and "(429)" in classified:
+                time.sleep(delays[attempt])
+                attempt += 1
+                continue
+            raise LLMError(classified) from exc
 
     raise LLMError(f"Unknown provider={prov}")
 
 
 def test_key(config: LLMConfig) -> dict[str, object]:
     resolved = resolve_config(config)
-    complete("Reply with OK.", "ping", max_tokens=128, config=resolved)
+    complete("Reply with OK.", "ping", max_tokens=128, config=resolved, retry_on_rate_limit=False)
     return {"ok": True, "provider": resolved.provider, "model": resolved.model}
 
 

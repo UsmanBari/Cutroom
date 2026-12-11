@@ -4,12 +4,16 @@ import { renderEditor } from "./editor.js";
 import { initLibrary } from "./library.js";
 import { initSettings } from "./settings.js";
 import { estimateSceneTimings, renderLegend, renderStrip } from "./strip.js";
+import { initTemplatesGallery } from "./templates_gallery.js";
 
 const state = {
   brands: [],
   voices: [],
   styles: [],
+  learnTemplates: [],
   health: { ok: true, llm: null, voice_model: true, passcode_required: false },
+  mode: "ad", // ad | lesson
+  level: "beginner",
   brandId: "jugnu",
   duration: 45,
   format: "portrait",
@@ -18,8 +22,10 @@ const state = {
   intensities: [],
   intensity: "standard",
   fps: "auto",
-  voice: "af_heart",
+  voice: "blend_spark",
   lastPlanLLM: { provider: "", model: "" },
+  lessonCheckLog: null,
+  lessonPlannedDuration: 0,
   storyboard: null,
   selectedScene: 0,
   stripMode: "idle", // idle | planning | rendering | scrubber
@@ -33,6 +39,7 @@ const state = {
 const els = {
   views: {
     "/": document.getElementById("view-workspace"),
+    "/templates": document.getElementById("view-templates"),
     "/library": document.getElementById("view-library"),
     "/brands": document.getElementById("view-brands"),
     "/settings": document.getElementById("view-settings"),
@@ -47,9 +54,21 @@ const els = {
   healthText: document.getElementById("health-text"),
   loadExampleBanner: document.getElementById("load-example-banner"),
   loadExampleLink: document.getElementById("load-example-link"),
+  heroTitle: document.getElementById("hero-title"),
+  adFields: document.getElementById("ad-fields"),
+  lessonFields: document.getElementById("lesson-fields"),
+  styleField: document.getElementById("style-field"),
+  lessonTopic: document.getElementById("lesson-topic"),
+  lessonNotes: document.getElementById("lesson-notes"),
+  loadLessonExample: document.getElementById("load-lesson-example"),
+  accuracyPanel: document.getElementById("accuracy-panel"),
+  accuracyList: document.getElementById("accuracy-list"),
+  verifyLessonBtn: document.getElementById("verify-lesson-btn"),
   brandSelect: document.getElementById("brand-select"),
+  lessonLookSeg: document.getElementById("lesson-look-seg"),
   contentInput: document.getElementById("content-input"),
   voiceSelect: document.getElementById("voice-select"),
+  voicePreviewBtn: document.getElementById("voice-preview-btn"),
   planForm: document.getElementById("plan-form"),
   planBtn: document.getElementById("plan-btn"),
   planError: document.getElementById("plan-error"),
@@ -215,8 +234,94 @@ function refreshStrip({ reveal = false } = {}) {
   });
 }
 
+function lessonHasFailedChecks() {
+  if (state.mode !== "lesson" || !state.lessonCheckLog) return false;
+  return !state.lessonCheckLog.ok && (state.lessonCheckLog.problems || []).length > 0;
+}
+
+function renderAccuracyPanel() {
+  if (!els.accuracyPanel || !els.accuracyList) return;
+  const show = state.mode === "lesson" && Boolean(state.storyboard);
+  els.accuracyPanel.hidden = !show;
+  if (!show) return;
+
+  els.accuracyList.replaceChildren();
+  const log = state.lessonCheckLog;
+  if (!log) {
+    const li = document.createElement("li");
+    li.className = "acc-item";
+    li.innerHTML = `<span class="acc-badge is-unchecked">unchecked</span><span>Click Re-verify to audit math & template truth</span>`;
+    els.accuracyList.appendChild(li);
+    return;
+  }
+
+  const rows = [];
+  for (const p of log.problems || []) {
+    rows.push({ kind: "failed", text: p });
+  }
+  for (const k of log.katex_checks || []) {
+    if (k.ok) rows.push({ kind: "traced", text: `KaTeX: ${k.latex}` });
+  }
+  for (const s of log.sympy_checks || []) {
+    if (s.checked && s.ok) rows.push({ kind: "traced", text: `SymPy: ${s.step}` });
+    else if (!s.checked) rows.push({ kind: "unchecked", text: `SymPy (${s.note || "unchecked"}): ${s.step}` });
+  }
+  for (const t of log.precompute_traces || []) {
+    if (t.events_fired) rows.push({ kind: "traced", text: `${t.template} events: ${t.events_fired.join(", ")}` });
+    else if (t.summary) rows.push({ kind: "traced", text: `${t.template} computed` });
+  }
+  for (const n of log.number_trace || []) {
+    if (n.status === "traced") rows.push({ kind: "traced", text: `${n.raw} <- ${n.source}` });
+  }
+
+  for (const r of rows.slice(0, 14)) {
+    const li = document.createElement("li");
+    li.className = "acc-item";
+    const badge = document.createElement("span");
+    badge.className = `acc-badge is-${r.kind}`;
+    badge.textContent = r.kind;
+    const txt = document.createElement("span");
+    txt.textContent = r.text;
+    li.append(badge, txt);
+    els.accuracyList.appendChild(li);
+  }
+}
+
+async function verifyCurrentLesson() {
+  if (!state.storyboard || state.mode !== "lesson") return true;
+  if (els.verifyLessonBtn) els.verifyLessonBtn.disabled = true;
+  try {
+    const resp = await apiFetch("/api/lesson/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brand_id: state.brandId,
+        topic: els.lessonTopic.value.trim() || state.storyboard.title || "",
+        notes: els.lessonNotes.value.trim(),
+        duration: state.lessonPlannedDuration || Math.max(18, Math.min(60, Math.round((state.storyboard.scenes || []).length * 6.5))),
+        storyboard: state.storyboard,
+      }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      state.lessonCheckLog = data.check_log;
+      renderAccuracyPanel();
+      els.makeVideoBtn.disabled = !state.storyboard || state.stripMode === "planning" || state.stripMode === "rendering" || lessonHasFailedChecks();
+      return Boolean(data.ok);
+    }
+  } finally {
+    if (els.verifyLessonBtn) els.verifyLessonBtn.disabled = false;
+  }
+  return false;
+}
+
+if (els.verifyLessonBtn) {
+  els.verifyLessonBtn.addEventListener("click", verifyCurrentLesson);
+}
+
 function refreshEditor({ focusFirst = false } = {}) {
-  els.makeVideoBtn.disabled = !state.storyboard || state.stripMode === "planning" || state.stripMode === "rendering";
+  els.makeVideoBtn.disabled = !state.storyboard || state.stripMode === "planning" || state.stripMode === "rendering" || lessonHasFailedChecks();
+  renderAccuracyPanel();
   renderEditor({
     container: els.editorBody,
     titleEl: els.editorTitle,
@@ -225,8 +330,10 @@ function refreshEditor({ focusFirst = false } = {}) {
     sceneIndex: state.selectedScene,
     brand: activeBrand(),
     targetDuration: state.duration,
+    learnTemplates: state.learnTemplates,
     focusFirst,
     onMutate: () => refreshStrip(),
+    onVerifyLesson: verifyCurrentLesson,
   });
 }
 
@@ -276,6 +383,104 @@ document.querySelectorAll(".seg-btn[data-safe-zone]").forEach((btn) => {
   });
 });
 
+function setMode(nextMode) {
+  state.mode = nextMode === "lesson" ? "lesson" : "ad";
+  setSegmentActive("mode", state.mode);
+  const isLesson = state.mode === "lesson";
+  if (els.adFields) els.adFields.hidden = isLesson;
+  if (els.lessonFields) els.lessonFields.hidden = !isLesson;
+  if (els.styleField) els.styleField.hidden = isLesson;
+  if (els.heroTitle) {
+    els.heroTitle.textContent = isLesson
+      ? "Turn a topic into a verified teaching short."
+      : "Turn product notes into a short ad.";
+  }
+  if (els.planBtn) {
+    els.planBtn.textContent = isLesson ? "Plan lesson" : "Plan video";
+  }
+  if (isLesson) {
+    const preferred = state.brands.some((b) => b.id === "prism") ? "prism" : "kaelybr";
+    if (state.brandId === "jugnu" && state.brands.some((b) => b.id === preferred)) {
+      state.brandId = preferred;
+      els.brandSelect.value = preferred;
+      const b = activeBrand();
+      if (b?.voice) {
+        state.voice = b.voice;
+        els.voiceSelect.value = b.voice;
+      }
+    }
+    syncLessonLookSeg();
+    if (state.intensity === "standard") {
+      state.intensity = "cinematic";
+      updateIntensitySelection();
+    }
+  }
+  renderAccuracyPanel();
+  els.makeVideoBtn.disabled = !state.storyboard || state.stripMode === "planning" || state.stripMode === "rendering" || lessonHasFailedChecks();
+}
+
+document.querySelectorAll(".seg-btn[data-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => setMode(btn.dataset.mode));
+});
+
+document.querySelectorAll(".seg-btn[data-level]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.level = btn.dataset.level;
+    setSegmentActive("level", state.level);
+  });
+});
+
+if (els.loadLessonExample) {
+  els.loadLessonExample.addEventListener("click", async () => {
+    setMode("lesson");
+    els.lessonTopic.value = "Why does a tower fall?";
+    els.lessonNotes.value = "Overhanging stacked blocks tilt when the centre of mass x-bar crosses the base edge at 0.5.";
+    const tpl = state.learnTemplates.find((t) => t.id === "tower_com");
+    if (tpl) {
+      const snippet = tpl.example_storyboard || (tpl.examples && tpl.examples[0]?.scene);
+      state.storyboard = {
+        title: "Why does a tower fall?",
+        format: "portrait",
+        style: "clear",
+        intensity: "cinematic",
+        fps: 30,
+        captions: true,
+        chapter_hud: true,
+        rail: ["QUESTION", "STACK", "EDGE", "FALL"],
+        scenes: [
+          {
+            type: "hook",
+            chapter: "question",
+            lines: ["Will this", "tower fall?"],
+            emphasis: ["fall?"],
+            narration: "How far can six blocks overhang before gravity pulls the stack down?",
+          },
+          {
+            ...(snippet || { type: "sim3d", template: "tower_com", params: { n_blocks: 6, d_max: 0.30 } }),
+            chapter: "experiment",
+            narration: "Slide 6 blocks outward by 0.30 until average x-bar crosses 0.5 and it falls.",
+            min_duration: 8.0,
+          },
+          {
+            type: "statement",
+            chapter: "takeaway",
+            text: "Balance holds inside the base edge",
+            highlight: "base edge",
+            sub: "Once centre of mass crosses 0.5, the tower tips.",
+            narration: "A tower stays standing only while its centre of mass sits above the support base.",
+          },
+        ],
+      };
+      state.selectedScene = 1;
+      state.lessonPlannedDuration = 0;
+      state.stripMode = "idle";
+      await verifyCurrentLesson();
+      refreshStrip({ reveal: true });
+      refreshEditor();
+    }
+  });
+}
+
 els.brandSelect.addEventListener("change", () => {
   state.brandId = els.brandSelect.value;
   const b = activeBrand();
@@ -292,6 +497,40 @@ els.voiceSelect.addEventListener("change", () => {
     state.storyboard.voice = state.voice;
   }
 });
+
+let previewAudio = null;
+if (els.voicePreviewBtn) {
+  els.voicePreviewBtn.addEventListener("click", async () => {
+    const orig = els.voicePreviewBtn.textContent;
+    els.voicePreviewBtn.disabled = true;
+    els.voicePreviewBtn.textContent = "Playing…";
+    try {
+      const sampleText = state.mode === "lesson"
+        ? "Watch how the balance point shifts right up to the edge—and then gravity takes over!"
+        : "Turn rough product notes into a crisp, scroll-stopping studio video in seconds.";
+      const resp = await apiFetch("/api/tts-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: sampleText, voice: state.voice, speed: 1.12 }),
+      });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        if (previewAudio) previewAudio.pause();
+        previewAudio = new Audio(url);
+        previewAudio.onended = () => {
+          URL.revokeObjectURL(url);
+          els.voicePreviewBtn.textContent = orig;
+          els.voicePreviewBtn.disabled = false;
+        };
+        await previewAudio.play();
+        return;
+      }
+    } catch {}
+    els.voicePreviewBtn.textContent = orig;
+    els.voicePreviewBtn.disabled = false;
+  });
+}
 
 async function loadExamplePlan() {
   els.planError.hidden = true;
@@ -330,9 +569,12 @@ els.planForm.addEventListener("submit", async (ev) => {
   els.planError.hidden = true;
   els.renderError.hidden = true;
 
-  const content = els.contentInput.value.trim();
+  const isLesson = state.mode === "lesson";
+  const content = isLesson ? els.lessonTopic.value.trim() : els.contentInput.value.trim();
   if (!content) {
-    els.planError.textContent = "Paste some product notes above before planning.";
+    els.planError.textContent = isLesson
+      ? "Enter a teaching topic above before planning."
+      : "Paste some product notes above before planning.";
     els.planError.hidden = false;
     return;
   }
@@ -345,22 +587,37 @@ els.planForm.addEventListener("submit", async (ev) => {
   if (state.stopPoll) state.stopPoll();
   state.stripMode = "planning";
   state.queuePosition = 0;
+  state.lessonCheckLog = null;
   els.planBtn.disabled = true;
   refreshStrip();
   refreshEditor();
 
-  const resp = await apiFetch("/api/plan", {
+  const endpoint = isLesson ? "/api/plan-lesson" : "/api/plan";
+  const payload = isLesson
+    ? {
+        brand_id: state.brandId,
+        topic: content,
+        notes: els.lessonNotes.value.trim(),
+        level: state.level,
+        duration: state.duration,
+        format: state.format,
+        intensity: state.intensity,
+        voice: state.voice,
+      }
+    : {
+        brand_id: state.brandId,
+        content,
+        duration: state.duration,
+        format: state.format,
+        style: state.style,
+        intensity: state.intensity,
+        voice: state.voice,
+      };
+
+  const resp = await apiFetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...llmHeaders() },
-    body: JSON.stringify({
-      brand_id: state.brandId,
-      content,
-      duration: state.duration,
-      format: state.format,
-      style: state.style,
-      intensity: state.intensity,
-      voice: state.voice,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!resp.ok) {
@@ -376,8 +633,11 @@ els.planForm.addEventListener("submit", async (ev) => {
   const { job_id } = await resp.json();
   state.stopPoll = pollJob(job_id, (job) => {
     state.queuePosition = job.queue_position || 0;
+    state.stageLabel = job.stage_label || "";
     if (job.state === "done" && job.storyboard) {
       state.storyboard = job.storyboard;
+      state.lessonCheckLog = job.check_log || null;
+      state.lessonPlannedDuration = isLesson ? state.duration : 0;
       state.lastPlanLLM = { provider: job.llm_provider || "", model: job.llm_model || "" };
       state.selectedScene = 0;
       state.stripMode = "idle";
@@ -404,6 +664,12 @@ els.makeVideoBtn.addEventListener("click", async () => {
   if (!state.storyboard) return;
   els.renderError.hidden = true;
   els.planError.hidden = true;
+
+  if (lessonHasFailedChecks()) {
+    els.renderError.textContent = "Fix failed accuracy checks before rendering.";
+    els.renderError.hidden = false;
+    return;
+  }
 
   if (!state.health.voice_model) {
     els.renderError.textContent = "Voice model is missing. Run scripts/download_models.ps1 and restart.";
@@ -432,6 +698,10 @@ els.makeVideoBtn.addEventListener("click", async () => {
       fps: state.fps === "auto" ? null : Number(state.fps),
       llm_provider: state.lastPlanLLM.provider || state.health.llm || "",
       llm_model: state.lastPlanLLM.model || state.health.llm_model || "",
+      mode: state.mode,
+      topic: state.mode === "lesson" ? (els.lessonTopic.value.trim() || state.storyboard.title || "") : "",
+      level: state.mode === "lesson" ? state.level : "",
+      check_log: state.mode === "lesson" ? state.lessonCheckLog : null,
     }),
   });
 
@@ -493,6 +763,13 @@ els.makeVideoBtn.addEventListener("click", async () => {
 
 const libraryCtrl = initLibrary({
   onOpenStoryboard: (detail) => {
+    if (detail.meta.mode === "lesson") {
+      setMode("lesson");
+      if (els.lessonTopic) els.lessonTopic.value = detail.meta.topic || detail.meta.title || "";
+      state.lessonCheckLog = detail.meta.check_log || null;
+    } else {
+      setMode("ad");
+    }
     state.brandId = detail.meta.brand;
     els.brandSelect.value = state.brandId;
     state.storyboard = detail.storyboard;
@@ -524,6 +801,21 @@ const libraryCtrl = initLibrary({
   },
 });
 
+const templatesCtrl = initTemplatesGallery({
+  onUseTemplate: async (tpl, starterSb) => {
+    setMode("lesson");
+    if (els.lessonTopic) els.lessonTopic.value = tpl.title || tpl.id;
+    state.storyboard = starterSb;
+    state.lessonPlannedDuration = 0;
+    state.selectedScene = 1;
+    state.stripMode = "idle";
+    navigate("/");
+    await verifyCurrentLesson();
+    refreshStrip({ reveal: true });
+    refreshEditor();
+  },
+});
+
 const brandsCtrl = initBrands({
   getBrands: () => state.brands,
   getVoices: () => state.voices,
@@ -541,7 +833,7 @@ const settingsCtrl = initSettings({
 });
 
 function navigate(path, push = true) {
-  const clean = path === "/brands" || path === "/library" || path === "/settings" ? path : "/";
+  const clean = path === "/brands" || path === "/library" || path === "/settings" || path === "/templates" ? path : "/";
   if (push && window.location.pathname !== clean) {
     window.history.pushState({}, "", clean);
   }
@@ -551,7 +843,9 @@ function navigate(path, push = true) {
   els.navLinks.forEach((a) => {
     a.classList.toggle("is-current", a.dataset.nav === clean);
   });
-  if (clean === "/library") {
+  if (clean === "/templates") {
+    templatesCtrl.refresh();
+  } else if (clean === "/library") {
     libraryCtrl.refresh();
   } else if (clean === "/brands") {
     brandsCtrl.refresh(state.brandId);
@@ -570,6 +864,61 @@ document.addEventListener("click", (ev) => {
 
 window.addEventListener("popstate", () => navigate(window.location.pathname, false));
 
+function syncLessonLookSeg() {
+  if (!els.lessonLookSeg) return;
+  els.lessonLookSeg.querySelectorAll(".seg-btn").forEach((btn) => {
+    const on = btn.dataset.look === state.brandId;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+function buildLessonLookSeg() {
+  if (!els.lessonLookSeg) return;
+  els.lessonLookSeg.replaceChildren();
+  const order = [
+    { id: "prism", label: "Prism Daylight" },
+    { id: "aurora", label: "Aurora Pop" },
+    { id: "sunset", label: "Solar Studio" },
+    { id: "jugnu", label: "Clean Blue" },
+    { id: "kaelybr", label: "Midnight Tech" },
+  ];
+  const items = [];
+  for (const o of order) {
+    const b = state.brands.find((x) => x.id === o.id);
+    if (b) {
+      items.push({ brand: b, label: o.label });
+    }
+  }
+  if (!items.length) {
+    for (const b of state.brands) items.push({ brand: b, label: b.name });
+  }
+  for (const { brand, label } of items) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-btn";
+    btn.dataset.look = brand.id;
+    const sw = document.createElement("span");
+    sw.className = "look-swatch";
+    const bg = brand.colors?.bg || "#FFFDF7";
+    const acc = brand.colors?.accent || brand.colors?.primary || "#2563EB";
+    sw.style.background = `linear-gradient(135deg, ${bg} 48%, ${acc} 52%)`;
+    btn.append(sw, document.createTextNode(label));
+    btn.addEventListener("click", () => {
+      state.brandId = brand.id;
+      els.brandSelect.value = brand.id;
+      if (brand.voice) {
+        state.voice = brand.voice;
+        els.voiceSelect.value = brand.voice;
+        if (state.storyboard) state.storyboard.voice = state.voice;
+      }
+      syncLessonLookSeg();
+    });
+    els.lessonLookSeg.appendChild(btn);
+  }
+  syncLessonLookSeg();
+}
+
 async function loadBrands() {
   const resp = await apiFetch("/api/brands");
   if (!resp.ok) return;
@@ -585,6 +934,11 @@ async function loadBrands() {
     state.brandId = state.brands[0].id;
   }
   els.brandSelect.value = state.brandId;
+  const active = activeBrand();
+  if (active?.voice) {
+    state.voice = active.voice;
+  }
+  buildLessonLookSeg();
 }
 
 async function loadVoices() {
@@ -734,6 +1088,12 @@ function refreshHealthBanner() {
   }
 }
 
+async function loadLearnTemplates() {
+  const resp = await apiFetch("/api/learn/templates");
+  if (!resp.ok) return;
+  state.learnTemplates = await resp.json();
+}
+
 async function boot() {
   renderLegend(els.stripLegend);
 
@@ -743,6 +1103,7 @@ async function boot() {
     loadVoices(),
     loadStyles(),
     loadIntensities(),
+    loadLearnTemplates(),
   ]);
 
   if (healthResp.ok) {

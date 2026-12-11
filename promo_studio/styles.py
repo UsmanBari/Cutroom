@@ -32,6 +32,7 @@ class StyleProfile:
     duration_mult: float = 1.0
     music_level: float = 0.55
     duck_to: float = 0.22
+    music_mood: str = "curious"
 
     def prompt_text(self) -> str:
         return (PROMPTS_DIR / self.prompt_file).read_text(encoding="utf-8")
@@ -48,7 +49,7 @@ STYLES: dict[str, StyleProfile] = {
         hook_rules="Pick a short 1-3 line phrase taken directly from the opening or key line of the source.",
         preferred_mix="pain, brand, screen, features, stat, chart, cta",
         preferred_order="hook -> problem/context -> reveal -> proof/screens -> cta",
-        voice_speed=1.02,
+        voice_speed=1.06,
         default_transition="cut",
         transition_dur=0.35,
         caption_scale=0.98,
@@ -57,6 +58,7 @@ STYLES: dict[str, StyleProfile] = {
         duration_mult=0.96,
         music_level=0.35,
         duck_to=0.14,
+        music_mood="curious",
     ),
     "clear": StyleProfile(
         id="clear",
@@ -68,7 +70,7 @@ STYLES: dict[str, StyleProfile] = {
         hook_rules="Direct question or concrete statement, 1-3 short lines, max ~4 words per line.",
         preferred_mix="hook, pain, brand, manim or screen, features, cta",
         preferred_order="hook -> problem -> brand -> how it works / screens -> features -> cta",
-        voice_speed=1.05,
+        voice_speed=1.11,
         default_transition="whip",
         transition_dur=0.45,
         caption_scale=1.0,
@@ -77,6 +79,7 @@ STYLES: dict[str, StyleProfile] = {
         duration_mult=1.0,
         music_level=0.55,
         duck_to=0.22,
+        music_mood="curious",
     ),
     "witty": StyleProfile(
         id="witty",
@@ -88,7 +91,7 @@ STYLES: dict[str, StyleProfile] = {
         hook_rules="Scroll-stopping pattern interrupt or clever contrast, 1-3 punchy lines, max ~4 words per line.",
         preferred_mix="hook, pain, brand, screen, stat or features, cta",
         preferred_order="hook -> sharp pain -> punchy reveal -> quick proof -> snappy cta",
-        voice_speed=1.12,
+        voice_speed=1.16,
         default_transition="whip",
         transition_dur=0.32,
         caption_scale=1.08,
@@ -97,6 +100,7 @@ STYLES: dict[str, StyleProfile] = {
         duration_mult=0.88,
         music_level=0.68,
         duck_to=0.28,
+        music_mood="upbeat",
     ),
     "story": StyleProfile(
         id="story",
@@ -108,7 +112,7 @@ STYLES: dict[str, StyleProfile] = {
         hook_rules="Relatable moment or human tension in 1-3 short lines, max ~4 words per line.",
         preferred_mix="hook, pain, brand, manim, screen, cta",
         preferred_order="hook (relatable moment) -> pain (escalation) -> brand (the turn) -> proof (resolution) -> cta",
-        voice_speed=0.98,
+        voice_speed=1.08,
         default_transition="fade",
         transition_dur=0.6,
         caption_scale=0.96,
@@ -117,6 +121,7 @@ STYLES: dict[str, StyleProfile] = {
         duration_mult=1.08,
         music_level=0.45,
         duck_to=0.16,
+        music_mood="cinematic",
     ),
 }
 

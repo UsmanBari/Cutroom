@@ -332,6 +332,10 @@ class JobManager:
         llm_model: str = "",
         intensity: str | None = None,
         fps: int | None = None,
+        mode: str = "ad",
+        topic: str = "",
+        level: str = "",
+        check_log: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         sb_copy = Storyboard.model_validate(sb.model_dump())
         style_profile = styles.get_style(style or sb_copy.style)
@@ -394,6 +398,9 @@ class JobManager:
             meta = {
                 "id": video_id,
                 "title": sb_copy.title,
+                "mode": mode,
+                "topic": topic,
+                "level": level,
                 "brand": brand_id,
                 "brand_name": brand.name,
                 "format": sb_copy.format,
@@ -405,6 +412,7 @@ class JobManager:
                 "fps": out_fps,
                 "llm_provider": llm_provider,
                 "llm_model": llm_model,
+                "check_log": check_log,
                 "width": W,
                 "height": H,
                 "duration": round(built.total, 2),
@@ -425,6 +433,9 @@ class JobManager:
         return self._enqueue(
             "render",
             task,
+            mode=mode,
+            topic=topic,
+            level=level,
             style=style_profile.id,
             style_label=style_profile.label,
             intensity=inten.id,

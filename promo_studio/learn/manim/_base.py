@@ -29,21 +29,39 @@ from manim import (
     config,
 )
 
-PALETTE = {
-    "bg": "#0B1220",
-    "grid_major": "#24406B",
-    "grid_minor": "#14243D",
-    "axis": "#8BA4C7",
-    "i_hat": "#F2C94C",
-    "j_hat": "#3BC9DB",
-    "vec_a": "#FF6B6B",
-    "vec_b": "#51CF66",
-    "accent": "#F2C94C",
-    "teal": "#3BC9DB",
-    "ink": "#F4F7FA",
-    "muted": "#93A7C0",
-    "panel": "#101B2E",
+PALETTE_DARK = {
+    "bg": "#151D36",
+    "grid_major": "#2F4E85",
+    "grid_minor": "#1E3158",
+    "axis": "#A5BEE0",
+    "i_hat": "#FFB703",
+    "j_hat": "#00E5FF",
+    "vec_a": "#FF4D6D",
+    "vec_b": "#2EC4B6",
+    "accent": "#FFB703",
+    "teal": "#00E5FF",
+    "ink": "#F8FAFC",
+    "muted": "#A3B8D8",
+    "panel": "#1C2747",
 }
+
+PALETTE_LIGHT = {
+    "bg": "#FFFDF7",
+    "grid_major": "#BDD0EA",
+    "grid_minor": "#E2ECF7",
+    "axis": "#475569",
+    "i_hat": "#E85D04",
+    "j_hat": "#2563EB",
+    "vec_a": "#E11D48",
+    "vec_b": "#059669",
+    "accent": "#D97706",
+    "teal": "#0284C7",
+    "ink": "#0F172A",
+    "muted": "#475569",
+    "panel": "#FFFFFF",
+}
+
+PALETTE = dict(PALETTE_DARK)
 
 
 def is_dark_hex(hex_color: str) -> bool:
@@ -51,7 +69,21 @@ def is_dark_hex(hex_color: str) -> bool:
     if len(s) != 6:
         return True
     r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 95
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128
+
+
+def palette_for_bg(bg_color: str) -> dict[str, str]:
+    base = dict(PALETTE_DARK if is_dark_hex(bg_color) else PALETTE_LIGHT)
+    if bg_color and bg_color.startswith("#") and len(bg_color) == 7:
+        base["bg"] = bg_color
+    return base
+
+
+def apply_palette_for_bg(bg_color: str) -> dict[str, str]:
+    pal = palette_for_bg(bg_color)
+    PALETTE.clear()
+    PALETTE.update(pal)
+    return PALETTE
 
 
 def _katex_asset_key(latex: str, color: str = "#F4F7FA", display: bool = True) -> str:
@@ -149,9 +181,8 @@ class LearnMathScene(Scene):
         self._t = 0.0
 
         bg = str(self._spec.get("bg_color") or PALETTE["bg"])
-        if not is_dark_hex(bg):
-            bg = PALETTE["bg"]
-        self.camera.background_color = bg
+        apply_palette_for_bg(bg)
+        self.camera.background_color = PALETTE["bg"]
 
         band = compute_band(
             int(config.pixel_width),
@@ -184,12 +215,13 @@ class LearnMathScene(Scene):
     def make_tex(
         self,
         latex: str,
-        color: str = PALETTE["ink"],
+        color: str | None = None,
         target_h: float = 0.72,
         max_w: float | None = None,
         display: bool = True,
         substrings_to_isolate: list[str] | None = None,
     ) -> Mobject:
+        color = color or PALETTE["ink"]
         if self._has_latex:
             kw: dict[str, Any] = {}
             if substrings_to_isolate:
@@ -212,7 +244,8 @@ class LearnMathScene(Scene):
         mob.set_z_index(10)
         return mob
 
-    def make_label(self, text: str, color: str = PALETTE["muted"], font_size: float = 28, max_w: float | None = None) -> Text:
+    def make_label(self, text: str, color: str | None = None, font_size: float = 28, max_w: float | None = None) -> Text:
+        color = color or PALETTE["muted"]
         lbl = Text(text, color=color, font="Schibsted Grotesk", font_size=font_size)
         if max_w and lbl.width > max_w:
             lbl.scale(max_w / lbl.width)

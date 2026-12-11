@@ -14,7 +14,7 @@ from promo_studio.learn import registry as learn_registry
 from promo_studio.learn.manim import _base, environment
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
-RUNNER_VERSION = "v3"
+RUNNER_VERSION = "v4"
 
 TEMPLATE_MODULES = {
     "linear_transform": "promo_studio.learn.manim.linear_transform",
@@ -99,8 +99,8 @@ def render_math2d(
     tex_status = environment.check_latex(log=log)
     has_latex = bool(tex_status["has_latex"])
 
-    if not _base.is_dark_hex(bg_color):
-        bg_color = _base.PALETTE["bg"]
+    _base.apply_palette_for_bg(bg_color)
+    bg_color = _base.PALETTE["bg"]
 
     # Round duration cleanly so slight jitter doesn't miss identical renders, keeping >= requested dur
     render_dur = round(float(dur), 2)

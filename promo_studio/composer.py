@@ -160,7 +160,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                 fonts.append({"family": fam_name, "src": f"fonts/{f.name}", "weight": wt})
 
     logo_src = ""
-    if (brand.root / brand.logo).exists():
+    if brand.logo and (brand.root / brand.logo).is_file():
         shutil.copy(brand.root / brand.logo, proj / "assets" / "logo.png")
         logo_src = "assets/logo.png"
 
@@ -411,6 +411,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             music_file=music_file,
             music_level=profile.music_level,
             duck_to=profile.duck_to,
+            mood="curious" if has_learn and profile.id == "clear" else profile.music_mood,
         )
         audio_src = "assets/mix.wav"
 
@@ -763,8 +764,8 @@ def _captions(
             js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
         js.append(f'  tl.set("#c{k}", {{ opacity: 0, visibility: "hidden" }}, {end:.3f});')
         if cap_mode == "learn":
-            hi_col = "#FF5A5F"
-            base_col = "#F4F7FA"
+            hi_col = c.accent if brand.theme == "light" else "#FF5A5F"
+            base_col = c.ink if brand.theme == "light" else "#F8FAFC"
             for j, w in enumerate(ch):
                 js.append(f'  tl.set("#c{k}w{j}", {{ color: "{hi_col}" }}, {max(start, w[1]):.3f});')
                 if j < len(ch) - 1:

@@ -45,7 +45,7 @@ def run(args) -> int:
         return 0
 
     if args.cmd == "make-lesson":
-        brand_path = args.brand or "brands/kaelybr"
+        brand_path = args.brand or "brands/prism"
         brand = Brand.load(brand_path)
         notes_text = _read_content(args.notes) if args.notes else ""
         fmt = args.format or "portrait"

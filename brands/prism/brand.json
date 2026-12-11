@@ -1,0 +1,28 @@
+{
+  "name": "Prism Studio",
+  "url": "cutroom.studio",
+  "theme": "light",
+  "colors": {
+    "bg": "#FFFDF7",
+    "bg2": "#FDEFD9",
+    "ink": "#101828",
+    "muted": "#475467",
+    "primary": "#2563EB",
+    "accent": "#FF5A36",
+    "accent2": "#0D9488",
+    "card": "#FFFFFF",
+    "danger": "#E11D48"
+  },
+  "font_display": "space-grotesk",
+  "font_body": "schibsted-grotesk",
+  "font_mono": "ibm-plex-mono",
+  "logo": "",
+  "wordmark": "prism.",
+  "mark": "",
+  "voice": "blend_spark",
+  "pronounce": {},
+  "tone": "Vivid, curious, crystal-clear and energetic — like a great visual science & product creator.",
+  "audience": "Curious learners, builders, engineers and students.",
+  "facts": [],
+  "screens": {}
+}
