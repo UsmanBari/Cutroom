@@ -10,3 +10,4 @@ data/brands/
 __pycache__/
 *.pyc
 .env
+learn_pack/
