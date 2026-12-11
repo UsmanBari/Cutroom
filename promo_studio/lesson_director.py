@@ -43,11 +43,17 @@ def _fill(template: str, **kw: Any) -> str:
     return template
 
 
-def _few_shot_text() -> str:
+def _few_shot_text(topic: str = "") -> str:
+    """Few-shot demos; skip any demo that is about the same topic so samples are planned, not copied."""
+    stop = {"does", "what", "when", "why", "can", "the", "how", "are", "and", "for", "with", "this", "that"}
+    topic_words = {w for w in re.findall(r"[a-z]+", topic.lower()) if len(w) > 2 and w not in stop}
     blocks = []
     for path in _FEW_SHOT_FILES:
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
+            title_words = {w for w in re.findall(r"[a-z]+", str(data.get("title", "")).lower()) if len(w) > 2 and w not in stop}
+            if topic_words and len(topic_words & title_words) >= 2:
+                continue
             blocks.append(f"### Example ({path.stem})\n```json\n{json.dumps(data, indent=1)}\n```")
     return "\n\n".join(blocks) if blocks else "(none)"
 
@@ -90,6 +96,36 @@ def run_node_precompute(template_id: str, params: dict[str, Any], duration: floa
         raise RuntimeError(f"Node precompute failed for '{template_id}': {err}")
     lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
     return json.loads(lines[-1])
+
+
+VISUAL_LEARN_TYPES = {"split", "sim3d", "math2d"}
+_INLINE_MATH_RE = re.compile(r"\$([^$]+)\$")
+_RAW_SYMBOL_RE = re.compile(r"(?<![\\a-zA-Z])(x-bar|y-bar|lambda[_-]?[12]?|sigma[_-]?[12]?|nabla)(?![a-zA-Z])", re.I)
+
+_EST_MIN_DUR = {
+    "hook": 1.6, "kinetic": 1.8, "statement": 2.8, "eqcard": 4.2,
+    "sim3d": 6.0, "split": 6.5, "math2d": 6.0,
+    "pain": 4.2, "stat": 3.6, "brand": 2.6, "screen": 4.6,
+    "features": 4.6, "chart": 4.8, "ui": 5.2, "chaos": 4.2, "cta": 4.2, "manim": 5.0,
+}
+
+
+def estimate_lesson_scene_durations(sb: Storyboard) -> list[float]:
+    """Estimate per-scene seconds matching composer timing rules."""
+    prof = styles.combine(sb.style, sb.intensity)
+    eff_wps = 2.65 * prof.voice_speed
+    durs: list[float] = []
+    for i, sc in enumerate(sb.scenes):
+        words = len((sc.narration or "").split())
+        vo_dur = words / eff_wps if words else 0.0
+        lead = (0.12 if i == 0 else 0.28) * prof.duration_mult
+        gap = 0.42 * prof.duration_mult
+        base_min = _EST_MIN_DUR.get(sc.type, 3.2) * prof.duration_mult
+        if i == 0 and sc.type in ("hook", "kinetic") and (0 < sc.min_duration <= 2.0 or (sc.min_duration == 0 and vo_dur <= 1.3)):
+            base_min = min(base_min, 1.5)
+        dur_hint = getattr(sc, "duration_hint", 0.0) or (getattr(sc.sim, "duration_hint", 0.0) if sc.type == "split" else 0.0)
+        durs.append(max(base_min, float(sc.min_duration or 0.0), float(dur_hint or 0.0), lead + vo_dur + gap))
+    return durs
 
 
 def _scene_text_blob(sc) -> str:
@@ -142,8 +178,60 @@ def verify_lesson_storyboard(
         for n in director._NUM.findall(tex):
             provenance.setdefault(director._canon_num(n), f"latex_formula:{label}")
 
-    # 2. Validate templates, KaTeX, SymPy, and run Node/numpy precompute
+    # 2. Validate templates, KaTeX, SymPy, overlays, and run Node/numpy precompute
+    est_durs = estimate_lesson_scene_durations(sb)
+    total_est = max(0.1, sum(est_durs))
+    non_visual_indices = [i for i, sc in enumerate(sb.scenes) if sc.type not in VISUAL_LEARN_TYPES]
+    text_only_dur = sum(est_durs[i] for i in non_visual_indices)
+    text_only_pct = text_only_dur / total_est
+
+    if len(non_visual_indices) > 1:
+        bad_desc = ", ".join(f"scene {i + 1} ({sb.scenes[i].type})" for i in non_visual_indices)
+        problems.append(
+            f"Too many text-only scenes ({bad_desc}): at most ONE `statement` or `kinetic` scene is allowed per short "
+            "(only as the final takeaway, or as an opening hook <= 2.0s). Every other scene must be `split`, `sim3d`, or `math2d`."
+        )
+    elif len(non_visual_indices) == 1:
+        only_i = non_visual_indices[0]
+        only_sc = sb.scenes[only_i]
+        is_last = only_i == len(sb.scenes) - 1
+        is_short_opener = only_i == 0 and only_sc.type in ("hook", "kinetic") and est_durs[0] <= 2.05
+        if not (is_last or is_short_opener):
+            problems.append(
+                f"Scene {only_i + 1} (`{only_sc.type}`) is a text-only scene in the middle (or > 2.0s opener, ~{est_durs[only_i]:.1f}s). "
+                "A text-only scene is allowed ONLY as the final takeaway or as an opening hook <= 2.0s; replace it with `split`, `sim3d`, or `math2d` "
+                "and show definitions/questions on top via `hook_text`, `eqcard`, or `overlay_latex`."
+            )
+
+    if text_only_pct > 0.25:
+        problems.append(
+            f"Text-only scenes take {text_only_pct * 100:.1f}% of estimated runtime ({text_only_dur:.1f}s / {total_est:.1f}s), "
+            "exceeding the 25.0% maximum. Shorten the closing takeaway narration/min_duration or expand visual `split`/`sim3d`/`math2d` scenes."
+        )
+
     for idx, sc in enumerate(sb.scenes, 1):
+        # overlay_latex + inline $...$ KaTeX checks
+        if getattr(sc, "overlay_latex", ""):
+            _chk_katex(f"scene {idx} overlay_latex", sc.overlay_latex)
+            for n in director._NUM.findall(sc.overlay_latex):
+                provenance.setdefault(director._canon_num(n), f"latex_formula:scene_{idx}.overlay_latex")
+
+        for inline_field in ("text", "sub", "highlight", "hook_text", "overlay_label"):
+            val = getattr(sc, inline_field, "") or ""
+            for m_tex in _INLINE_MATH_RE.findall(val):
+                _chk_katex(f"scene {idx} {inline_field} inline math", m_tex)
+                for n in director._NUM.findall(m_tex):
+                    provenance.setdefault(director._canon_num(n), f"latex_formula:scene_{idx}.{inline_field}")
+
+        # Forbid raw spelled-out symbol names ("x-bar", "lambda", etc.) in non-KaTeX display text (e.g. kinetic.text or eqcard.title)
+        if sc.type in ("kinetic", "hook"):
+            raw_txt = sc.text if sc.type == "kinetic" else " ".join(sc.lines)
+            hit_sym = _RAW_SYMBOL_RE.search(_INLINE_MATH_RE.sub("", raw_txt))
+            if hit_sym:
+                problems.append(
+                    f"Scene {idx} shows spelled-out symbol '{hit_sym.group(1)}' as plain words; render math symbols with KaTeX (`$...$`) or on a visual `eqcard`."
+                )
+
         # caption_latex check
         for tok, tex in (getattr(sc, "caption_latex", {}) or {}).items():
             _chk_katex(f"scene {idx} caption_latex[{tok}]", tex)
@@ -301,6 +389,7 @@ def verify_lesson_storyboard(
         "sympy_checks": sympy_checks,
         "precompute_traces": precompute_traces,
         "number_trace": number_trace,
+        "text_only_runtime_pct": round(text_only_pct * 100.0, 1),
     }
     return uniq_problems, log_payload
 
@@ -331,7 +420,7 @@ def _lesson_system(
         intensity_id=inten.id,
         sim3d_catalogue=learn_registry.template_catalogue_text(),
         math2d_catalogue=learn_registry.manim_catalogue_text(),
-        few_shot_examples=_few_shot_text(),
+        few_shot_examples=_few_shot_text(topic),
         schema=storyboard_json_schema(),
     )
 

@@ -55,6 +55,27 @@ LEARN_BANDS = {
     },
 }
 
+# Canonical mapping from spoken symbol names in narration/statements/captions to KaTeX.
+# Ensures spelled-out symbol names ("x-bar", "lambda", "eta", etc.) never appear raw on screen.
+SPOKEN_SYMBOL_LATEX: dict[str, str] = {
+    "x-bar": r"\bar{x}",
+    "y-bar": r"\bar{y}",
+    "lambda": r"\lambda",
+    "lambda_1": r"\lambda_1",
+    "lambda_2": r"\lambda_2",
+    "lambda-1": r"\lambda_1",
+    "lambda-2": r"\lambda_2",
+    "eta": r"\eta",
+    "sigma": r"\sigma",
+    "sigma_1": r"\sigma_1",
+    "sigma_2": r"\sigma_2",
+    "sigma-1": r"\sigma_1",
+    "sigma-2": r"\sigma_2",
+    "mu": r"\mu",
+    "theta": r"\theta",
+    "nabla": r"\nabla",
+}
+
 
 class SafeExprError(ValueError):
     """Raised when a signal expression is unsafe or invalid."""

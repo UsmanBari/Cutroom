@@ -1,7 +1,7 @@
 {
   "id": "equation_morph",
-  "title": "Equation Derivation Morph",
-  "description": "Smoothly morphs between 2-4 LaTeX derivation steps, verified step-by-step by SymPy where algebraically parseable.",
+  "title": "Equation Derivation Morph (on Warped Grid)",
+  "description": "Animates 2-4 LaTeX derivation steps in a high-contrast upper badge directly over a warped 2D coordinate grid with visible invariant eigenvectors (never standalone on empty black).",
   "params": {
     "steps": {
       "type": "latex_list",
@@ -18,7 +18,12 @@
     "title": {
       "type": "string",
       "default": "",
-      "description": "Optional short monospace header above the derivation"
+      "description": "Optional short header above the derivation"
+    },
+    "matrix": {
+      "type": "matrix2x2",
+      "default": [[2, 1], [1, 2]],
+      "description": "2x2 real-eigenvalue matrix drawn as the live warped coordinate grid with eigenvectors visible below the derivation"
     }
   },
   "beats": ["step_1", "step_2", "step_3", "step_4"]

@@ -15,27 +15,21 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _tower_storyboard(d_max: float = 0.30, extra_num: str = "") -> dict:
     return {
-        "title": "Will this tower fall?",
+        "title": "When does a leaning tower fall?",
         "format": "portrait",
         "style": "clear",
         "intensity": "cinematic",
         "fps": 30,
         "captions": True,
         "chapter_hud": True,
-        "rail": ["QUESTION", "STACK", "EDGE", "FALL"],
+        "rail": ["LEAN", "SAFE", "FALL"],
         "scenes": [
-            {
-                "type": "hook",
-                "chapter": "question",
-                "lines": ["Will this", "tower fall?"],
-                "emphasis": ["fall?"],
-                "narration": "Can six overhanging blocks stay standing if every step leans farther out?",
-            },
             {
                 "type": "split",
                 "chapter": "experiment",
-                "narration": f"Slide 6 blocks by 0.30 until x-bar crosses 0.5 and it falls. {extra_num}".strip(),
-                "min_duration": 8.0,
+                "hook_text": "When does a leaning tower fall?",
+                "narration": f"Slide 6 blocks outward by 0.30 until balance point x-bar crosses 0.5 and the tower falls. {extra_num}".strip(),
+                "min_duration": 8.4,
                 "card": {
                     "type": "eqcard",
                     "title": "// centre of mass",
@@ -56,19 +50,24 @@ def _tower_storyboard(d_max: float = 0.30, extra_num: str = "") -> dict:
                 },
             },
             {
-                "type": "kinetic",
-                "chapter": "reveal",
-                "text": "Past 0.5 tips.",
-                "effect": "reveal",
-                "sub": "base edge threshold",
-                "narration": "Once average position x-bar passes half the base width, gravity topples the stack.",
+                "type": "sim3d",
+                "template": "tower_com",
+                "chapter": "safe overhang",
+                "overlay_label": "// supported stack",
+                "overlay_latex": r"\bar{x} \le 0.5",
+                "params": {"n_blocks": 6, "d_max": 0.14},
+                "camera": "orbit_slow",
+                "narration": "Keep each overhang step at 0.14 so average position x-bar stays inside 0.5, and gravity holds the tower steady.",
+                "min_duration": 7.6,
             },
             {
                 "type": "statement",
                 "chapter": "takeaway",
-                "text": "Balance needs [support] underneath",
-                "sub": "Keep the centre of mass inside the base edge.",
-                "narration": "A tower stands only while its centre of mass stays above its base.",
+                "text": "Balance holds while [$\\bar{x}$] stays over the base",
+                "highlight": "$\\bar{x}$",
+                "sub": "Gravity topples the stack once $\\bar{x} > 0.5$.",
+                "narration": "A tower stands while x-bar stays above its base.",
+                "min_duration": 3.0,
             },
         ],
     }
@@ -83,20 +82,14 @@ def _lr_storyboard(eta: float) -> dict:
         "fps": 30,
         "captions": True,
         "chapter_hud": True,
-        "rail": ["QUESTION", "OVERSHOOT", "STABLE"],
+        "rail": ["OVERSHOOT", "STABLE", "RULE"],
         "scenes": [
-            {
-                "type": "hook",
-                "chapter": "question",
-                "lines": ["Why did the", "ball fly off?"],
-                "emphasis": ["fly off?"],
-                "narration": "Why can turning up the learning rate make gradient descent climb instead of falling?",
-            },
             {
                 "type": "split",
                 "chapter": "overshoot",
-                "narration": f"With learning rate {eta}, each step overshoots across the steep valley.",
-                "min_duration": 8.0,
+                "hook_text": "Why can a big learning rate break training?",
+                "narration": f"With learning rate {eta}, each gradient update overshoots across the steep valley walls and climbs higher.",
+                "min_duration": 8.4,
                 "card": {
                     "type": "eqcard",
                     "title": "// gradient descent",
@@ -117,19 +110,21 @@ def _lr_storyboard(eta: float) -> dict:
                 },
             },
             {
-                "type": "kinetic",
-                "chapter": "reveal",
-                "text": "Too big bounces.",
-                "effect": "reveal",
-                "sub": "curvature sets the limit",
-                "narration": "When the step multiplier flips past the opposite wall, each jump lands higher than before.",
+                "type": "math2d",
+                "template": "gradient_descent_2d",
+                "chapter": "converge",
+                "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.4, "y0": 1.7, "lr": 0.28, "steps": 7},
+                "narration": "Drop learning rate eta to 0.28 below the valley curvature limit and every contour step settles cleanly into the minimum.",
+                "min_duration": 7.6,
             },
             {
                 "type": "statement",
                 "chapter": "takeaway",
-                "text": "Keep [learning rate] smaller",
+                "text": "Curvature caps your [$\\eta$]",
+                "highlight": "$\\eta$",
                 "sub": "Smaller steps stay safely inside the valley.",
-                "narration": "Smaller learning rates prevent overshoot and let training settle smoothly at the bottom.",
+                "narration": "Smaller learning rates prevent overshoot and settle smoothly.",
+                "min_duration": 3.0,
             },
         ],
     }
@@ -141,23 +136,24 @@ def test_lesson_verify_catches_false_overshoot_and_untraced_number():
     # eta=0.25 never overshoots, yet storyboard claims "overshoots" -> Node precompute must catch it!
     sb_bad_lr = Storyboard.model_validate(_lr_storyboard(eta=0.25))
     probs_lr, log_lr = lesson_director.verify_lesson_storyboard(
-        sb_bad_lr, "Why big learning rates break training", "", brand, 26.0
+        sb_bad_lr, "Why big learning rates break training", "", brand, 22.0
     )
     assert any("overshoot" in p.lower() for p in probs_lr)
     assert log_lr["precompute_traces"][0]["events_fired"] == ["start", "converged"]
 
-    # Good eta=0.98 genuinely triggers overshoot
+    # Good eta=0.98 genuinely triggers overshoot and stays <= 25% text-only runtime
     sb_good_lr = Storyboard.model_validate(_lr_storyboard(eta=0.98))
     probs_good, log_good = lesson_director.verify_lesson_storyboard(
-        sb_good_lr, "Why big learning rates break training", "", brand, 26.0
+        sb_good_lr, "Why big learning rates break training", "", brand, 22.0
     )
     assert probs_good == []
+    assert log_good["text_only_runtime_pct"] <= 25.0
     assert "overshoot" in log_good["precompute_traces"][0]["events_fired"]
 
     # Untraced invented percentage in narration ("over 87.5 percent")
     sb_bad_num = Storyboard.model_validate(_tower_storyboard(d_max=0.30, extra_num="It succeeds 87.5 percent."))
     probs_num, log_num = lesson_director.verify_lesson_storyboard(
-        sb_bad_num, "Why does a tower fall?", "", brand, 26.0
+        sb_bad_num, "When does a leaning tower fall?", "", brand, 22.0
     )
     assert any("87.5" in p for p in probs_num)
     assert any(row["canon"] == "87.5" and row["status"] == "untraced" for row in log_num["number_trace"])
@@ -171,12 +167,11 @@ def test_generate_lesson_critic_and_api(monkeypatch, tmp_path):
 
     def fake_complete(system, user, images=None, max_tokens=4000, config=None):
         calls.append(system[:30])
-        if "teaching criteria" in system:
-            # Fail critic on round 1 with missing_definition, pass on round 2
+        if "teaching criteria" in system or "rigorous STEM" in system:
             if sum("teaching criteria" in c or "rigorous STEM" in c for c in calls) == 1:
                 return json.dumps({
                     "ok": False,
-                    "problems": ["Define learning rate in plain words in scene 2."],
+                    "problems": ["Define learning rate in plain words in scene 1."],
                     "verdict": {"misconception_risk": "ok", "missing_definition": "define eta", "unanswered_hook": "ok", "unclear_takeaway": "ok"},
                 })
             return json.dumps({"ok": True, "problems": [], "verdict": {"misconception_risk": "ok", "missing_definition": "ok", "unanswered_hook": "ok", "unclear_takeaway": "ok"}})
@@ -188,24 +183,25 @@ def test_generate_lesson_critic_and_api(monkeypatch, tmp_path):
         "Why big learning rates break training",
         level="beginner",
         brand=brand,
-        duration=26.0,
+        duration=22.0,
         log=lambda *a: None,
     )
-    assert sb.scenes[0].type == "hook"
+    assert sb.scenes[0].type == "split"
     assert check_log["rounds_used"] == 2
     assert check_log["ok"] is True
+    assert check_log["text_only_runtime_pct"] <= 25.0
     assert all(row["status"] == "traced" for row in check_log["number_trace"])
 
     app = create_app(data_dir=tmp_path / "data", sync_jobs=True)
     client = TestClient(app)
-    resp = client.post("/api/plan-lesson", json={"brand_id": "kaelybr", "topic": "Why big learning rates break training", "duration": 26})
+    resp = client.post("/api/plan-lesson", json={"brand_id": "kaelybr", "topic": "Why big learning rates break training", "duration": 22})
     assert resp.status_code == 200
     body = resp.json()
     assert body["job"]["state"] == "done"
     assert body["job"]["mode"] == "lesson"
     assert body["job"]["check_log"]["ok"] is True
 
-    vresp = client.post("/api/lesson/verify", json={"brand_id": "kaelybr", "topic": "Tower", "duration": 26, "storyboard": _tower_storyboard()})
+    vresp = client.post("/api/lesson/verify", json={"brand_id": "kaelybr", "topic": "Tower", "duration": 22, "storyboard": _tower_storyboard()})
     assert vresp.status_code == 200
     assert vresp.json()["ok"] is True
 
@@ -215,10 +211,8 @@ def test_katex_dash_prefix_and_statement_bracket_dedup():
     from promo_studio.learn import registry as learn_registry
     from promo_studio.schema import StatementScene
 
-    # Dash-prefixed LaTeX must pass without Node treating '-\\eta' as a CLI flag
     learn_registry.validate_katex(r"-\eta \nabla f(x_t)")
 
-    # Statement layout must not produce double brackets when highlight already has brackets
     st = StatementScene(text="Scale without [rotation]", highlight="rotation", narration="Summary.")
     out = composer._statement_layout(st, 900.0, 1200.0, 1.0)
     assert out["st_pre"] == "Scale without "

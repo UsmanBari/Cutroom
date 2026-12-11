@@ -1,5 +1,5 @@
 {
-  "title": "Why does a leaning tower fall?",
+  "title": "When does a leaning tower fall?",
   "format": "portrait",
   "style": "clear",
   "intensity": "cinematic",
@@ -7,17 +7,19 @@
   "captions": true,
   "music": "auto",
   "chapter_hud": true,
-  "rail": ["OVERHANG", "EDGE", "FALL"],
+  "rail": ["LEAN", "BALANCE", "TAKEAWAY"],
   "scenes": [
     {
       "type": "split",
-      "chapter": "centre of mass",
-      "narration": "Slide each block outward until x-bar passes the base edge and the stack falls.",
+      "chapter": "tipping edge",
+      "hook_text": "When does a leaning tower fall?",
+      "narration": "As six blocks slide outward, their centre of mass, the average balance point x-bar, crosses the 0.5 base edge and the stack falls.",
       "caption_latex": { "x-bar": "\\bar{x}" },
-      "min_duration": 8.2,
+      "min_duration": 8.4,
+      "transition": "cut",
       "card": {
         "type": "eqcard",
-        "title": "// will this tower fall?",
+        "title": "// centre of mass",
         "latex": "\\bar{x} = \\frac{\\sum_i m_i x_i}{\\sum_i m_i}",
         "sliders": [
           { "label_latex": "d", "signal": "d", "min": 0.0, "max": 0.30, "fmt": ".2f" }
@@ -26,9 +28,9 @@
           { "label_latex": "\\bar{x}", "signal": "com_x", "fmt": ".2f", "warn_when": "com_x > base_edge" }
         ],
         "status": [
-          { "when": "fallen > 0.5", "text": "outside the base -> it falls", "tone": "bad" },
-          { "when": "com_x > base_edge", "text": "centre of mass is past the edge", "tone": "bad" },
-          { "when": "com_x <= base_edge", "text": "centre of mass is inside the base", "tone": "ok" }
+          { "when": "fallen > 0.5", "text": "past 0.5 base edge -> falls", "tone": "bad" },
+          { "when": "com_x > base_edge", "text": "balance point past the edge", "tone": "bad" },
+          { "when": "com_x <= base_edge", "text": "balance point inside the base", "tone": "ok" }
         ]
       },
       "sim": {
@@ -37,31 +39,57 @@
         "params": {
           "n_blocks": 6,
           "d_max": 0.30,
-          "slide_start": 0.8,
-          "slide_end": 3.8,
-          "release_at": 4.0
+          "slide_start": 0.25,
+          "slide_end": 3.6,
+          "release_at": 3.9
         },
         "camera": "pull_back_on_event:release",
         "sync": { "release": "falls" }
       }
     },
     {
-      "type": "kinetic",
-      "chapter": "the edge",
-      "text": "It falls.",
-      "effect": "reveal",
-      "sub": "stability threshold",
-      "narration": "Once the centre of mass crosses the support edge, gravity wins.",
-      "min_duration": 3.0
+      "type": "split",
+      "chapter": "safe overhang",
+      "narration": "Keep the step smaller at 0.14 so x-bar stops at 0.35 inside the base, and gravity holds the stack steady.",
+      "caption_latex": { "x-bar": "\\bar{x}" },
+      "min_duration": 7.0,
+      "transition": "fade",
+      "card": {
+        "type": "eqcard",
+        "title": "// stable overhang",
+        "latex": "\\bar{x} = 0.35 \\le 0.50",
+        "sliders": [
+          { "label_latex": "d", "signal": "d", "min": 0.0, "max": 0.30, "fmt": ".2f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\bar{x}", "signal": "com_x", "fmt": ".2f", "warn_when": "com_x > base_edge" }
+        ],
+        "status": [
+          { "when": "com_x <= base_edge", "text": "supported above the base", "tone": "ok" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "tower_com",
+        "params": {
+          "n_blocks": 6,
+          "d_max": 0.14,
+          "slide_start": 0.25,
+          "slide_end": 3.4,
+          "release_at": 3.8
+        },
+        "camera": "orbit_slow"
+      }
     },
     {
       "type": "statement",
       "chapter": "takeaway",
-      "text": "Balance holds until the centre of mass crosses the base.",
-      "highlight": "centre of mass",
-      "sub": "Gravity pulls straight through x-bar.",
-      "narration": "Any stack stays standing only while its centre of mass stays above the base.",
-      "min_duration": 3.4
+      "text": "A tower stands while [$\\bar{x}$] sits above the base.",
+      "highlight": "$\\bar{x}$",
+      "sub": "Gravity tips the stack once $\\bar{x} > 0.50$.",
+      "narration": "Any tower stands while x-bar stays directly above its base.",
+      "min_duration": 3.2,
+      "transition": "fade"
     }
   ]
 }

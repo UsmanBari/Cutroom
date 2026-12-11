@@ -12,35 +12,20 @@
   "rail": [
     "OVERSHOOT",
     "CONVERGE",
-    "CURVATURE",
     "TAKEAWAY"
   ],
   "scenes": [
     {
-      "narration": "Taking bigger steps sounds faster, until a steep loss surface slingshots your parameters away.",
-      "min_duration": 3.8,
-      "transition": "whip",
-      "chapter": "the trap",
-      "caption_latex": {},
-      "type": "hook",
-      "lines": [
-        "BIGGER STEPS",
-        "FAIL FASTER",
-        "WHY?"
-      ],
-      "emphasis": [
-        "FAIL FASTER"
-      ]
-    },
-    {
-      "narration": "With eta set to zero point nine eight, each update overshoots the valley floor and blows up.",
+      "narration": "When the learning rate eta is 0.98, gradient descent overshoots the valley minimum and the loss explodes.",
       "min_duration": 8.4,
-      "transition": "whip",
+      "transition": "cut",
       "chapter": "overshoot",
       "caption_latex": {
-        "eta": "\\eta",
-        "zero point nine eight": "0.98"
+        "eta": "\\eta"
       },
+      "hook_text": "Why does training diverge?",
+      "overlay_latex": "",
+      "overlay_label": "",
       "type": "split",
       "card": {
         "narration": "",
@@ -48,15 +33,18 @@
         "transition": "whip",
         "chapter": "",
         "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
         "type": "eqcard",
-        "title": "// large learning rate",
-        "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+        "title": "// loss surface update",
+        "latex": "x \\leftarrow x - \\eta \\nabla f(x)",
         "sliders": [
           {
             "label_latex": "\\eta",
             "signal": "eta",
-            "min": 0.02,
-            "max": 1.2,
+            "min": 0.05,
+            "max": 1.4,
             "fmt": ".2f"
           }
         ],
@@ -66,23 +54,17 @@
             "signal": "loss",
             "fmt": ".2f",
             "warn_when": "overshot > 0.5"
-          },
-          {
-            "label_latex": "\\text{step}",
-            "signal": "step",
-            "fmt": ".0f",
-            "warn_when": ""
           }
         ],
         "status": [
           {
             "when": "overshot > 0.5",
-            "text": "overshoots across the valley",
+            "text": "eta too large -> overshoots",
             "tone": "bad"
           },
           {
             "when": "overshot <= 0.5",
-            "text": "stepping downhill",
+            "text": "moving downhill safely",
             "tone": "ok"
           }
         ],
@@ -94,16 +76,18 @@
         "transition": "whip",
         "chapter": "",
         "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
         "type": "sim3d",
         "template": "loss_surface_ball",
         "params": {
           "expr": "0.35*x**2 + 1.15*y**2",
-          "x0": 2.2,
-          "y0": 1.1,
+          "x0": 2.5,
+          "y0": 1.8,
           "eta": 0.98,
-          "steps": 7,
-          "start_at": 0.8,
-          "step_dt": 0.72
+          "steps": 8,
+          "start_at": 0.3
         },
         "camera": "pull_back_on_event:overshoot",
         "duration_hint": 0.0,
@@ -113,52 +97,44 @@
       }
     },
     {
-      "narration": "Lower eta to zero point two eight and the steps damp down, gliding smoothly into the contour minimum.",
-      "min_duration": 7.8,
-      "transition": "cut",
-      "chapter": "converge",
+      "narration": "Lower eta to 0.28, and each step smoothly settles down into the minimum.",
+      "min_duration": 7.0,
+      "transition": "fade",
+      "chapter": "stable descent",
       "caption_latex": {
-        "eta": "\\eta",
-        "zero point two eight": "0.28"
+        "eta": "\\eta"
       },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
       "type": "math2d",
       "template": "gradient_descent_2d",
       "params": {
         "expr": "0.35*x**2 + 1.15*y**2",
-        "x0": 2.4,
-        "y0": 1.7,
+        "x0": 2.5,
+        "y0": 1.8,
         "lr": 0.28,
-        "steps": 7
+        "steps": 8
       },
       "sync": {
-        "start_descent": "damp",
+        "start_descent": "settles",
         "converge": "minimum"
       },
       "duration_hint": 0.0
     },
     {
-      "narration": "Descent only converges when eta is bounded by the steepest local curvature.",
-      "min_duration": 3.6,
-      "transition": "whip",
-      "chapter": "curvature",
-      "caption_latex": {
-        "eta": "\\eta"
-      },
-      "type": "kinetic",
-      "text": "CURVATURE BOUND",
-      "effect": "reveal",
-      "sub": "stability condition"
-    },
-    {
-      "narration": "A steep gradient only guides you down when your step size respects the bowl curvature.",
-      "min_duration": 3.6,
+      "narration": "Keep eta below the valley's curvature limit to avoid divergence.",
+      "min_duration": 3.2,
       "transition": "fade",
       "chapter": "takeaway",
       "caption_latex": {},
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
       "type": "statement",
-      "text": "Curvature limits your [step size]",
-      "highlight": "step size",
-      "sub": "A steep gradient fails without bounded eta.",
+      "text": "Keep [$\\eta$] below the valley's curvature limit.",
+      "highlight": "$\\eta$",
+      "sub": "Large learning rates step right past the solution.",
       "brackets": true
     }
   ]

@@ -166,7 +166,12 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     safe = SAFE[safe_zone][fmt]
     u = min(W, H) / 1080
-    has_learn = any(sc.type in ("sim3d", "eqcard", "split", "math2d") for sc in sb.scenes)
+    has_inline_math = any(
+        "$" in (getattr(sc, f, "") or "")
+        for sc in sb.scenes
+        for f in ("text", "sub", "highlight", "hook_text", "overlay_label")
+    )
+    has_learn = any(sc.type in ("sim3d", "eqcard", "split", "math2d") for sc in sb.scenes) or has_inline_math
     learn_band = (
         learn_registry.LEARN_BANDS["social" if safe_zone == "social" else "full"]
         if fmt == "portrait"
@@ -184,8 +189,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             learn_tpl_ids.append(sc.template)
         elif sc.type == "split":
             learn_tpl_ids.append(sc.sim.template)
-        elif sc.type == "eqcard" and not learn_tpl_ids:
-            learn_tpl_ids.append("_core")
+    if has_learn and not learn_tpl_ids:
+        learn_tpl_ids.append("_core")
     learn_bundles = package_learn_assets(learn_tpl_ids, proj, cache, log=log) if learn_tpl_ids else []
 
     hud_enabled = bool(sb.chapter_hud and inten.id != "calm")
@@ -215,6 +220,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         lead = (0.12 if i == 0 else LEAD) * profile.duration_mult
         gap = GAP * profile.duration_mult
         min_d = MIN_DUR[sc.type] * profile.duration_mult
+        if has_learn and i == 0 and sc.type in ("hook", "kinetic") and (0 < sc.min_duration <= 2.0 or (sc.min_duration == 0 and line.duration <= 1.3)):
+            min_d = min(min_d, 1.5)
         dur_hint = getattr(sc, "duration_hint", 0.0) or (getattr(sc.sim, "duration_hint", 0.0) if sc.type == "split" else 0.0)
         dur = max(min_d, sc.min_duration, dur_hint, lead + line.duration + gap)
         if sc.type == "cta":
@@ -282,13 +289,41 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     env = Environment(loader=FileSystemLoader(str(TPL)), autoescape=select_autoescape(["html", "j2"]))
     macros = env.get_template("scenes.html.j2").module
     html_parts, js_parts, timeline = [], [], []
+    # Pre-resolve transitions so outgoing scene clipdur matches incoming scene transition cleanly (zero dead frames or ghosting)
+    resolved_trans: list[str] = []
+    for i, it in enumerate(items):
+        sc = it["scene"]
+        eff_t = profile.default_transition if (style is not None and sc.transition == "whip" and profile.default_transition != "whip") else sc.transition
+        resolved_trans.append("cut" if i == 0 else eff_t)
+
     for i, it in enumerate(items):
         sc = it["scene"]
         s = sc.model_dump()
         last = i == len(items) - 1
         typ = sc.type
         caps = sb.captions and typ in CAPTION_TYPES and bool(sc.narration)
-        s.update(id=f"s{i}", t0=it["t0"], dur=it["dur"], clipdur=it["dur"] + (0 if last else OVERLAP), z=10 + i, track=1 + i, caps=caps)
+        nxt_trans = "cut" if last else resolved_trans[i + 1]
+        if last:
+            out_overlap = 0.0
+        elif nxt_trans == "fade":
+            out_overlap = min(0.25, profile.transition_dur) + 0.02
+        elif nxt_trans == "cut":
+            out_overlap = 0.03
+        else:
+            out_overlap = min(0.28, profile.transition_dur)
+        # Use 2 tracks per scene (1,3,5,...) so child <video> clips (track+1) never collide with the next scene!
+        s.update(
+            id=f"s{i}",
+            t0=it["t0"],
+            dur=it["dur"],
+            clipdur=round(it["dur"] + out_overlap, 3),
+            z=10 + i,
+            track=1 + i * 2,
+            caps=caps,
+            hook_text_html=render_inline_math_html(sc.hook_text, sc.caption_latex, spoken_symbols=has_learn) if sc.hook_text else "",
+            overlay_label_html=render_inline_math_html(sc.overlay_label, sc.caption_latex, spoken_symbols=has_learn) if sc.overlay_label else "",
+            overlay_latex=sc.overlay_latex,
+        )
         avail_h = content_h if caps else full_h
         if typ == "hook":
             s["fs"] = fit_font(sc.lines, 168 * u * profile.hook_scale, content_w, avail_h * 0.9, lh=1.18, min_fs=36, single_line=True)
@@ -318,11 +353,14 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif typ == "kinetic":
             s.update(_kinetic_layout(sc, inten, content_w, avail_h, u))
         elif typ == "ui":
-            s.update(_ui_layout(sc, brand, inten, fmt, content_w, avail_h, u))
+            ui_lay = _ui_layout(sc, brand, inten, fmt, content_w, avail_h, u)
+            if has_learn:  # Never mix light/dark plates inside a single Lesson short
+                ui_lay["plate"] = f"plate-{brand.theme}"
+            s.update(ui_lay)
         elif typ == "chaos":
             s.update(_chaos_layout(sc, inten, content_w, avail_h, u))
         elif typ == "statement":
-            s.update(_statement_layout(sc, content_w, avail_h, u))
+            s.update(_statement_layout(sc, content_w, avail_h, u, spoken_symbols=has_learn))
         elif typ == "sim3d":
             s.update(_sim3d_layout(sc, learn_band, out_fps, inten, params_override=it.get("synced_params")))
         elif typ == "eqcard":
@@ -330,7 +368,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif typ == "split":
             s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u, params_override=it.get("synced_params")))
         elif typ == "screen":
-            s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], it["dur"] + (0 if last else OVERLAP)))
+            s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], round(it["dur"] + out_overlap, 3)))
             s["emph_words"] = []
         elif typ == "chart":
             s["fs"] = fit_font([sc.headline], 86 * u, content_w, 220 * u)
@@ -365,14 +403,30 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             s["math_summary"] = math_summary
         html_parts.append(str(getattr(macros, f"{typ}_html")(s)))
         js = str(getattr(macros, f"{typ}_js")(s))
-        # scene entrance (on top of the per-element motion)
-        eff_trans = profile.default_transition if (style is not None and sc.transition == "whip" and profile.default_transition != "whip") else sc.transition
-        tdur = profile.transition_dur
-        if i > 0 and eff_trans == "zoom":
-            js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.18, opacity: 0, filter: "blur(14px)" }}, {{ scale: 1, opacity: 1, filter: "blur(0px)", duration: {tdur:.2f}, ease: "power3.out" }}, {it["t0"]:.3f});'
-            js += f'\n  tl.fromTo(".flash", {{ opacity: 0.55 }}, {{ opacity: 0, duration: {tdur * 0.78:.2f}, immediateRender: false }}, {it["t0"]:.3f});'
-        elif i > 0 and eff_trans == "fade":
-            js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {tdur:.2f}, ease: "power1.out" }}, {it["t0"]:.3f});'
+        # Scene transitions: cross-dissolves capped at <= 0.25s, outgoing scene hidden cleanly so zero text ever ghosts!
+        eff_trans = resolved_trans[i]
+        tdur = min(0.25, profile.transition_dur) if (has_learn or eff_trans == "fade") else profile.transition_dur
+        if i > 0:
+            prev_id = f"#s{i - 1}"
+            t_cut = it["t0"]
+            if eff_trans == "zoom":
+                js += f'\n  tl.set("{prev_id}", {{ opacity: 0, visibility: "hidden" }}, {t_cut + 0.04:.3f});'
+                js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.12, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: {tdur:.2f}, ease: "power3.out" }}, {t_cut:.3f});'
+            elif eff_trans == "fade":
+                fade_d = min(0.26, max(0.18, tdur))
+                half_d = round(fade_d * 0.45, 3)
+                # Sequential cross-fade (<= 0.26s total): outgoing clears completely before incoming fades in so text NEVER ghosts
+                js += f'\n  tl.to("{prev_id}", {{ opacity: 0, duration: {half_d:.3f}, ease: "power2.in" }}, {t_cut:.3f});'
+                js += f'\n  tl.set("{prev_id}", {{ visibility: "hidden" }}, {t_cut + half_d:.3f});'
+                js += f'\n  tl.set("#s{i}", {{ opacity: 0 }}, 0);'
+                js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {fade_d - half_d:.3f}, ease: "power1.out" }}, {t_cut + half_d:.3f});'
+            elif eff_trans == "whip":
+                # Whip bar covers 100% of frame at t_cut: swap scenes cleanly beneath the opaque whip bar
+                js += f'\n  tl.set("{prev_id}", {{ opacity: 0, visibility: "hidden" }}, {t_cut:.3f});'
+                js += f'\n  tl.set("#s{i}", {{ opacity: 0 }}, 0);'
+                js += f'\n  tl.set("#s{i}", {{ opacity: 1 }}, {t_cut:.3f});'
+            else:  # cut
+                js += f'\n  tl.set("{prev_id}", {{ opacity: 0, visibility: "hidden" }}, {t_cut:.3f});'
         js_parts.append(js)
         timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3),
                          "narration": sc.narration, "transition": eff_trans, "sync": it.get("sync", {})})
@@ -386,16 +440,17 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     for i, it in enumerate(items[1:], 1):
         eff_trans = timeline[i]["transition"]
         if eff_trans == "whip":
-            whips.append({"start": it["t0"] - profile.transition_dur / 2, "dur": profile.transition_dur, "color": colors[len(whips) % 3]})
+            wdur = min(0.30, profile.transition_dur) if has_learn else profile.transition_dur
+            whips.append({"start": it["t0"] - wdur / 2, "dur": wdur, "color": colors[len(whips) % 3]})
     whoosh_times = [it["t0"] for i, it in enumerate(items[1:], 1) if timeline[i]["transition"] in ("whip", "zoom")]
 
     # ------------------------------------------------ captions
     cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim,
                                  trans_dur=profile.transition_dur, cap_mode=cap_mode)
 
-    # ------------------------------------------------ chapter HUD + atmosphere
+    # ------------------------------------------------ chapter HUD (no floating particle dust by default)
     hud_data = _chapter_hud(items, sb, inten) if hud_enabled else None
-    particles = _particles(W, H, u) if inten.atmosphere == "full" else []
+    particles = []
 
     # ------------------------------------------------ audio
     log("[compose] mixing audio and building project")
@@ -591,8 +646,62 @@ def _chaos_layout(sc, inten: styles.IntensityProfile, content_w: float, avail_h:
     return {"chips": chips, "fs": fs, "calm": calm}
 
 
-def _statement_layout(sc, content_w: float, avail_h: float, u: float) -> dict:
-    fs = fit_font([sc.text], 112 * u, content_w * 0.92, avail_h * 0.62, lh=1.18, min_fs=40)
+_INLINE_TEX_RE = re.compile(r"\$([^$]+)\$")
+
+
+def render_inline_math_html(text: str, extra_map: dict[str, str] | None = None, spoken_symbols: bool = True) -> Markup:
+    """Render inline `$...$` LaTeX and spoken symbol names (`x-bar`, `eta`, `lambda`, ...) as KaTeX spans."""
+    if not text:
+        return Markup("")
+    sym_map: dict[str, str] = {}
+    if spoken_symbols:
+        sym_map.update({k.lower(): v for k, v in learn_registry.SPOKEN_SYMBOL_LATEX.items()})
+    if extra_map:
+        sym_map.update({str(k).lower(): str(v) for k, v in extra_map.items()})
+
+    sym_pattern = (
+        re.compile(
+            r"(?<![\\a-zA-Z0-9])("
+            + "|".join(re.escape(w) for w in sorted(sym_map, key=len, reverse=True))
+            + r")(?![a-zA-Z0-9])",
+            re.I,
+        )
+        if sym_map
+        else None
+    )
+
+    out_parts: list[str] = []
+    pos = 0
+    for m in _INLINE_TEX_RE.finditer(text):
+        before = text[pos : m.start()]
+        out_parts.append(_replace_spoken_symbols(before, sym_map, sym_pattern))
+        tex = m.group(1).strip()
+        out_parts.append(f'<span class="cap-katex" data-latex="{_esc(tex)}">{_esc(tex)}</span>')
+        pos = m.end()
+    out_parts.append(_replace_spoken_symbols(text[pos:], sym_map, sym_pattern))
+    return Markup("".join(out_parts))
+
+
+def _replace_spoken_symbols(chunk: str, sym_map: dict[str, str], sym_pattern: re.Pattern | None) -> str:
+    if not chunk:
+        return ""
+    if not sym_pattern:
+        return _esc(chunk)
+    res: list[str] = []
+    last = 0
+    for sm in sym_pattern.finditer(chunk):
+        res.append(_esc(chunk[last : sm.start()]))
+        raw_tok = sm.group(1)
+        tex = sym_map[raw_tok.lower()]
+        res.append(f'<span class="cap-katex" data-latex="{_esc(tex)}">{_esc(raw_tok)}</span>')
+        last = sm.end()
+    res.append(_esc(chunk[last:]))
+    return "".join(res)
+
+
+def _statement_layout(sc, content_w: float, avail_h: float, u: float, spoken_symbols: bool = False) -> dict:
+    clean_for_fit = _INLINE_TEX_RE.sub(lambda m: "x", sc.text)
+    fs = fit_font([clean_for_fit], 112 * u, content_w * 0.92, avail_h * 0.62, lh=1.18, min_fs=40)
     pre, mid, post = sc.text, "", ""
     if sc.highlight:
         hl_clean = sc.highlight.strip("[] ")
@@ -608,7 +717,18 @@ def _statement_layout(sc, content_w: float, avail_h: float, u: float) -> dict:
             if getattr(sc, "brackets", True) and pre.rstrip().endswith("[") and post.lstrip().startswith("]"):
                 pre = pre.rstrip()[:-1]
                 post = post.lstrip()[1:]
-    return {"fs": fs, "st_pre": pre, "st_mid": mid, "st_post": post}
+    extra = getattr(sc, "caption_latex", None)
+    return {
+        "fs": fs,
+        "st_pre": pre,
+        "st_mid": mid,
+        "st_post": post,
+        "st_pre_html": render_inline_math_html(pre, extra, spoken_symbols=spoken_symbols),
+        "st_mid_html": render_inline_math_html(mid, extra, spoken_symbols=spoken_symbols) if mid else "",
+        "st_post_html": render_inline_math_html(post, extra, spoken_symbols=spoken_symbols),
+        "text_html": render_inline_math_html(sc.text, extra, spoken_symbols=spoken_symbols),
+        "sub_html": render_inline_math_html(sc.sub, extra, spoken_symbols=spoken_symbols) if sc.sub else "",
+    }
 
 
 def _sim3d_layout(sc, learn_band: dict, fps: int, inten: styles.IntensityProfile, params_override: dict | None = None) -> dict:
@@ -740,7 +860,8 @@ def _captions(
         start, end = max(0.1, ch[0][1] - 0.02), ch[-1][2] + 0.15
         scene_idx = ch[0][3]
         scene_obj = items[scene_idx]["scene"]
-        latex_map = {str(lk).lower(): str(lv) for lk, lv in (getattr(scene_obj, "caption_latex", {}) or {}).items()}
+        latex_map = dict(learn_registry.SPOKEN_SYMBOL_LATEX) if cap_mode == "learn" else {}
+        latex_map.update({str(lk).lower(): str(lv) for lk, lv in (getattr(scene_obj, "caption_latex", {}) or {}).items()})
         scene_end = items[scene_idx]["t0"] + items[scene_idx]["dur"]
         hard_stop = scene_end - 0.05
         if k + 1 < len(chunks):  # strictly one group on screen at a time
@@ -750,9 +871,13 @@ def _captions(
         span_parts = []
         for j, w in enumerate(ch):
             clean = w[0].strip(",;:")
-            bare_key = clean.strip(".!?\"'").lower()
-            if cap_mode == "learn" and bare_key in latex_map:
-                span_parts.append(f'<span id="c{k}w{j}" class="cap-katex" data-latex="{_esc(latex_map[bare_key])}">{_esc(clean)}</span>')
+            bare_key = clean.strip(".!?\"'()[]").lower()
+            trail_punct = clean[len(clean.rstrip(".!?"))] if clean.rstrip(".!?") != clean else ""
+            if cap_mode == "learn" and clean.startswith("$") and clean.rstrip(".!?").endswith("$") and len(clean.rstrip(".!?")) > 2:
+                raw_tex = clean.rstrip(".!?")[1:-1]
+                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(raw_tex)}">{_esc(raw_tex)}</span>{_esc(trail_punct)}</span>')
+            elif cap_mode == "learn" and bare_key in latex_map:
+                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(latex_map[bare_key])}">{_esc(bare_key)}</span>{_esc(trail_punct)}</span>')
             else:
                 span_parts.append(f'<span id="c{k}w{j}">{_esc(clean)}</span>')
         spans = " ".join(span_parts) if cap_mode == "learn" else "".join(span_parts)
@@ -988,3 +1113,116 @@ def contact_sheet(mp4: Path, timeline: list[dict], out_png: Path, W: int, H: int
     sheet.save(out_png)
     shutil.rmtree(tmp, ignore_errors=True)
     return out_png
+
+
+def contact_sheet_interval(mp4: Path, total_dur: float, out_png: Path, W: int, H: int, step_sec: float = 2.0) -> Path:
+    """Sample frames strictly every `step_sec` seconds across the full video and tile into one contact sheet."""
+    tmp = out_png.parent / ".frames_2s"
+    tmp.mkdir(exist_ok=True)
+    timestamps: list[float] = []
+    ts = 0.5
+    while ts < max(0.6, total_dur - 0.25):
+        timestamps.append(round(ts, 2))
+        ts += step_sec
+    if not timestamps:
+        timestamps = [0.2]
+    frames = []
+    for idx, t_val in enumerate(timestamps):
+        f = tmp / f"t{idx:03d}.png"
+        subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-y", "-ss", f"{t_val:.2f}", "-i", str(mp4),
+                "-frames:v", "1", "-vf", f"scale={300 if H > W else 540}:-2", str(f),
+            ],
+            check=True,
+        )
+        if f.exists():
+            frames.append(f)
+    cols = min(len(frames), 6 if H > W else 4)
+    ims = [Image.open(f) for f in frames]
+    fw, fh = ims[0].size
+    rows = math.ceil(len(ims) / cols)
+    sheet = Image.new("RGB", (cols * fw + (cols + 1) * 10, rows * fh + (rows + 1) * 10), (24, 26, 32))
+    for k, im in enumerate(ims):
+        sheet.paste(im, (10 + (k % cols) * (fw + 10), 10 + (k // cols) * (fh + 10)))
+    sheet.save(out_png)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out_png
+
+
+def check_video_frames(mp4: Path, total_dur: float, W: int = 1080, H: int = 1920, step_sec: float = 0.5) -> dict:
+    """Sample rendered MP4 every 0.5s and fail if any frame is blank/near-blank outside the HUD."""
+    import numpy as np
+
+    tmp = mp4.parent / ".check_frames"
+    tmp.mkdir(exist_ok=True)
+    blank_frames: list[dict] = []
+    sampled = 0
+    ts = 0.25
+    # Crop strictly above bottom HUD and below top progress pill so chrome cannot disguise an empty canvas
+    y_top = int(H * 0.04)
+    y_bot = int(H * 0.88)
+    try:
+        while ts < max(0.3, total_dur - 0.20):
+            f = tmp / f"chk_{sampled:03d}.png"
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-ss", f"{ts:.2f}", "-i", str(mp4), "-frames:v", "1", str(f)],
+                check=True,
+            )
+            if f.exists():
+                arr = np.asarray(Image.open(f).convert("RGB"), dtype=np.float32)
+                body = arr[y_top:y_bot, :, :]
+                std_val = float(np.std(body))
+                bg_rgb = np.median(body.reshape(-1, 3), axis=0)
+                diff = np.max(np.abs(body - bg_rgb), axis=2)
+                fg_frac = float(np.mean(diff > 14.0))
+                sampled += 1
+                if std_val < 3.2 or fg_frac < 0.004:
+                    blank_frames.append({"t": round(ts, 2), "std": round(std_val, 3), "fg_frac": round(fg_frac, 5)})
+            ts += step_sec
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return {"ok": len(blank_frames) == 0, "sampled": sampled, "blank_frames": blank_frames}
+
+
+def check_math2d_coverage(mp4: Path, clip_dur: float, min_width_ratio: float = 0.55) -> dict:
+    """Sample frames of a math2d clip and assert content bounding box covers >= 55% of frame width and isn't top-clipped."""
+    import numpy as np
+
+    tmp = mp4.parent / f".m2d_chk_{mp4.stem}"
+    tmp.mkdir(exist_ok=True)
+    violations: list[str] = []
+    samples: list[dict] = []
+    fractions = (0.15, 0.42, 0.68, 0.88)
+    try:
+        for idx, frac in enumerate(fractions):
+            ts = max(0.10, min(clip_dur - 0.12, clip_dur * frac))
+            f = tmp / f"s{idx}.png"
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-ss", f"{ts:.2f}", "-i", str(mp4), "-frames:v", "1", str(f)],
+                check=True,
+            )
+            if not f.exists():
+                continue
+            arr = np.asarray(Image.open(f).convert("RGB"), dtype=np.float32)
+            H_px, W_px, _ = arr.shape
+            # Estimate background from corner pixels
+            corners = np.vstack([arr[4:16, 4:16].reshape(-1, 3), arr[4:16, -16:-4].reshape(-1, 3)])
+            bg = np.median(corners, axis=0)
+            fg_mask = np.max(np.abs(arr - bg), axis=2) > 16.0
+            xs = np.where(np.any(fg_mask, axis=0))[0]
+            ys = np.where(np.any(fg_mask, axis=1))[0]
+            if len(xs) == 0:
+                violations.append(f"t={ts:.2f}s is completely empty")
+                samples.append({"t": round(ts, 2), "width_ratio": 0.0, "top_y": None})
+                continue
+            w_ratio = float(xs[-1] - xs[0] + 1) / float(W_px)
+            top_y = int(ys[0])
+            samples.append({"t": round(ts, 2), "width_ratio": round(w_ratio, 3), "top_y": top_y})
+            if w_ratio < min_width_ratio:
+                violations.append(f"t={ts:.2f}s bbox width {w_ratio * 100:.1f}% < {min_width_ratio * 100:.0f}% minimum")
+            if top_y <= 2:
+                violations.append(f"t={ts:.2f}s content touches/clips top edge (y={top_y}px)")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return {"ok": len(violations) == 0, "violations": violations, "samples": samples}

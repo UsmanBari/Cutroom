@@ -57,8 +57,8 @@ def test_learn_scenes_schema_and_director_checks():
     brand = Brand.load(ROOT / "brands/jugnu")
     demo = json.loads((ROOT / "examples/learn/tower_com_demo.json").read_text(encoding="utf-8"))
     sb = Storyboard.model_validate(demo)
-    source = "Centre of mass moves outward until it passes the base edge and falls."
-    assert director.check(sb, brand, source, duration=15, intensity="cinematic") == []
+    source = "Centre of mass moves outward past 0.5 (0.50) until it falls, whereas 0.14 stops at 0.35."
+    assert director.check(sb, brand, source, duration=20, intensity="cinematic") == []
 
     # Reject unknown signal in eqcard slider
     bad_sig = json.loads(json.dumps(demo))

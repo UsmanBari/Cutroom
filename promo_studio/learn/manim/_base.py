@@ -30,32 +30,34 @@ from manim import (
 )
 
 PALETTE_DARK = {
-    "bg": "#151D36",
-    "grid_major": "#2F4E85",
-    "grid_minor": "#1E3158",
-    "axis": "#A5BEE0",
-    "i_hat": "#FFB703",
-    "j_hat": "#00E5FF",
-    "vec_a": "#FF4D6D",
-    "vec_b": "#2EC4B6",
-    "accent": "#FFB703",
-    "teal": "#00E5FF",
-    "ink": "#F8FAFC",
-    "muted": "#A3B8D8",
-    "panel": "#1C2747",
+    "bg": "#0B1220",
+    "grid_major": "#284B7A",
+    "grid_minor": "#162B49",
+    "axis": "#9BB5D6",
+    "i_hat": "#F2C94C",
+    "j_hat": "#3BC9DB",
+    "vec_a": "#F2C94C",
+    "vec_b": "#3BC9DB",
+    "accent": "#F2C94C",
+    "teal": "#3BC9DB",
+    "coral": "#FF6B6B",
+    "ink": "#F4F7FA",
+    "muted": "#9BB0C9",
+    "panel": "#101B2E",
 }
 
 PALETTE_LIGHT = {
     "bg": "#FFFDF7",
-    "grid_major": "#BDD0EA",
-    "grid_minor": "#E2ECF7",
-    "axis": "#475569",
-    "i_hat": "#E85D04",
-    "j_hat": "#2563EB",
-    "vec_a": "#E11D48",
-    "vec_b": "#059669",
-    "accent": "#D97706",
+    "grid_major": "#9FBBE0",
+    "grid_minor": "#DAE7F6",
+    "axis": "#334155",
+    "i_hat": "#D97706",
+    "j_hat": "#0284C7",
+    "vec_a": "#2563EB",
+    "vec_b": "#0D9488",
+    "accent": "#C2410C",
     "teal": "#0284C7",
+    "coral": "#E11D48",
     "ink": "#0F172A",
     "muted": "#475569",
     "panel": "#FFFFFF",
@@ -114,20 +116,19 @@ def compute_band(W: int, H: int, safe_zone: str = "full", has_caps: bool = True)
     px_to_fx = fw / W
     px_to_fy = fh / H
 
-    if H > W:  # Portrait 1080x1920
+    if H > W:  # Portrait 1080x1920: fill ~1000 px width across top_card + subject bands
         sx, sy = W / 1080.0, H / 1920.0
+        ml, mr = 40 * sx, 40 * sx
         if safe_zone == "social":
-            ml, mr = 96 * sx, 168 * sx
-            top_px = 220 * sy
-            bot_px = (1250 if has_caps else 1500) * sy
+            top_px = 190 * sy
+            bot_px = (1260 if has_caps else 1480) * sy
         else:
-            ml, mr = 72 * sx, 72 * sx
-            top_px = 180 * sy
+            top_px = 165 * sy
             bot_px = (1505 if has_caps else 1740) * sy
     else:  # Landscape / square
-        ml, mr = 100.0 * (W / 1920.0), 100.0 * (W / 1920.0)
-        top_px = 80.0 * (H / 1080.0)
-        bot_px = (H - (210.0 if has_caps else 96.0) * (H / 1080.0))
+        ml, mr = 72.0 * (W / 1920.0), 72.0 * (W / 1920.0)
+        top_px = 72.0 * (H / 1080.0)
+        bot_px = (H - (200.0 if has_caps else 90.0) * (H / 1080.0))
 
     left_x = (ml / W - 0.5) * fw
     right_x = ((W - mr) / W - 0.5) * fw
@@ -138,11 +139,11 @@ def compute_band(W: int, H: int, safe_zone: str = "full", has_caps: bool = True)
     center_x = 0.5 * (left_x + right_x)
     center_y = 0.5 * (top_y + bottom_y)
 
-    header_h = min(2.35, height * 0.24)
-    header_y = top_y - header_h * 0.5
-    gap = 0.28
+    header_h = min(2.75, height * 0.26)
+    header_y = top_y - header_h * 0.52
+    gap = 0.18
     plot_top = top_y - header_h - gap
-    plot_h = max(3.5, plot_top - bottom_y)
+    plot_h = max(4.2, plot_top - bottom_y)
     plot_y = 0.5 * (plot_top + bottom_y)
 
     return FrameBand(
@@ -216,12 +217,15 @@ class LearnMathScene(Scene):
         self,
         latex: str,
         color: str | None = None,
-        target_h: float = 0.72,
+        target_h: float = 0.78,
         max_w: float | None = None,
         display: bool = True,
         substrings_to_isolate: list[str] | None = None,
     ) -> Mobject:
         color = color or PALETTE["ink"]
+        # Enforce phone-legible minimums at 1080 width (1.0 unit = 120 px -> 0.62 = 74.4 px eqs, 0.42 = 50.4 px symbols)
+        min_h = 0.62 if display else 0.42
+        target_h = max(min_h, float(target_h))
         if self._has_latex:
             kw: dict[str, Any] = {}
             if substrings_to_isolate:
@@ -236,7 +240,7 @@ class LearnMathScene(Scene):
                 mob = ImageMobject(png)
                 mob.height = target_h
             else:
-                mob = Text(latex.replace("\\", ""), color=color, font_size=36)
+                mob = Text(latex.replace("\\", ""), color=color, font_size=44)
                 if mob.height > 0:
                     mob.scale(target_h / mob.height)
         if max_w and mob.width > max_w:
@@ -244,13 +248,31 @@ class LearnMathScene(Scene):
         mob.set_z_index(10)
         return mob
 
-    def make_label(self, text: str, color: str | None = None, font_size: float = 28, max_w: float | None = None) -> Text:
+    def make_label(self, text: str, color: str | None = None, font_size: float = 40, max_w: float | None = None) -> Text:
         color = color or PALETTE["muted"]
+        font_size = max(38.0, float(font_size))
         lbl = Text(text, color=color, font="Schibsted Grotesk", font_size=font_size)
+        if lbl.height > 0 and lbl.height < 0.38:  # >= 45.6 px at 1080 width
+            lbl.scale(0.38 / lbl.height)
         if max_w and lbl.width > max_w:
             lbl.scale(max_w / lbl.width)
         lbl.set_z_index(10)
         return lbl
+
+    def clamp_in_band(self, mob: Mobject, band: FrameBand | None = None, pad_x: float = 0.14, pad_y: float = 0.16) -> Mobject:
+        b = band or self._band
+        dx, dy = 0.0, 0.0
+        if mob.get_left()[0] < b.left_x + pad_x:
+            dx = (b.left_x + pad_x) - mob.get_left()[0]
+        elif mob.get_right()[0] > b.right_x - pad_x:
+            dx = (b.right_x - pad_x) - mob.get_right()[0]
+        if mob.get_top()[1] > b.top_y - pad_y:
+            dy = (b.top_y - pad_y) - mob.get_top()[1]
+        elif mob.get_bottom()[1] < b.bottom_y + pad_y:
+            dy = (b.bottom_y + pad_y) - mob.get_bottom()[1]
+        if dx or dy:
+            mob.shift(np.array([dx, dy, 0.0]))
+        return mob
 
     def build_plane(
         self,
@@ -260,7 +282,7 @@ class LearnMathScene(Scene):
     ) -> NumberPlane:
         span_x = float(x_range[1] - x_range[0])
         span_y = float(y_range[1] - y_range[0])
-        side = min(band.width * 0.92, band.plot_h * 0.92)
+        side = min(band.width * 0.97, band.plot_h * 0.96)
         plane = NumberPlane(
             x_range=list(x_range),
             y_range=list(y_range),
@@ -268,8 +290,8 @@ class LearnMathScene(Scene):
             y_length=side * (span_y / max(span_x, span_y)),
             background_line_style={
                 "stroke_color": PALETTE["grid_major"],
-                "stroke_width": 2.0,
-                "stroke_opacity": 0.72,
+                "stroke_width": 2.4,
+                "stroke_opacity": 0.78,
             },
             faded_line_style={
                 "stroke_color": PALETTE["grid_minor"],

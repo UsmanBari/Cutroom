@@ -161,11 +161,13 @@
 {# ================================================================ MATH2D #}
 {% macro math2d_html(s) -%}
 {{ open(s, "on-dark") }}
-  <video id="{{ s.id }}_v" class="clip" src="{{ s.src }}" muted playsinline data-start="{{ '%.3f' % s.t0 }}" data-duration="{{ '%.3f' % s.clipdur }}" data-track-index="{{ s.track + 1 }}"></video>
+  <video id="{{ s.id }}_v" class="clip" src="{{ s.src }}" muted playsinline preload="auto" data-start="{{ '%.3f' % s.t0 }}" data-duration="{{ '%.3f' % s.clipdur }}" data-track-index="{{ s.track + 1 }}"></video>
+  {% if s.hook_text_html %}<div class="math2d-hook" id="{{ s.id }}_hk"><div class="math2d-hook-pill">{{ s.hook_text_html }}</div></div>{% endif %}
 </div>
 {%- endmacro %}
 {% macro math2d_js(s) -%}
-  tl.fromTo("#{{ s.id }} video", { opacity: 0.92 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, {{ '%.3f' % s.t0 }});
+  tl.set("#{{ s.id }} video", { opacity: 1 }, {{ '%.3f' % s.t0 }});
+  {% if s.hook_text_html %}tl.fromTo("#{{ s.id }}_hk", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, {{ '%.3f' % (s.t0 + 0.04) }});{% endif %}
 {%- endmacro %}
 
 {# ================================================================ CTA #}
@@ -368,20 +370,21 @@
 {% macro statement_html(s) -%}
 {{ open(s) }}
   <div class="statement-text disp" style="font-size: {{ s.fs }}px">
-    {% if s.st_mid %}{{ s.st_pre }}<span class="st-hl{% if s.brackets %} has-br{% endif %}">{{ s.st_mid }}</span>{{ s.st_post }}{% else %}{{ s.text }}{% endif %}
+    {% if s.st_mid %}{{ s.st_pre_html }}<span class="st-hl{% if s.brackets %} has-br{% endif %}">{{ s.st_mid_html }}</span>{{ s.st_post_html }}{% else %}{{ s.text_html }}{% endif %}
   </div>
-  {% if s.sub %}<div class="statement-sub">{{ s.sub }}</div>{% endif %}
+  {% if s.sub_html %}<div class="statement-sub">{{ s.sub_html }}</div>{% endif %}
 </div>
 {%- endmacro %}
 {% macro statement_js(s) -%}
-  tl.fromTo("#{{ s.id }} .statement-text", { opacity: 0, y: 28, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.08) }});
-  tl.fromTo("#{{ s.id }} .st-hl", { opacity: 0.4, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.55, ease: "back.out(1.6)" }, {{ '%.3f' % (s.t0 + 0.45) }});
-  {% if s.sub %}tl.fromTo("#{{ s.id }} .statement-sub", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, {{ '%.3f' % (s.t0 + 0.65) }});{% endif %}
+  tl.fromTo("#{{ s.id }} .statement-text", { opacity: 0, y: 20, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "power3.out" }, {{ '%.3f' % (s.t0 + 0.12) }});
+  tl.fromTo("#{{ s.id }} .st-hl", { opacity: 0.5, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, {{ '%.3f' % (s.t0 + 0.32) }});
+  {% if s.sub_html %}tl.fromTo("#{{ s.id }} .statement-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, {{ '%.3f' % (s.t0 + 0.45) }});{% endif %}
 {%- endmacro %}
 
 {# ================================================================ LEARN: EQCARD #}
-{% macro _eqcard_box(cid, eq) -%}
+{% macro _eqcard_box(cid, eq, hook_html="") -%}
 <div class="eq-card" id="{{ cid }}">
+  {% if hook_html %}<div class="eq-hook">{{ hook_html }}</div>{% endif %}
   {% if eq.title %}<div class="eq-title">{{ eq.title }}</div>{% endif %}
   <div class="eq-formula" id="{{ cid }}_eq"></div>
   {% for sl in eq.sliders %}
@@ -430,6 +433,15 @@
 {{ open(s, "sim3d-scene on-dark") }}
   <canvas class="sim3d-gl" id="{{ s.id }}_gl"></canvas>
   <div class="sim3d-vig"></div>
+  {% if s.hook_text_html or s.overlay_latex %}
+  <div class="sim3d-overlay">
+    <div class="eq-card" id="{{ s.id }}_ov">
+      {% if s.hook_text_html %}<div class="eq-hook">{{ s.hook_text_html }}</div>{% endif %}
+      {% if s.overlay_label_html %}<div class="eq-title">{{ s.overlay_label_html }}</div>{% endif %}
+      {% if s.overlay_latex %}<div class="eq-formula" id="{{ s.id }}_ov_eq"></div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {%- endmacro %}
 {% macro sim3d_js(s, card_id="", eq_cfg=None) -%}
@@ -458,6 +470,12 @@
     const initSig = tpl.frame(0, ctx, state);
     window.__learnSignals["{{ s.id }}"] = initSig;
     if (cardEl && eqCfg) runtime.updateEqCard(cardEl, initSig, eqCfg);
+    {% if s.overlay_latex %}
+    const ovEq = document.getElementById("{{ s.id }}_ov_eq");
+    if (ovEq && window.CutroomLearn && window.CutroomLearn.katex) {
+      window.CutroomLearn.katex.render({{ s.overlay_latex|tojson }}, ovEq, { displayMode: true, throwOnError: false });
+    }
+    {% endif %}
   });
 {%- endmacro %}
 
@@ -468,7 +486,7 @@
   <div class="sim3d-vig"></div>
   <div class="split-card-slot">
     {% if s.split_card.type == "eqcard" %}
-      {{ _eqcard_box(s.id + "_card", s.split_card.eq_cfg) }}
+      {{ _eqcard_box(s.id + "_card", s.split_card.eq_cfg, s.hook_text_html) }}
     {% elif s.split_card.type == "stat" %}
       <div class="eq-card" id="{{ s.id }}_card">
         {% if s.split_card.kicker %}<div class="eq-title">{{ s.split_card.kicker }}</div>{% endif %}

@@ -135,43 +135,46 @@ class GradientDescent2dScene(LearnMathScene):
         fn_tex = self.make_tex(
             rf"f(x, y) = {expr_tex}",
             color=PALETTE["ink"],
-            target_h=min(0.68, band.header_h * 0.36),
+            target_h=0.76,
             max_w=band.width * 0.92,
         )
-        fn_tex.move_to(np.array([band.center_x, band.header_y + 0.42, 0.0]))
-        fn_bg = self.add_badge(fn_tex, pad=0.10)
+        fn_tex.move_to(np.array([band.center_x, band.top_y - 0.56, 0.0]))
+        self.clamp_in_band(fn_tex, band)
+        fn_bg = self.add_badge(fn_tex, pad=0.14)
 
-        step_tex = self.make_tex(_step_latex(path[0], lr), color=PALETTE["accent"], target_h=0.48, max_w=band.width * 0.92, display=False)
-        step_tex.next_to(fn_tex, DOWN, buff=0.20)
-        st_bg = self.add_badge(step_tex, pad=0.08)
+        step_tex = self.make_tex(_step_latex(path[0], lr), color=PALETTE["accent"], target_h=0.62, max_w=band.width * 0.92, display=False)
+        step_tex.next_to(fn_bg, DOWN, buff=0.18)
+        self.clamp_in_band(step_tex, band)
+        st_bg = self.add_badge(step_tex, pad=0.10)
 
-        ball = Dot(plane.c2p(path[0]["x"], path[0]["y"]), radius=0.11, color=PALETTE["vec_a"])
+        ball = Dot(plane.c2p(path[0]["x"], path[0]["y"]), radius=0.13, color=PALETTE["coral"])
 
-        self.play_timed(Create(plane, lag_ratio=0.03), FadeIn(fn_bg), FadeIn(fn_tex), run_time=0.8)
-        self.wait_for_beat("show_contours", default_at=0.9)
-        self.play_timed(FadeIn(contours, lag_ratio=0.05), FadeIn(st_bg), FadeIn(step_tex), FadeIn(ball, scale=0.6), run_time=0.9)
-
-        self.wait_for_beat("start_descent", default_at=2.0)
+        # Frame 0 is NEVER blank: grid, contours, header formula, and starting ball are immediately visible!
+        self.add(plane, contours, fn_bg, fn_tex, st_bg, step_tex, ball)
+        self.wait_for_beat("show_contours", default_at=0.35)
+        self.wait_for_beat("start_descent", default_at=1.1)
         n_steps = len(path) - 1
-        step_dt = min(0.55, max(0.28, (self._total_dur - 2.8) / max(1, n_steps)))
+        step_dt = min(0.55, max(0.28, (self._total_dur - 1.8) / max(1, n_steps)))
         trail = VGroup()
-        cur_step_mob = step_tex
+        cur_step_mob, cur_st_bg = step_tex, st_bg
         for k in range(n_steps):
             p0, p1 = path[k], path[k + 1]
             c0 = plane.c2p(p0["x"], p0["y"])
             c1 = plane.c2p(p1["x"], p1["y"])
-            seg = Line(c0, c1, color=PALETTE["i_hat"], stroke_width=3.6)
-            next_tex = self.make_tex(_step_latex(p1, lr), color=PALETTE["accent"], target_h=0.48, max_w=band.width * 0.92, display=False)
-            next_tex.move_to(step_tex.get_center())
-            self.remove(cur_step_mob)
-            self.add(next_tex)
+            seg = Line(c0, c1, color=PALETTE["i_hat"], stroke_width=4.6)
+            next_tex = self.make_tex(_step_latex(p1, lr), color=PALETTE["accent"], target_h=0.62, max_w=band.width * 0.92, display=False)
+            next_tex.move_to(cur_step_mob.get_center())
+            self.clamp_in_band(next_tex, band)
+            next_bg = self.add_badge(next_tex, pad=0.10)
+            self.remove(cur_step_mob, cur_st_bg)
+            self.add(next_bg, next_tex)
             self.play_timed(
                 Create(seg),
                 ball.animate.move_to(c1),
                 run_time=step_dt,
             )
             trail.add(seg)
-            cur_step_mob = next_tex
+            cur_step_mob, cur_st_bg = next_tex, next_bg
 
         self.wait_for_beat("converge", default_at=self._t)
         self.wait_for_beat("end", default_at=self._total_dur)
