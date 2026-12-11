@@ -1,0 +1,63 @@
+{
+  "title": "Why can vector math capture word meaning?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": ["WORDS", "SHIFT", "MATCH"],
+  "scenes": [
+    {
+      "type": "split",
+      "chapter": "embedding geometry",
+      "narration": "Start at king, subtract man, and add woman in three-hundred-dimensional GloVe space.",
+      "min_duration": 8.0,
+      "card": {
+        "type": "eqcard",
+        "title": "// vector arithmetic (GloVe 6B)",
+        "latex": "\\vec{v}_{\\text{king}} - \\vec{v}_{\\text{man}} + \\vec{v}_{\\text{woman}}",
+        "sliders": [],
+        "readouts": [
+          { "label_latex": "\\text{nearest}", "signal": "nearest", "fmt": "s" },
+          { "label_latex": "\\cos\\theta", "signal": "cosine_sim", "fmt": ".3f" }
+        ],
+        "status": [
+          { "when": "step_stage >= 3", "text": "true cosine nearest match in 300D", "tone": "ok" },
+          { "when": "step_stage < 3", "text": "moving through vector space", "tone": "warn" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "embedding_space",
+        "params": {
+          "word_a": "king",
+          "word_b": "man",
+          "word_c": "woman",
+          "subtract_at": 1.2,
+          "add_at": 2.9,
+          "match_at": 4.6
+        },
+        "camera": "orbit_slow"
+      }
+    },
+    {
+      "type": "kinetic",
+      "chapter": "cosine similarity",
+      "text": "Direction is meaning.",
+      "effect": "reveal",
+      "sub": "parallel shifts share relationships",
+      "narration": "When vectors encode relationships along consistent directions, adding and subtracting moves between concepts.",
+      "min_duration": 4.6
+    },
+    {
+      "type": "statement",
+      "chapter": "takeaway",
+      "text": "Analogies become [geometry]",
+      "sub": "Real cosine search checks every word in the dictionary",
+      "narration": "Nearest-neighbour cosine search in real embedding space recovers the analogy automatically.",
+      "min_duration": 3.8
+    }
+  ]
+}
