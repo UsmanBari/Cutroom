@@ -195,6 +195,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     # ------------------------------------------------ voice + timing
     vox = sb.voice or brand.voice
     eff_speed = max(0.7, min(1.4, profile.voice_speed if sb.speed == 1.05 or style is not None else sb.speed))
+    eff_pronounce = {**voice.LEARN_PRONOUNCE, **brand.pronounce} if has_learn else brand.pronounce
+    cap_mode = "learn" if (sb.captions == "learn" or (sb.captions is True and has_learn)) else ("off" if sb.captions is False else "default")
     if not no_voice and any(sc.narration for sc in sb.scenes):
         log(f"[voice] synthesizing narration ({vox}, speed={eff_speed:.2f})")
     t = 0.0
@@ -202,7 +204,9 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     voice_clips: list[tuple[float, Path]] = []
     caption_words: list[tuple[str, float, float, int]] = []  # word, start, end, scene index
     for i, sc in enumerate(sb.scenes):
-        line = voice.synth(sc.narration, vox, eff_speed, cache / "voice", brand.pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
+        line = voice.synth(sc.narration, vox, eff_speed, cache / "voice", eff_pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
+        if sc.narration and not no_voice and line.timing_source == "estimated":
+            log(f"[voice] WARNING: scene {i} using estimated word timings (upgrade kokoro model for native timings)")
         if no_voice and sc.narration:  # silent preview: estimate duration from words
             line.duration = len(sc.narration.split()) / (2.6 * eff_speed)
             line.words = voice._word_times(sc.narration, line.duration)
@@ -213,13 +217,39 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         dur = max(min_d, sc.min_duration, dur_hint, lead + line.duration + gap)
         if sc.type == "cta":
             dur += END_HOLD * profile.duration_mult
+
+        # Event sync: align template event timestamps to spoken word start time (±1 frame) without speeding physics.
+        sim_sc = sc.sim if sc.type == "split" else (sc if sc.type == "sim3d" else None)
+        synced_params = dict(sim_sc.params) if sim_sc else None
+        sync_log: dict[str, dict] = {}
+        if sim_sc and sim_sc.sync and line.words and synced_params is not None:
+            manifest = learn_registry.get_template(sim_sc.template)
+            defaults = {k: v.get("default") for k, v in manifest.get("params", {}).items()}
+            for ev_name, word_target in sim_sc.sync.items():
+                norm_target = re.sub(r"[^\w-]+", "", word_target.lower())
+                hit = next(((w, a, b) for w, a, b in line.words if re.sub(r"[^\w-]+", "", w.lower()) == norm_target), None)
+                if hit:
+                    word_t = lead + hit[1]
+                    if ev_name == "release":
+                        sl_start = float(synced_params.get("slide_start", defaults.get("slide_start", 0.8)))
+                        target_rel = max(sl_start + 0.5, round(word_t, 4))
+                        synced_params["release_at"] = target_rel
+                        cur_slide_end = float(synced_params.get("slide_end", defaults.get("slide_end", 3.8)))
+                        synced_params["slide_end"] = round(min(cur_slide_end, max(sl_start + 0.4, target_rel - 0.12)), 4)
+                        dur = max(dur, target_rel + 2.8)
+                        sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": target_rel}
+                        log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel:.3f}s")
+                    else:
+                        sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4)}
+
         vo_start = t + lead
         if line.wav:
             voice_clips.append((vo_start, line.wav))
-        if sc.type in CAPTION_TYPES and sb.captions:
+        if sc.type in CAPTION_TYPES and cap_mode != "off":
             for w, a, b in line.words:
                 caption_words.append((w, vo_start + a, vo_start + b, i))
-        items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration})
+        items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration,
+                      "synced_params": synced_params, "sync": sync_log})
         t += dur
     total = round(t, 3)
     log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}, intensity={inten.id}, fps={out_fps}")
@@ -270,11 +300,11 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif typ == "statement":
             s.update(_statement_layout(sc, content_w, avail_h, u))
         elif typ == "sim3d":
-            s.update(_sim3d_layout(sc, learn_band, out_fps, inten))
+            s.update(_sim3d_layout(sc, learn_band, out_fps, inten, params_override=it.get("synced_params")))
         elif typ == "eqcard":
             s.update(_eqcard_layout(sc, learn_band, content_w, u))
         elif typ == "split":
-            s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u))
+            s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u, params_override=it.get("synced_params")))
         elif typ == "screen":
             s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], it["dur"] + (0 if last else OVERLAP)))
             s["emph_words"] = []
@@ -299,7 +329,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         elif i > 0 and eff_trans == "fade":
             js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {tdur:.2f}, ease: "power1.out" }}, {it["t0"]:.3f});'
         js_parts.append(js)
-        timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3), "narration": sc.narration, "transition": eff_trans})
+        timeline.append({"i": i, "type": typ, "t0": round(it["t0"], 3), "dur": round(it["dur"], 3),
+                         "narration": sc.narration, "transition": eff_trans, "sync": it.get("sync", {})})
 
     # opaque backgrounds so overlapping clips never show through
     css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type not in ("manim", "sim3d", "split"))
@@ -314,7 +345,8 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     whoosh_times = [it["t0"] for i, it in enumerate(items[1:], 1) if timeline[i]["transition"] in ("whip", "zoom")]
 
     # ------------------------------------------------ captions
-    cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim, trans_dur=profile.transition_dur)
+    cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim,
+                                 trans_dur=profile.transition_dur, cap_mode=cap_mode)
 
     # ------------------------------------------------ chapter HUD + atmosphere
     hud_data = _chapter_hud(items, sb, inten) if hud_enabled else None
@@ -559,8 +591,8 @@ def _eqcard_layout(sc, learn_band: dict, content_w: float, u: float, in_split: b
     }
 
 
-def _split_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, learn_band: dict, fps: int, content_w: float, u: float) -> dict:
-    sim_data = _sim3d_layout(sc.sim, learn_band, fps, inten)
+def _split_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, learn_band: dict, fps: int, content_w: float, u: float, params_override: dict | None = None) -> dict:
+    sim_data = _sim3d_layout(sc.sim, learn_band, fps, inten, params_override=params_override)
     card = sc.card
     card_dict = card.model_dump()
     if card.type == "eqcard":
@@ -621,12 +653,15 @@ def _captions(
     brand: Brand,
     cap_anim: str = "pop",
     trans_dur: float = 0.45,
+    cap_mode: str = "default",
 ) -> tuple[str, str]:
-    """Group words into 1-3 word chunks; show each chunk while it is spoken, highlight the active word."""
+    """Group words into phrase chunks; show each chunk while spoken and highlight active word."""
+    max_words = 5 if cap_mode == "learn" else 3
+    max_chars = 24 if cap_mode == "learn" else 17
     chunks: list[list[tuple[str, float, float, int]]] = []
     cur: list = []
     for w in words:
-        if cur and (len(cur) >= 3 or sum(len(x[0]) for x in cur) + len(w[0]) > 17 or w[3] != cur[-1][3]
+        if cur and (len(cur) >= max_words or sum(len(x[0]) for x in cur) + len(w[0]) > max_chars or w[3] != cur[-1][3]
                     or re.search(r"[.!?,;:]$", cur[-1][0])):
             chunks.append(cur)
             cur = []
@@ -635,7 +670,9 @@ def _captions(
         chunks.append(cur)
     html, js = [], []
     c = brand.colors
-    if cap_anim == "fade":
+    if cap_mode == "learn":
+        enter_from, enter_ease, enter_dur = "{ opacity: 0, y: 18, scale: 0.98 }", "power3.out", 0.22
+    elif cap_anim == "fade":
         enter_from, enter_ease, enter_dur = "{ opacity: 0, y: 8, scale: 0.98 }", "power1.out", 0.16
     elif cap_anim == "slide":
         enter_from, enter_ease, enter_dur = "{ opacity: 0, y: 16, scale: 1 }", "power2.out", 0.12
@@ -646,24 +683,44 @@ def _captions(
         enter_dur = 0.09 if snappy else 0.12
     for k, ch in enumerate(chunks):
         start, end = max(0.1, ch[0][1] - 0.02), ch[-1][2] + 0.15
-        scene_end = items[ch[0][3]]["t0"] + items[ch[0][3]]["dur"]
+        scene_idx = ch[0][3]
+        scene_obj = items[scene_idx]["scene"]
+        latex_map = {str(lk).lower(): str(lv) for lk, lv in (getattr(scene_obj, "caption_latex", {}) or {}).items()}
+        scene_end = items[scene_idx]["t0"] + items[scene_idx]["dur"]
         hard_stop = scene_end - 0.05
         if k + 1 < len(chunks):  # strictly one group on screen at a time
             hard_stop = min(hard_stop, max(0.1, chunks[k + 1][0][1] - 0.02) - 0.01)
-        end = min(end, hard_stop) if k + 1 == len(chunks) or chunks[k + 1][0][3] != ch[0][3] else hard_stop
+        end = min(end, hard_stop) if k + 1 == len(chunks) or chunks[k + 1][0][3] != scene_idx else hard_stop
         end = max(end, start + 0.12)
-        spans = "".join(f'<span id="c{k}w{j}">{_esc(w[0].strip(",;:"))}</span>' for j, w in enumerate(ch))
-        html.append(f'    <div class="cap" id="c{k}">{spans}</div>')
+        span_parts = []
+        for j, w in enumerate(ch):
+            clean = w[0].strip(",;:")
+            bare_key = clean.strip(".!?\"'").lower()
+            if cap_mode == "learn" and bare_key in latex_map:
+                span_parts.append(f'<span id="c{k}w{j}" class="cap-katex" data-latex="{_esc(latex_map[bare_key])}">{_esc(clean)}</span>')
+            else:
+                span_parts.append(f'<span id="c{k}w{j}">{_esc(clean)}</span>')
+        spans = " ".join(span_parts) if cap_mode == "learn" else "".join(span_parts)
+        cls = "cap cap-learn" if cap_mode == "learn" else "cap"
+        html.append(f'    <div class="{cls}" id="c{k}">{spans}</div>')
         js.append(f'  tl.fromTo("#c{k}", {enter_from}, {{ opacity: 1, y: 0, scale: 1, duration: {enter_dur:.2f}, ease: "{enter_ease}" }}, {start:.3f});')
         fade = min(0.08, max(0.0, end - start - 0.12))
         if fade > 0.02:
             js.append(f'  tl.to("#c{k}", {{ opacity: 0, duration: {fade:.3f}, ease: "power2.in" }}, {end - fade:.3f});')
         js.append(f'  tl.set("#c{k}", {{ opacity: 0, visibility: "hidden" }}, {end:.3f});')
-        active_ink = _contrast_ink(c.primary)
-        for j, w in enumerate(ch):
-            js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "{c.primary}", color: "{active_ink}" }}, {max(start, w[1]):.3f});')
-            if j < len(ch) - 1:
-                js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "rgba(0,0,0,0)", color: "{c.ink}" }}, {ch[j + 1][1]:.3f});')
+        if cap_mode == "learn":
+            hi_col = "#FF5A5F"
+            base_col = "#F4F7FA"
+            for j, w in enumerate(ch):
+                js.append(f'  tl.set("#c{k}w{j}", {{ color: "{hi_col}" }}, {max(start, w[1]):.3f});')
+                if j < len(ch) - 1:
+                    js.append(f'  tl.set("#c{k}w{j}", {{ color: "{base_col}" }}, {ch[j + 1][1]:.3f});')
+        else:
+            active_ink = _contrast_ink(c.primary)
+            for j, w in enumerate(ch):
+                js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "{c.primary}", color: "{active_ink}" }}, {max(start, w[1]):.3f});')
+                if j < len(ch) - 1:
+                    js.append(f'  tl.set("#c{k}w{j}", {{ backgroundColor: "rgba(0,0,0,0)", color: "{c.ink}" }}, {ch[j + 1][1]:.3f});')
     return "\n".join(html), "\n".join(js)
 
 

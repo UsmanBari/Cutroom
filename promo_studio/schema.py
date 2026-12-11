@@ -23,6 +23,7 @@ class _Scene(BaseModel):
     min_duration: float = Field(0, description="Optional minimum seconds on screen.")
     transition: Transition = Field("whip", description="How this scene enters.")
     chapter: str = Field("", description="Optional short chapter HUD label, e.g. 'the polite failure'.")
+    caption_latex: dict[str, str] = Field(default_factory=dict, description="Optional map from spoken caption token to inline KaTeX formula.")
 
     @field_validator("narration")
     @classmethod
@@ -322,7 +323,7 @@ class Storyboard(BaseModel):
     fps: Optional[Literal[30, 60]] = Field(None, description="Frame rate; empty = intensity default (cinematic 60, else 30).")
     voice: str = Field("", description="Kokoro voice id; empty = brand default.")
     speed: float = Field(1.05, ge=0.7, le=1.4)
-    captions: bool = True
+    captions: Union[bool, Literal["learn", "default"]] = True
     music: str = Field("auto", description="'auto' (generated bed), 'none', or a file in the brand's music/ folder.")
     chapter_hud: bool = Field(False, description="Bottom-left [01 / 04] // chapter marker and progress rail.")
     rail: list[str] = Field(default_factory=list, max_length=5, description="Short milestone labels on the bottom rail, e.g. ['CLAIM', 'PROOF'].")
