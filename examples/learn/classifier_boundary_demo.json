@@ -1,0 +1,65 @@
+{
+  "title": "How does a classifier rotate its boundary?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": ["MISFIT", "ROTATE", "SPLIT"],
+  "scenes": [
+    {
+      "type": "split",
+      "chapter": "rotating weights",
+      "narration": "A poor weight angle misclassifies half the points until training rotates the sigmoid sheet to split them.",
+      "min_duration": 8.0,
+      "card": {
+        "type": "eqcard",
+        "title": "// logistic decision surface",
+        "latex": "\\hat{y} = \\sigma(w_1 x_1 + w_2 x_2)",
+        "sliders": [
+          { "label_latex": "w_1", "signal": "w1", "min": -1.0, "max": 1.0, "fmt": ".2f" },
+          { "label_latex": "w_2", "signal": "w2", "min": -1.0, "max": 1.0, "fmt": ".2f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\text{acc\\%}", "signal": "accuracy", "fmt": ".1f", "warn_when": "accuracy < 80" }
+        ],
+        "status": [
+          { "when": "accuracy >= 95", "text": "cleanly splits gold vs teal", "tone": "ok" },
+          { "when": "accuracy < 95", "text": "red rings mark wrong predictions", "tone": "bad" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "classifier_boundary",
+        "params": {
+          "angle_start": -1.35,
+          "angle_end": 0.65,
+          "sigmoid_surface": true,
+          "n_points": 24,
+          "sweep_start": 1.0,
+          "sweep_end": 5.4
+        },
+        "camera": "orbit_slow"
+      }
+    },
+    {
+      "type": "kinetic",
+      "chapter": "geometry",
+      "text": "Weights tilt space.",
+      "effect": "reveal",
+      "sub": "w1 x1 + w2 x2 = 0",
+      "narration": "Changing w-one and w-two simply turns that dividing wall until errors vanish.",
+      "min_duration": 4.2
+    },
+    {
+      "type": "statement",
+      "chapter": "takeaway",
+      "text": "Classification is [oriented geometry]",
+      "sub": "The weights steer the boundary perpendicular to w",
+      "narration": "Every linear classifier learns the orientation that puts each cluster on its own side.",
+      "min_duration": 3.6
+    }
+  ]
+}
