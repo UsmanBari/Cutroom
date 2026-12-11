@@ -1,0 +1,42 @@
+{
+  "id": "gradient_descent_2d",
+  "title": "2D Gradient Descent",
+  "description": "Plots level contours of a scalar function f(x, y) evaluated via a safe expression parser and steps downhill along -eta * grad f(x, y).",
+  "params": {
+    "expr": {
+      "type": "math_expr",
+      "vars": ["x", "y"],
+      "default": "0.35*x**2 + 1.15*y**2",
+      "description": "Pure scalar math expression in x and y (no eval)"
+    },
+    "x0": {
+      "type": "float",
+      "min": -3.2,
+      "max": 3.2,
+      "default": 2.6,
+      "description": "Starting x coordinate"
+    },
+    "y0": {
+      "type": "float",
+      "min": -3.2,
+      "max": 3.2,
+      "default": 2.1,
+      "description": "Starting y coordinate"
+    },
+    "lr": {
+      "type": "float",
+      "min": 0.02,
+      "max": 1.2,
+      "default": 0.36,
+      "description": "Gradient descent learning rate eta"
+    },
+    "steps": {
+      "type": "int",
+      "min": 2,
+      "max": 12,
+      "default": 7,
+      "description": "Number of gradient steps"
+    }
+  },
+  "beats": ["show_contours", "start_descent", "converge", "end"]
+}

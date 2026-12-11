@@ -63,3 +63,18 @@ A matching `promo_studio/learn/templates/<id>.json` manifest mirrors `params`, `
 1. Write `promo_studio/learn/templates/<id>.js` importing shared helpers from `../runtime/index.js` (seeded RNG, 120 Hz Rapier precompute, low-poly world kit, band-aware camera rig). Frame output and physics must be deterministic functions of `t`.
 2. Add `promo_studio/learn/templates/<id>.json` matching the manifest schema.
 3. Add a demo storyboard in `examples/learn/<id>_demo.json` and unit tests verifying params, signals, and determinism.
+
+## 2D Math Templates (`math2d`, Manim)
+
+`math2d` renders 3Blue1Brown-style 2D visual proofs directly to portrait `1080×1920` (or landscape) MP4 clips layered behind synced captions and HUD.
+
+- **Environment fallback**: `promo_studio/learn/manim/environment.py` checks `latex` / `pdflatex` on `PATH`; if absent, logs MiKTeX / TeX Live install steps and falls back to local KaTeX rendering via Node + Chrome.
+- **Templates** (`promo_studio/learn/manim/*.json` + `.py`):
+  1. `linear_transform`: `NumberPlane`, $\hat{i}$ (yellow), $\hat{j}$ (teal), `ApplyMatrix`, optional unit-square determinant.
+  2. `eigenvectors`: real-eigenvalue invariance via `numpy.linalg.eig`; refuses complex eigenvalues.
+  3. `circle_to_ellipse`: unit circle to ellipse with singular axes computed via `numpy.linalg.svd`.
+  4. `pca_projection`: 2D scatter projected orthogonally onto `PC1` with computed explained variance ratio.
+  5. `gradient_descent_2d`: iso-contours and steepest-descent path evaluated via the AST-safe math parser (`eval_math_func`).
+  6. `equation_morph`: 2–4 derivation steps checked via `sympy` (`check_equation_steps_sympy`) where parseable.
+- **Cache & sync**: Beats in `sync` align to Kokoro word timestamps; clips cache by SHA-256 of template, validated params, resolution, fps, quality (`-ql/-qm/-qh`), safe zone, and beat timings.
+- **Safety**: `manim` with `template="custom"` is disallowed by `director.check()` unless explicitly requested (`allow_custom=True`).

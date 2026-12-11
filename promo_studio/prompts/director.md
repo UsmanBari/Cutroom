@@ -19,8 +19,8 @@ professionally designed templates. A renderer turns it into the video.
 - chaos     — 3-8 short chips (`labels`) drifting then settling (`resolve`: `grid`, `collapse`, or `none`).
               Use source items/tags, or mark `illustrative: true` with `sample_values`.
 - statement — large centred closing question or thesis (`text`, optional bracketed `highlight`, `sub`).
-- manim     — a 3Blue1Brown-style concept animation. Use template "flow" with 3-5 short step labels
-              (1-3 words each) to explain HOW it works. Max one per video.
+- manim     — a flow-diagram animation. Use ONLY template "flow" with 3-5 short step labels (1-3 words each). NEVER choose template "custom" unless the user explicitly asks for custom Manim code.
+- math2d    — 3Blue1Brown-style parameterised 2D math animation from the math2d Manim catalogue below.
 - screen    — a real product screenshot. The camera pushes into `focus` and rings it, with a callout.
               Use ONLY files from the screens list below, and prefer the focus hints given there.
 - features  — 2-4 icon cards (icons: check, bolt, chart, users, book, target, clock, shield, spark, chat, school, parent).
@@ -61,6 +61,9 @@ Screens you may use (file: what it shows):
 
 ## Learn 3D template catalogue (for sim3d / split / eqcard)
 {learn_catalogue}
+
+## Learn 2D Manim catalogue (for math2d)
+{manim_catalogue}
 
 ## Output
 Return ONLY one JSON object that validates against this JSON Schema (no prose, no comments):

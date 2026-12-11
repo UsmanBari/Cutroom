@@ -1,0 +1,18 @@
+{
+  "id": "circle_to_ellipse",
+  "title": "SVD: Circle to Ellipse",
+  "description": "Maps the unit circle under a 2x2 matrix into an ellipse and reveals the numpy SVD singular-value semi-axes sigma_1, sigma_2.",
+  "params": {
+    "matrix": {
+      "type": "matrix2x2",
+      "default": [[2.0, 0.8], [0.2, 1.3]],
+      "description": "2x2 matrix [[a, b], [c, d]] mapping the unit circle"
+    },
+    "show_svd": {
+      "type": "bool",
+      "default": true,
+      "description": "Show principal singular-value axes and sigma labels"
+    }
+  },
+  "beats": ["transform_start", "show_axes", "end"]
+}

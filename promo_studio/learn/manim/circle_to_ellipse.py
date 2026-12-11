@@ -1,0 +1,100 @@
+"""Manim math2d template: circle_to_ellipse (SVD)."""
+from __future__ import annotations
+
+import numpy as np
+from manim import (
+    ApplyMatrix,
+    Arrow,
+    Circle,
+    Create,
+    DOWN,
+    FadeIn,
+    RIGHT,
+)
+
+from promo_studio.learn.manim._base import (
+    PALETTE,
+    LearnMathScene,
+    fmt_num,
+    format_matrix_latex,
+)
+
+
+def compute_summary(params: dict) -> dict:
+    mat = np.array(params["matrix"], dtype=float)
+    _, S, _ = np.linalg.svd(mat)
+    return {"singular_values": [round(float(S[0]), 6), round(float(S[1]), 6)]}
+
+
+def required_katex(params: dict) -> list[tuple[str, str, bool]]:
+    mat = np.array(params["matrix"], dtype=float)
+    _, S, _ = np.linalg.svd(mat)
+    return [
+        (format_matrix_latex(params["matrix"], "M"), PALETTE["ink"], True),
+        (rf"\sigma_1 = {fmt_num(float(S[0]))}", PALETTE["vec_a"], True),
+        (rf"\sigma_2 = {fmt_num(float(S[1]))}", PALETTE["j_hat"], True),
+    ]
+
+
+class CircleToEllipseScene(LearnMathScene):
+    def construct(self) -> None:
+        params, band = self.setup_scene()
+        mat = np.array(params["matrix"], dtype=float)
+        U, S, Vt = np.linalg.svd(mat)
+        s1, s2 = float(S[0]), float(S[1])
+        v1, v2 = Vt[0], Vt[1]
+        u1, u2 = U[:, 0], U[:, 1]
+        show_svd = bool(params.get("show_svd", True))
+
+        grid_r = min(6, max(4, int(np.ceil(max(s1, 2.0) + 1.2))))
+        plane = self.build_plane(band, x_range=(-grid_r, grid_r, 1), y_range=(-grid_r, grid_r, 1))
+        origin = plane.c2p(0, 0)
+        plane.prepare_for_nonlinear_transform()
+
+        unit_len = float(np.linalg.norm(plane.c2p(1, 0) - origin))
+        circ = Circle(radius=unit_len, color=PALETTE["i_hat"], stroke_width=4.5, fill_color=PALETTE["i_hat"], fill_opacity=0.14)
+        circ.move_to(origin)
+
+        a1 = Arrow(origin, plane.c2p(float(v1[0]), float(v1[1])), buff=0, color=PALETTE["vec_a"], stroke_width=5.5, max_tip_length_to_length_ratio=0.18)
+        a2 = Arrow(origin, plane.c2p(float(v2[0]), float(v2[1])), buff=0, color=PALETTE["j_hat"], stroke_width=5.5, max_tip_length_to_length_ratio=0.18)
+
+        ta1_end = plane.c2p(float(s1 * u1[0]), float(s1 * u1[1]))
+        ta2_end = plane.c2p(float(s2 * u2[0]), float(s2 * u2[1]))
+        ta1 = Arrow(origin, ta1_end, buff=0, color=PALETTE["vec_a"], stroke_width=6.0, max_tip_length_to_length_ratio=0.13)
+        ta2 = Arrow(origin, ta2_end, buff=0, color=PALETTE["j_hat"], stroke_width=6.0, max_tip_length_to_length_ratio=0.15)
+
+        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "M"), color=PALETTE["ink"], target_h=min(1.05, band.header_h * 0.54), max_w=band.width * 0.52)
+        mat_tex.move_to(np.array([band.left_x + mat_tex.width * 0.5 + 0.12, band.header_y + 0.25, 0.0]))
+        mat_bg = self.add_badge(mat_tex, pad=0.12)
+
+        self.play_timed(Create(plane, lag_ratio=0.04), FadeIn(mat_bg), FadeIn(mat_tex), run_time=0.85)
+        init_anims = [Create(circ)]
+        if show_svd:
+            init_anims += [Create(a1), Create(a2)]
+        self.play_timed(*init_anims, run_time=0.85)
+
+        self.wait_for_beat("transform_start", default_at=2.0)
+        tr = [ApplyMatrix(mat, plane, about_point=origin), ApplyMatrix(mat, circ, about_point=origin)]
+        if show_svd:
+            # Handle det(M) alignment via sign of dot product
+            sign1 = 1.0 if float(np.dot(mat @ v1, s1 * u1)) >= 0 else -1.0
+            sign2 = 1.0 if float(np.dot(mat @ v2, s2 * u2)) >= 0 else -1.0
+            ta1_signed = Arrow(origin, plane.c2p(float(sign1 * s1 * u1[0]), float(sign1 * s1 * u1[1])), buff=0, color=PALETTE["vec_a"], stroke_width=6.0, max_tip_length_to_length_ratio=0.13)
+            ta2_signed = Arrow(origin, plane.c2p(float(sign2 * s2 * u2[0]), float(sign2 * s2 * u2[1])), buff=0, color=PALETTE["j_hat"], stroke_width=6.0, max_tip_length_to_length_ratio=0.15)
+            tr += [a1.animate.become(ta1_signed), a2.animate.become(ta2_signed)]
+        self.play_timed(*tr, run_time=1.9)
+
+        if show_svd:
+            self.wait_for_beat("show_axes", default_at=4.2)
+            s1_tex = self.make_tex(rf"\sigma_1 = {fmt_num(s1)}", color=PALETTE["vec_a"], target_h=0.52, max_w=band.width * 0.40)
+            s2_tex = self.make_tex(rf"\sigma_2 = {fmt_num(s2)}", color=PALETTE["j_hat"], target_h=0.52, max_w=band.width * 0.40)
+            s1_tex.move_to(np.array([band.right_x - s1_tex.width * 0.5 - 0.12, band.header_y + 0.35, 0.0]))
+            s2_tex.next_to(s1_tex, DOWN, buff=0.18).align_to(s1_tex, RIGHT)
+            self.play_timed(
+                FadeIn(self.add_badge(s1_tex, pad=0.08)), FadeIn(s1_tex),
+                FadeIn(self.add_badge(s2_tex, pad=0.08)), FadeIn(s2_tex),
+                run_time=0.65,
+            )
+
+        self.wait_for_beat("end", default_at=self._total_dur)
+        self.finish_hold()

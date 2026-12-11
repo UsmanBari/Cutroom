@@ -1,0 +1,18 @@
+{
+  "id": "eigenvectors",
+  "title": "Eigenvectors & Eigenvalues",
+  "description": "Transforms a 2D plane and highlights eigenvectors that stay on their span lines, scaled by numpy-computed real eigenvalues. Refuses complex eigenvalues.",
+  "params": {
+    "matrix": {
+      "type": "matrix2x2",
+      "default": [[2, 1], [1, 2]],
+      "description": "2x2 real-eigenvalue matrix [[a, b], [c, d]]"
+    },
+    "show_grid": {
+      "type": "bool",
+      "default": true,
+      "description": "Show warping NumberPlane alongside basis and eigenvector arrows"
+    }
+  },
+  "beats": ["transform_start", "show_eigen", "show_values", "end"]
+}

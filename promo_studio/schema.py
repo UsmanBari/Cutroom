@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Any, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -306,8 +306,17 @@ class SplitScene(_Scene):
     sim: Sim3dScene
 
 
+class Math2dScene(_Scene):
+    """3Blue1Brown-style parameterised 2D math animation rendered by Manim."""
+    type: Literal["math2d"] = "math2d"
+    template: str = Field(..., min_length=1, description="Template id from the math2d Manim catalogue.")
+    params: dict[str, Any] = Field(default_factory=dict, description="Template parameters matching manifest bounds.")
+    sync: dict[str, str] = Field(default_factory=dict, description="Map beat name -> spoken word in narration.")
+    duration_hint: float = Field(0, description="Optional minimum target seconds for this math scene.")
+
+
 Scene = Annotated[
-    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, KineticScene, UIScene, ChaosScene, StatementScene, Sim3dScene, EqCardScene, SplitScene, CTA],
+    Union[Hook, Stat, Pain, BrandReveal, Screen, Features, Chart, ManimScene, Math2dScene, KineticScene, UIScene, ChaosScene, StatementScene, Sim3dScene, EqCardScene, SplitScene, CTA],
     Field(discriminator="type"),
 ]
 

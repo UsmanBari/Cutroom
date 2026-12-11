@@ -70,7 +70,7 @@ def run(args) -> int:
     if fps == 60:
         print("[warn] 60 fps: rendering takes roughly twice as long as 30 fps.")
     built = composer.build(sb, brand, out, no_voice=args.no_voice, safe_zone=args.safe_zone,
-                           style=args.style or sb.style, intensity=sb.intensity, fps=fps)
+                           style=args.style or sb.style, intensity=sb.intensity, fps=fps, quality=args.quality)
     if args.check:
         res = composer.check(built)
         (out / "check.json").write_text(json.dumps(res, indent=1), encoding="utf-8")

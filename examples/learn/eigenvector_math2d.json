@@ -1,0 +1,57 @@
+{
+  "title": "What is an eigenvector?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "standard",
+  "voice": "am_michael",
+  "captions": "learn",
+  "chapter_hud": true,
+  "rail": ["TRANSFORM", "EIGENVECTORS", "VALUES"],
+  "scenes": [
+    {
+      "type": "math2d",
+      "template": "linear_transform",
+      "chapter": "01 // warping space",
+      "params": {
+        "matrix": [[2, 1], [1, 2]],
+        "show_determinant": true,
+        "grid_range": 4
+      },
+      "sync": {
+        "transform_start": "warps",
+        "show_det": "areas"
+      },
+      "narration": "A matrix warps the whole coordinate grid and scales areas by its determinant.",
+      "caption_latex": {
+        "determinant": "\\det(A) = 3"
+      },
+      "transition": "cut"
+    },
+    {
+      "type": "math2d",
+      "template": "eigenvectors",
+      "chapter": "02 // invariant axes",
+      "params": {
+        "matrix": [[2, 1], [1, 2]],
+        "show_grid": true
+      },
+      "sync": {
+        "transform_start": "stretch",
+        "show_values": "three"
+      },
+      "narration": "Most vectors swing off course, yet eigenvectors only stretch by lambda equals three and one.",
+      "caption_latex": {
+        "lambda": "\\lambda_1 = 3,\\; \\lambda_2 = 1"
+      },
+      "transition": "fade"
+    },
+    {
+      "type": "statement",
+      "chapter": "03 // summary",
+      "text": "Scale without [rotation]",
+      "sub": "A v = lambda v -> direction stays fixed",
+      "narration": "Eigenvectors reveal the hidden axes where a transformation acts like simple scaling.",
+      "transition": "fade"
+    }
+  ]
+}

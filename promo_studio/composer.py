@@ -18,6 +18,7 @@ from PIL import Image
 
 from . import audio, learn, manim_scenes, styles, voice
 from .learn import registry as learn_registry
+from .learn.manim import runner as learn_manim_runner
 from .schema import SIZES, Brand, Storyboard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,13 +26,13 @@ TPL = Path(__file__).parent / "templates"
 NODE_MODULES = ROOT / "node_modules"
 
 MIN_DUR = {
-    "hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0,
+    "hook": 2.4, "pain": 4.2, "stat": 3.6, "brand": 2.6, "manim": 5.0, "math2d": 6.0,
     "screen": 4.6, "features": 4.6, "chart": 4.8,
     "kinetic": 2.3, "ui": 5.2, "chaos": 4.2, "statement": 3.2,
     "sim3d": 6.0, "eqcard": 4.2, "split": 6.5,
     "cta": 4.2,
 }
-CAPTION_TYPES = {"screen", "manim", "chart", "features", "pain", "stat", "sim3d", "split"}  # ui/chaos are content-dense: no caption pill over them
+CAPTION_TYPES = {"screen", "manim", "math2d", "chart", "features", "pain", "stat", "sim3d", "split"}  # ui/chaos are content-dense: no caption pill over them
 # Platform-safe areas. "social": every word stays clear of the TikTok / Reels / Shorts UI
 # (1080x1920: x 120-888, y 288-1248, captions at the bottom of that band).
 # "full": for LinkedIn, websites and ads where no app UI covers the frame.
@@ -127,7 +128,8 @@ def resolve_fps(sb: Storyboard, intensity: str | None = None, fps: int | None = 
 
 
 def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool = False, safe_zone: str = "social",
-          style: str | None = None, intensity: str | None = None, fps: int | None = None) -> Built:
+          style: str | None = None, intensity: str | None = None, fps: int | None = None,
+          quality: str = "looks") -> Built:
     inten = styles.get_intensity(intensity or sb.intensity)
     profile = styles.combine(style or sb.style, inten.id)
     out_fps = resolve_fps(sb, inten.id, fps)
@@ -164,7 +166,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     safe = SAFE[safe_zone][fmt]
     u = min(W, H) / 1080
-    has_learn = any(sc.type in ("sim3d", "eqcard", "split") for sc in sb.scenes)
+    has_learn = any(sc.type in ("sim3d", "eqcard", "split", "math2d") for sc in sb.scenes)
     learn_band = (
         learn_registry.LEARN_BANDS["social" if safe_zone == "social" else "full"]
         if fmt == "portrait"
@@ -241,6 +243,21 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                         log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel:.3f}s")
                     else:
                         sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4)}
+        beat_times: dict[str, float] = {}
+        if sc.type == "math2d" and sc.sync and line.words:
+            manifest = learn_registry.get_manim_template(sc.template)
+            valid_beats = set(manifest.get("beats", []))
+            for beat_name, word_target in sc.sync.items():
+                if beat_name not in valid_beats:
+                    continue
+                norm_target = re.sub(r"[^\w-]+", "", word_target.lower())
+                hit = next(((w, a, b) for w, a, b in line.words if re.sub(r"[^\w-]+", "", w.lower()) == norm_target), None)
+                if hit:
+                    beat_t = round(lead + hit[1], 4)
+                    beat_times[beat_name] = beat_t
+                    dur = max(dur, beat_t + 1.4)
+                    sync_log[beat_name] = {"word": hit[0], "word_t": beat_t, "beat_t": beat_t}
+                    log(f"[sync] math2d.{sc.template}.{beat_name} -> '{hit[0]}' at {beat_t:.3f}s")
 
         vo_start = t + lead
         if line.wav:
@@ -249,7 +266,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             for w, a, b in line.words:
                 caption_words.append((w, vo_start + a, vo_start + b, i))
         items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration,
-                      "synced_params": synced_params, "sync": sync_log})
+                      "synced_params": synced_params, "beat_times": beat_times, "sync": sync_log})
         t += dur
     total = round(t, 3)
     log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}, intensity={inten.id}, fps={out_fps}")
@@ -318,6 +335,27 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             dst = proj / "assets" / f"manim_{i}.mp4"
             shutil.copy(clip, dst)
             s["src"] = f"assets/{dst.name}"
+        elif typ == "math2d":
+            log(f"[math2d] rendering '{sc.template}'")
+            clip, math_summary = learn_manim_runner.render_math2d(
+                sc.template,
+                sc.params,
+                s["clipdur"],
+                W,
+                H,
+                cache / "math2d",
+                fps=out_fps,
+                quality=quality,
+                safe_zone=safe_zone,
+                has_caps=caps,
+                beat_times=it.get("beat_times"),
+                bg_color=brand.colors.bg,
+                log=log,
+            )
+            dst = proj / "assets" / f"math2d_{i}.mp4"
+            shutil.copy(clip, dst)
+            s["src"] = f"assets/{dst.name}"
+            s["math_summary"] = math_summary
         html_parts.append(str(getattr(macros, f"{typ}_html")(s)))
         js = str(getattr(macros, f"{typ}_js")(s))
         # scene entrance (on top of the per-element motion)
@@ -333,7 +371,7 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                          "narration": sc.narration, "transition": eff_trans, "sync": it.get("sync", {})})
 
     # opaque backgrounds so overlapping clips never show through
-    css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type not in ("manim", "sim3d", "split"))
+    css_bg = "\n".join(f"#s{i} {{ background: var(--bg); }}" for i, it in enumerate(items) if it["scene"].type not in ("manim", "math2d", "sim3d", "split"))
 
     # ------------------------------------------------ whips
     colors = [brand.colors.primary, brand.colors.ink, brand.colors.accent2]
