@@ -15,11 +15,13 @@ BUILD_SCRIPT = LEARN_DIR / "build.mjs"
 
 
 def bundle_hash(template_id: str) -> str:
-    tpl = TEMPLATES_DIR / f"{template_id}.js"
-    if not tpl.exists():
-        raise FileNotFoundError(f"Learn template not found: {tpl}")
+    paths = [BUILD_SCRIPT] + sorted(RUNTIME_DIR.glob("*.js"))
+    if template_id != "_core":
+        tpl = TEMPLATES_DIR / f"{template_id}.js"
+        if not tpl.exists():
+            raise FileNotFoundError(f"Learn template not found: {tpl}")
+        paths.append(tpl)
     h = hashlib.sha256()
-    paths = [BUILD_SCRIPT, tpl] + sorted(RUNTIME_DIR.glob("*.js"))
     for p in paths:
         h.update(p.name.encode("utf-8"))
         h.update(p.read_bytes())
@@ -28,14 +30,14 @@ def bundle_hash(template_id: str) -> str:
 
 def ensure_learn_bundle(template_id: str, cache_dir: Path, out_js: Path, log=print) -> Path:
     """Bundle template + runtime + three/rapier/katex into an offline IIFE, cached by content hash."""
-    tpl = TEMPLATES_DIR / f"{template_id}.js"
+    tpl_arg = "_core" if template_id == "_core" else str(TEMPLATES_DIR / f"{template_id}.js")
     digest = bundle_hash(template_id)
     cached_dir = cache_dir / "learn"
     cached_dir.mkdir(parents=True, exist_ok=True)
     cached = cached_dir / f"{template_id}_{digest}.js"
     if not cached.exists():
         log(f"[learn] bundling {template_id} ({digest})")
-        cmd = ["node", str(BUILD_SCRIPT), str(tpl), str(cached)]
+        cmd = ["node", str(BUILD_SCRIPT), tpl_arg, str(cached)]
         proc = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
         if proc.returncode != 0 or not cached.exists():
             raise RuntimeError(f"Learn esbuild failed:\n{proc.stderr or proc.stdout}")

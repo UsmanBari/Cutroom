@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from . import llm, styles
+from .learn import registry as learn_registry
 from .schema import Brand, Storyboard, storyboard_json_schema
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -59,6 +60,13 @@ def _scene_on_screen_texts(scene) -> list[str]:
                 out.append(f"{ch.get('label', '')} {ch.get('value', '')}")
             for tg in comp.get("tags", []):
                 out.append(str(tg))
+    elif d.get("type") == "eqcard":
+        for rule in d.get("status", []):
+            if rule.get("text"):
+                out.append(str(rule["text"]))
+    elif d.get("type") == "split":
+        if isinstance(d.get("card"), dict):
+            out.extend(_scene_on_screen_texts(d["card"]))
     return out
 
 
@@ -83,6 +91,62 @@ def _norm_text(text: str) -> str:
         .replace("\u2013", "-")
     )
     return " ".join(cleaned.split()).lower()
+
+
+def _check_learn_scene(idx: int, s, problems: list[str]) -> None:
+    if s.type == "sim3d":
+        try:
+            manifest = learn_registry.get_template(s.template)
+        except KeyError as exc:
+            problems.append(f"Scene {idx}: {exc}")
+            return
+        try:
+            learn_registry.validate_params(s.template, s.params)
+        except ValueError as exc:
+            problems.append(f"Scene {idx}: {exc}")
+        if s.camera and s.camera not in manifest.get("camera", []):
+            problems.append(f"Scene {idx}: unknown camera rig '{s.camera}' for '{s.template}'.")
+        for ev in s.sync:
+            if ev not in manifest.get("events", []):
+                problems.append(f"Scene {idx}: unknown event '{ev}' in sync for '{s.template}'.")
+    elif s.type == "eqcard":
+        _check_eqcard(idx, s, None, problems)
+    elif s.type == "split":
+        _check_learn_scene(idx, s.sim, problems)
+        try:
+            manifest = learn_registry.get_template(s.sim.template)
+        except KeyError:
+            manifest = None
+        if s.card.type == "eqcard":
+            _check_eqcard(idx, s.card, manifest, problems)
+
+
+def _check_eqcard(idx: int, card, manifest: dict | None, problems: list[str]) -> None:
+    try:
+        learn_registry.validate_katex(card.latex)
+        for sl in card.sliders:
+            learn_registry.validate_katex(sl.label_latex)
+        for rd in card.readouts:
+            learn_registry.validate_katex(rd.label_latex)
+    except ValueError as exc:
+        problems.append(f"Scene {idx} eqcard LaTeX error: {exc}")
+    allowed_sigs = set(manifest["signals"]) if manifest else None
+    for sl in card.sliders:
+        if allowed_sigs is not None and sl.signal not in allowed_sigs:
+            problems.append(f"Scene {idx}: slider signal '{sl.signal}' does not exist in template '{manifest['id']}'.")
+    for rd in card.readouts:
+        if allowed_sigs is not None and rd.signal not in allowed_sigs:
+            problems.append(f"Scene {idx}: readout signal '{rd.signal}' does not exist in template '{manifest['id']}'.")
+        if rd.warn_when:
+            try:
+                learn_registry.validate_expr(rd.warn_when, allowed_vars=allowed_sigs)
+            except learn_registry.SafeExprError as exc:
+                problems.append(f"Scene {idx} warn_when invalid: {exc}")
+    for rule in card.status:
+        try:
+            learn_registry.validate_expr(rule.when, allowed_vars=allowed_sigs)
+        except learn_registry.SafeExprError as exc:
+            problems.append(f"Scene {idx} status expression invalid: {exc}")
 
 
 def _check_verbatim(sb: Storyboard, source: str) -> list[str]:
@@ -183,6 +247,7 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
             v = getattr(s, field, None)
             if isinstance(v, str) and v and len(v.split()) > 9:
                 problems.append(f'{s.type} {field} "{v}" is too long; max ~7 words.')
+        _check_learn_scene(idx, s, problems)
     words = sum(len(s.narration.split()) for s in sb.scenes)
     est = words / WORDS_PER_SEC + 0.9 * len(sb.scenes)
     if est > duration * 1.25:
@@ -190,7 +255,8 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
     if est < duration * 0.6:
         problems.append(f"Narration is too short: ~{est:.0f}s estimated vs {duration:.0f}s target.")
     types = [s.type for s in sb.scenes]
-    allowed_openers = ("hook", "kinetic", "ui") if inten.id == "cinematic" else ("hook", "kinetic")
+    has_learn = any(t in ("sim3d", "eqcard", "split") for t in types)
+    allowed_openers = ("hook", "kinetic", "ui", "split", "sim3d", "eqcard") if (inten.id == "cinematic" or has_learn) else ("hook", "kinetic")
     if types[0] not in allowed_openers:
         problems.append(f"First scene must be one of: {', '.join(allowed_openers)}.")
     for a, b in zip(types, types[1:]):
@@ -294,6 +360,7 @@ def _system(brand: Brand, duration: float, fmt: str, profile: styles.StyleProfil
         style_guidance=_style_guidance(profile),
         intensity_id=inten.id,
         intensity_guidance=_intensity_guidance(profile, inten),
+        learn_catalogue=learn_registry.template_catalogue_text(),
         schema=storyboard_json_schema(),
     )
 

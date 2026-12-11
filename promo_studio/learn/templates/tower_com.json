@@ -1,0 +1,32 @@
+{
+  "id": "tower_com",
+  "title": "Centre of mass tower",
+  "description": "Stacked low-poly blocks that overhang step by step until their combined centre of mass passes the base edge and the stack collapses under Rapier physics.",
+  "params": {
+    "n_blocks": { "type": "int", "min": 3, "max": 8, "default": 6, "unit": "blocks", "description": "Number of stacked blocks" },
+    "d_max": { "type": "float", "min": 0.0, "max": 0.5, "default": 0.30, "unit": "m", "description": "Maximum horizontal step per block" },
+    "seed": { "type": "int", "min": 1, "max": 9999, "default": 7, "unit": "", "description": "Seed for background world trees and rocks" },
+    "slide_start": { "type": "float", "min": 0.1, "max": 4.0, "default": 0.8, "unit": "s", "description": "Seconds when sliding starts" },
+    "slide_end": { "type": "float", "min": 0.5, "max": 8.0, "default": 3.8, "unit": "s", "description": "Seconds when max overhang is reached" },
+    "release_at": { "type": "float", "min": 1.0, "max": 9.0, "default": 4.0, "unit": "s", "description": "Seconds when physics collapse begins" }
+  },
+  "signals": ["d", "com_x", "base_edge", "fallen"],
+  "events": ["slide_start", "release", "settled"],
+  "camera": ["pull_back_on_event:release", "orbit_slow"],
+  "example_storyboard": {
+    "type": "split",
+    "card": {
+      "type": "eqcard",
+      "title": "// will this tower fall?",
+      "latex": "\\bar{x} = \\frac{\\sum_i m_i x_i}{\\sum_i m_i}",
+      "sliders": [{ "label_latex": "d", "signal": "d", "min": 0.0, "max": 0.30, "fmt": ".2f" }],
+      "readouts": [{ "label_latex": "\\bar{x}", "signal": "com_x", "fmt": ".2f", "warn_when": "com_x > base_edge" }],
+      "status": [
+        { "when": "fallen > 0.5", "text": "outside the base -> it falls", "tone": "bad" },
+        { "when": "com_x > base_edge", "text": "centre of mass is past the edge", "tone": "bad" },
+        { "when": "com_x <= base_edge", "text": "centre of mass is inside the base", "tone": "ok" }
+      ]
+    },
+    "sim": { "type": "sim3d", "template": "tower_com", "params": { "n_blocks": 6, "d_max": 0.30 }, "camera": "pull_back_on_event:release" }
+  }
+}

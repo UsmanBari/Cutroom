@@ -25,6 +25,9 @@ professionally designed templates. A renderer turns it into the video.
               Use ONLY files from the screens list below, and prefer the focus hints given there.
 - features  — 2-4 icon cards (icons: check, bolt, chart, users, book, target, clock, shield, spark, chat, school, parent).
 - chart     — animated line/bar chart. ONLY real numbers from the source.
+- sim3d     — parameterised 3D physics/visual experiment from the Learn template catalogue below.
+- eqcard    — KaTeX equation card with up to 3 sliders and 3 readouts bound to simulation signals.
+- split     — top card (`eqcard`, `ui`, or `stat`) paired with a bottom `sim3d` scene in fixed layout bands.
 - cta       — closing action scene: headline, sub, button text, url. (End with either `cta` or `statement`.)
 
 ## Story rules (this is what makes it good)
@@ -55,6 +58,9 @@ Approved facts:
 
 Screens you may use (file: what it shows):
 {screens}
+
+## Learn 3D template catalogue (for sim3d / split / eqcard)
+{learn_catalogue}
 
 ## Output
 Return ONLY one JSON object that validates against this JSON Schema (no prose, no comments):

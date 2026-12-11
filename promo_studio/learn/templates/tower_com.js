@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { gsap } from "gsap";
-import { createRng, precomputeRapier, setupLowPolyWorld, updateCameraRig } from "../runtime/index.js";
+import { createRng, precomputeRapier, projectBoxToScreen, setupLowPolyWorld, updateCameraRig } from "../runtime/index.js";
 
 const BW = 1.0, BH = 0.62, BD = 1.0;
 
@@ -144,14 +144,30 @@ export default {
     const baseEdge = BW / 2;
     edgeBar.material.color.set(currentComX > baseEdge ? "#FF5A5F" : "#FFFFFF");
 
-    updateCameraRig(cam, t, { releaseAt: p.release_at, rig: p.rig });
+    updateCameraRig(cam, t, {
+      releaseAt: p.release_at,
+      rig: p.rig,
+      band: ctx.band,
+      height: ctx.height,
+      subjectHeight: p.n_blocks * BH,
+      subjectCenterY: (p.n_blocks * BH) / 2,
+      calm: ctx.calm,
+    });
     ctx.renderer.render(scene, cam);
+
+    let screenBox = null;
+    if (ctx.checkBand) {
+      const box = new THREE.Box3();
+      blocks.forEach((b) => box.expandByObject(b));
+      screenBox = projectBoxToScreen(cam, box, ctx.width, ctx.height);
+    }
 
     return {
       d,
       com_x: currentComX,
       base_edge: baseEdge,
       fallen: t >= p.release_at && currentComX > baseEdge ? 1 : 0,
+      _box: screenBox,
     };
   },
 };

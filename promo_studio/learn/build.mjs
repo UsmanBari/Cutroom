@@ -1,6 +1,5 @@
 // Esbuild bundler for Cutroom Learn 3D scenes & KaTeX equation cards.
-// Usage: node build.mjs <template_js> <out_js> [entry_mode]
-// Produces one deterministic offline IIFE bundle resolving deps from repo node_modules.
+// Usage: node build.mjs <template_js | _core> <out_js> [flag]
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,23 +10,25 @@ const repoRoot = path.resolve(__dirname, "..", "..");
 
 const [, , tplPathArg, outPathArg, runnerFlag] = process.argv;
 if (!tplPathArg || !outPathArg) {
-  console.error("Usage: node build.mjs <template_js> <out_js>");
+  console.error("Usage: node build.mjs <template_js | _core> <out_js>");
   process.exit(1);
 }
 
-const tplAbs = path.resolve(tplPathArg).replace(/\\/g, "/");
+const isCoreOnly = tplPathArg === "_core";
+const tplAbs = isCoreOnly ? "" : path.resolve(tplPathArg).replace(/\\/g, "/");
 const rtAbs = path.resolve(__dirname, "runtime", "index.js").replace(/\\/g, "/");
 const outAbs = path.resolve(outPathArg);
 fs.mkdirSync(path.dirname(outAbs), { recursive: true });
 
-// Virtual entry exposes template + runtime helpers + katex/THREE/RAPIER on window.CutroomLearn
+const tplImport = isCoreOnly ? "const template = null;" : `import template from ${JSON.stringify(tplAbs)};`;
+
 const entrySource = `
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import katex from "katex";
 import { gsap } from "gsap";
 import * as runtime from ${JSON.stringify(rtAbs)};
-import template from ${JSON.stringify(tplAbs)};
+${tplImport}
 
 window.CutroomLearn = window.CutroomLearn || { runtime, templates: {}, katex, THREE, RAPIER, gsap };
 window.CutroomLearn.runtime = runtime;

@@ -19,7 +19,9 @@ export function setupLowPolyWorld(scene, rnd, opts = {}) {
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), r = Math.hypot(x, y);
-    pos.setZ(i, r < 6 ? 0 : (rnd() * 0.5 + Math.max(0, r - 9) * 0.12) * (0.6 + rnd()));
+    // Keep center stage & foreground camera corridor (-y -> +z world) flat so distant cameras never clip hills.
+    const hill = (r < 6 || y < -1.5) ? 0 : (rnd() * 0.5 + Math.max(0, r - 9) * 0.12) * (0.6 + rnd());
+    pos.setZ(i, hill);
   }
   g.computeVertexNormals();
   const ground = new THREE.Mesh(
