@@ -1,0 +1,87 @@
+{
+  "title": "Why do bridges snap at midspan?",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "captions": true,
+  "music": "auto",
+  "chapter_hud": true,
+  "rail": ["SAFE", "MIDSPAN", "FAILURE"],
+  "scenes": [
+    {
+      "type": "split",
+      "chapter": "safe crossing",
+      "narration": "A light load bends the span gently, peaking at midspan well below the break limit.",
+      "min_duration": 7.0,
+      "card": {
+        "type": "eqcard",
+        "title": "// safe load (simplified model)",
+        "latex": "\\sigma_{\\max} = \\frac{P L}{4 M_{\\text{cap}}}",
+        "sliders": [
+          { "label_latex": "P", "signal": "load", "min": 0.4, "max": 4.5, "fmt": ".1f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\sigma_{\\max}", "signal": "max_stress", "fmt": ".2f", "warn_when": "max_stress >= 1.0" }
+        ],
+        "status": [
+          { "when": "broken > 0.5", "text": "collapsed (simplified model)", "tone": "bad" },
+          { "when": "max_stress < 1.0", "text": "inside safe limit (simplified model)", "tone": "ok" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "bridge_load",
+        "params": {
+          "load_mass": 1.3,
+          "break_load": 2.0,
+          "move_start": 0.6,
+          "move_end": 5.2
+        },
+        "camera": "orbit_slow"
+      }
+    },
+    {
+      "type": "split",
+      "chapter": "overload",
+      "narration": "Double the weight and midspan bending stress hits critical capacity, snapping the truss under gravity.",
+      "caption_latex": { "stress": "\\sigma_{\\max}" },
+      "min_duration": 7.5,
+      "card": {
+        "type": "eqcard",
+        "title": "// midspan overload (simplified model)",
+        "latex": "\\sigma_{\\max} \\ge 1.0 \\Rightarrow \\text{failure}",
+        "sliders": [
+          { "label_latex": "P", "signal": "load", "min": 0.4, "max": 4.5, "fmt": ".1f" }
+        ],
+        "readouts": [
+          { "label_latex": "\\sigma_{\\max}", "signal": "max_stress", "fmt": ".2f", "warn_when": "max_stress >= 1.0" }
+        ],
+        "status": [
+          { "when": "broken > 0.5", "text": "stress >= 1.0 -> midspan snaps", "tone": "bad" },
+          { "when": "max_stress >= 0.75", "text": "red members near limit (simplified model)", "tone": "warn" },
+          { "when": "max_stress < 0.75", "text": "load entering span (simplified model)", "tone": "ok" }
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "bridge_load",
+        "params": {
+          "load_mass": 2.6,
+          "break_load": 2.0,
+          "move_start": 0.6,
+          "move_end": 5.2
+        },
+        "camera": "pull_back_on_event:break_beam"
+      }
+    },
+    {
+      "type": "statement",
+      "chapter": "takeaway",
+      "text": "Maximum moment lives at [midspan]",
+      "sub": "Bending stress is highest farthest from the supports",
+      "narration": "A beam carries its heaviest bending load farthest from its supports.",
+      "min_duration": 3.4
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "id": "bridge_load",
+  "title": "Bridge truss stress (simplified model)",
+  "description": "Moving load crossing a 6-bay low-poly truss bridge with per-member bending stress heatmap (cool teal to red) and Rapier collapse above break_load. Uses a simplified simply-supported beam-moment model.",
+  "params": {
+    "load_mass": { "type": "float", "min": 0.4, "max": 4.5, "default": 2.4, "unit": "t", "description": "Load mass crossing bridge" },
+    "break_load": { "type": "float", "min": 0.8, "max": 4.0, "default": 2.0, "unit": "t", "description": "Critical midspan breaking threshold" },
+    "move_start": { "type": "float", "min": 0.2, "max": 3.0, "default": 0.8, "unit": "s", "description": "Seconds when load enters span" },
+    "move_end": { "type": "float", "min": 2.0, "max": 8.5, "default": 5.8, "unit": "s", "description": "Seconds when load reaches far pier" },
+    "seed": { "type": "int", "min": 1, "max": 9999, "default": 19, "unit": "", "description": "World RNG seed" }
+  },
+  "signals": ["load", "max_stress", "broken"],
+  "events": ["load_enter", "midspan", "break_beam"],
+  "camera": ["pull_back_on_event:break_beam", "orbit_slow"],
+  "example_storyboard": {
+    "type": "split",
+    "card": {
+      "type": "eqcard",
+      "title": "// bridge stress (simplified model)",
+      "latex": "\\sigma_{\\max} \\propto \\frac{P \\cdot L}{4 M_{\\text{cap}}}",
+      "sliders": [{ "label_latex": "\\text{load}", "signal": "load", "min": 0.4, "max": 4.5, "fmt": ".1f" }],
+      "readouts": [{ "label_latex": "\\sigma_{\\max}", "signal": "max_stress", "fmt": ".2f", "warn_when": "max_stress >= 1.0" }],
+      "status": [
+        { "when": "broken > 0.5", "text": "stress >= 1.0 -> midspan breaks", "tone": "bad" },
+        { "when": "max_stress >= 0.8", "text": "approaching limit (simplified model)", "tone": "warn" },
+        { "when": "max_stress < 0.8", "text": "safe load margin (simplified model)", "tone": "ok" }
+      ]
+    },
+    "sim": { "type": "sim3d", "template": "bridge_load", "params": { "load_mass": 2.4, "break_load": 2.0 }, "camera": "pull_back_on_event:break_beam" }
+  },
+  "examples": [
+    {
+      "label": "Overloaded midspan snaps bridge",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// bridge stress (simplified model)",
+          "latex": "\\sigma_{\\max} \\propto \\frac{P \\cdot L}{4 M_{\\text{cap}}}",
+          "sliders": [{ "label_latex": "\\text{load}", "signal": "load", "min": 0.4, "max": 4.5, "fmt": ".1f" }],
+          "readouts": [{ "label_latex": "\\sigma_{\\max}", "signal": "max_stress", "fmt": ".2f", "warn_when": "max_stress >= 1.0" }],
+          "status": [
+            { "when": "broken > 0.5", "text": "stress >= 1.0 -> span collapses", "tone": "bad" },
+            { "when": "broken <= 0.5", "text": "load moving toward center", "tone": "ok" }
+          ]
+        },
+        "sim": { "type": "sim3d", "template": "bridge_load", "params": { "load_mass": 2.4, "break_load": 2.0 }, "camera": "pull_back_on_event:break_beam" }
+      }
+    },
+    {
+      "label": "Light load crosses safely",
+      "scene": {
+        "type": "split",
+        "card": {
+          "type": "eqcard",
+          "title": "// safe crossing (simplified model)",
+          "latex": "\\sigma_{\\max} < 1.0",
+          "sliders": [{ "label_latex": "\\text{load}", "signal": "load", "min": 0.4, "max": 4.5, "fmt": ".1f" }],
+          "readouts": [{ "label_latex": "\\sigma_{\\max}", "signal": "max_stress", "fmt": ".2f" }],
+          "status": [{ "when": "broken <= 0.5", "text": "span holds (simplified model)", "tone": "ok" }]
+        },
+        "sim": { "type": "sim3d", "template": "bridge_load", "params": { "load_mass": 1.2, "break_load": 2.0 }, "camera": "orbit_slow" }
+      }
+    }
+  ]
+}
