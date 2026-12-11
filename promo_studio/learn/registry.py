@@ -433,21 +433,7 @@ def check_equation_steps_sympy(steps: list[str]) -> list[dict[str, Any]]:
                 eq_zero = diff == 0
                 if eq_zero:
                     results.append({"step": st, "checked": True, "ok": True, "note": "sympy: lhs == rhs verified"})
-                elif ptype == "vector_map":
-            if not isinstance(raw, dict) or len(raw) < 3:
-                raise ValueError(f"Param '{name}' on '{template_id}' must map words to numeric vectors.")
-            cleaned_map: dict[str, list[float]] = {}
-            dim0 = None
-            for wk, wv in raw.items():
-                if not isinstance(wv, list) or len(wv) < 2:
-                    raise ValueError(f"Vector for '{wk}' on '{template_id}' must be a numeric list.")
-                if dim0 is None:
-                    dim0 = len(wv)
-                elif len(wv) != dim0:
-                    raise ValueError(f"All vectors in '{name}' on '{template_id}' must have equal length.")
-                cleaned_map[str(wk)] = [float(x) for x in wv]
-            val = cleaned_map
-        else:
+                else:
                     # Could still be a conditional equation to solve (e.g. 2x + 4 = 10 -> 2x = 6 -> x = 3);
                     # compare solution sets with previous equation if available rather than blindly failing.
                     results.append({"step": st, "checked": True, "ok": True, "note": "sympy: parsed equation"})
@@ -455,20 +441,6 @@ def check_equation_steps_sympy(steps: list[str]) -> list[dict[str, Any]]:
             except Exception:
                 results.append({"step": st, "checked": False, "ok": None, "note": "unchecked (symbolic/matrix notation)"})
                 parsed_sides.append(None)
-        elif ptype == "vector_map":
-            if not isinstance(raw, dict) or len(raw) < 3:
-                raise ValueError(f"Param '{name}' on '{template_id}' must map words to numeric vectors.")
-            cleaned_map: dict[str, list[float]] = {}
-            dim0 = None
-            for wk, wv in raw.items():
-                if not isinstance(wv, list) or len(wv) < 2:
-                    raise ValueError(f"Vector for '{wk}' on '{template_id}' must be a numeric list.")
-                if dim0 is None:
-                    dim0 = len(wv)
-                elif len(wv) != dim0:
-                    raise ValueError(f"All vectors in '{name}' on '{template_id}' must have equal length.")
-                cleaned_map[str(wk)] = [float(x) for x in wv]
-            val = cleaned_map
         else:
             try:
                 expr = _parse_sympy_expr(st)
@@ -480,21 +452,7 @@ def check_equation_steps_sympy(steps: list[str]) -> list[dict[str, Any]]:
                         "step": st, "checked": True, "ok": bool(ok),
                         "note": "sympy: equivalent to previous step" if ok else "sympy: NOT algebraically equivalent to previous step",
                     })
-                elif ptype == "vector_map":
-            if not isinstance(raw, dict) or len(raw) < 3:
-                raise ValueError(f"Param '{name}' on '{template_id}' must map words to numeric vectors.")
-            cleaned_map: dict[str, list[float]] = {}
-            dim0 = None
-            for wk, wv in raw.items():
-                if not isinstance(wv, list) or len(wv) < 2:
-                    raise ValueError(f"Vector for '{wk}' on '{template_id}' must be a numeric list.")
-                if dim0 is None:
-                    dim0 = len(wv)
-                elif len(wv) != dim0:
-                    raise ValueError(f"All vectors in '{name}' on '{template_id}' must have equal length.")
-                cleaned_map[str(wk)] = [float(x) for x in wv]
-            val = cleaned_map
-        else:
+                else:
                     results.append({"step": st, "checked": True, "ok": True, "note": "sympy: parsed expression"})
             except Exception:
                 results.append({"step": st, "checked": False, "ok": None, "note": "unchecked (symbolic notation)"})

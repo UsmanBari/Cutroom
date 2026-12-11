@@ -9,7 +9,7 @@
     "sigmoid_surface": { "type": "bool", "default": true, "unit": "", "description": "Overlay 3D logistic probability surface" },
     "n_points": { "type": "int", "min": 8, "max": 40, "default": 24, "unit": "pts", "description": "Total labeled sample points" },
     "sweep_start": { "type": "float", "min": 0.2, "max": 3.0, "default": 0.9, "unit": "s", "description": "Seconds when weight sweep begins" },
-    "sweep_end": { "type": "float", "min": 1.5, max": 8.5, "default": 5.2, "unit": "s", "description": "Seconds when sweep settles" },
+    "sweep_end": { "type": "float", "min": 1.5, "max": 8.5, "default": 5.2, "unit": "s", "description": "Seconds when sweep settles" },
     "seed": { "type": "int", "min": 1, "max": 9999, "default": 23, "unit": "", "description": "Point cloud RNG seed" }
   },
   "signals": ["w1", "w2", "accuracy"],

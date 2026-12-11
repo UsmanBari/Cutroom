@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import gloveData from "../../../../assets/learn/cc0/glove/glove_6b_subset.json";
+import gloveData from "../../../assets/learn/cc0/glove/glove_6b_subset.json";
 import {
   createRng,
   makeTextSprite,
@@ -133,7 +133,8 @@ export default {
     const gemGeo = new THREE.OctahedronGeometry(0.11, 0);
     const hlGeo = new THREE.OctahedronGeometry(0.17, 0);
     const keySet = new Set([p.word_a, p.word_b, p.word_c, finalMatch.nearest]);
-    const ctxLabels = new Set(["prince", "princess", "monarch", "paris", "tokyo", "lion", "apple", "matrix"]);
+    const ctxLabels = new Set(["paris", "tokyo", "lion", "apple", "matrix"]);
+    const placedLabels = [];
     const wordGems = {};
 
     for (const [w, pos] of Object.entries(coords)) {
@@ -160,11 +161,19 @@ export default {
       if (isKey || ctxLabels.has(w)) {
         const sp = makeTextSprite(w, {
           color: isKey ? "#F4F7FA" : "#9BB2CE",
-          bg: isKey ? "rgba(11,18,32,0.92)" : "rgba(11,18,32,0.58)",
-          border: isKey ? col : "rgba(73,115,168,0.35)",
-          worldHeight: isKey ? 0.34 : 0.24,
+          bg: isKey ? "rgba(11,18,32,0.94)" : "rgba(11,18,32,0.62)",
+          border: isKey ? col : "rgba(73,115,168,0.38)",
+          worldHeight: isKey ? 0.36 : 0.25,
         });
-        sp.position.copy(pos).add(new THREE.Vector3(0, isKey ? 0.29 : 0.21, 0));
+        let yOff = isKey ? 0.32 : 0.22;
+        for (const prev of placedLabels) {
+          if (Math.hypot(prev.x - pos.x, prev.z - pos.z) < 0.9 && Math.abs((pos.y + yOff) - prev.y) < 0.34) {
+            yOff = -0.34;
+            break;
+          }
+        }
+        sp.position.set(pos.x, pos.y + yOff, pos.z);
+        placedLabels.push(sp.position.clone());
         gemGroup.add(sp);
       }
     }
@@ -237,14 +246,14 @@ export default {
       rig: p.rig,
       band: ctx.band,
       height: ctx.height,
-      subjectHeight: 3.4,
-      subjectCenterY: 1.7,
-      bandFill: 0.68,
-      radiusScale: 1.12,
+      subjectHeight: 3.1,
+      subjectCenterY: 1.75,
+      bandFill: 0.72,
+      radiusScale: 0.80,
       lookX: 0.0,
       lookZ: 0.0,
       baseAngle: -0.45,
-      camElev: 1.45,
+      camElev: 1.25,
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);
