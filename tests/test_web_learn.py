@@ -13,26 +13,21 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _valid_lesson_sb() -> dict:
     return {
-        "title": "Why does a tower fall?",
+        "title": "When does a leaning tower fall?",
         "format": "portrait",
         "style": "clear",
         "intensity": "cinematic",
         "fps": 30,
         "captions": True,
         "chapter_hud": True,
-        "rail": ["QUESTION", "EXPERIMENT", "TAKEAWAY"],
+        "rail": ["LEAN", "SAFE", "TAKEAWAY"],
         "scenes": [
-            {
-                "type": "hook",
-                "chapter": "question",
-                "lines": ["Will this tower fall?"],
-                "emphasis": ["fall?"],
-                "narration": "How far can 6 blocks overhang before gravity pulls the stack down?",
-            },
             {
                 "type": "split",
                 "chapter": "experiment",
-                "narration": "Slide 6 blocks outward by 0.30 until x-bar passes 0.5 and it falls.",
+                "hook_text": "When does a leaning tower fall?",
+                "narration": "Slide 6 blocks outward by 0.30 until average position x-bar passes 0.5 and it falls.",
+                "min_duration": 8.0,
                 "card": {
                     "type": "eqcard",
                     "title": "// centre of mass",
@@ -49,12 +44,22 @@ def _valid_lesson_sb() -> dict:
                 },
             },
             {
+                "type": "sim3d",
+                "template": "tower_com",
+                "chapter": "safe overhang",
+                "overlay_latex": r"\bar{x} \le 0.5",
+                "params": {"n_blocks": 6, "d_max": 0.14},
+                "narration": "Keep each step at 0.14 so x-bar stays inside 0.5 and the tower stands steady.",
+                "min_duration": 7.4,
+            },
+            {
                 "type": "statement",
                 "chapter": "takeaway",
-                "text": "Balance holds above the base",
-                "highlight": "base",
+                "text": "Balance holds while [$\\bar{x}$] sits above the base",
+                "highlight": "$\\bar{x}$",
                 "sub": "Keep average overhang inside 0.5.",
-                "narration": "A tower stands only while its centre of mass sits above the base.",
+                "narration": "A tower stands only while x-bar sits above the base.",
+                "min_duration": 3.0,
             },
         ],
     }
@@ -102,7 +107,7 @@ def test_lesson_render_blocks_red_check_and_marks_library_share(monkeypatch, tmp
 
     # Red failed check: d_max = 0.05 never falls, yet scene claims "it falls" -> must block render with 422!
     bad = _valid_lesson_sb()
-    bad["scenes"][1]["sim"]["params"]["d_max"] = 0.05
+    bad["scenes"][0]["sim"]["params"]["d_max"] = 0.05
     r_bad = client.post(
         "/api/render",
         json={

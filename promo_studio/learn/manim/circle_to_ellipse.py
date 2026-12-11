@@ -63,36 +63,40 @@ class CircleToEllipseScene(LearnMathScene):
         ta1 = Arrow(origin, ta1_end, buff=0, color=PALETTE["vec_a"], stroke_width=6.0, max_tip_length_to_length_ratio=0.13)
         ta2 = Arrow(origin, ta2_end, buff=0, color=PALETTE["j_hat"], stroke_width=6.0, max_tip_length_to_length_ratio=0.15)
 
-        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "M"), color=PALETTE["ink"], target_h=min(1.05, band.header_h * 0.54), max_w=band.width * 0.52)
-        mat_tex.move_to(np.array([band.left_x + mat_tex.width * 0.5 + 0.12, band.header_y + 0.25, 0.0]))
+        mat_tex = self.make_tex(format_matrix_latex(params["matrix"], "M"), color=PALETTE["ink"], target_h=1.22, max_w=band.width * 0.50)
+        mat_tex.move_to(np.array([band.left_x + mat_tex.width * 0.5 + 0.22, band.header_y + 0.20, 0.0]))
+        self.clamp_in_band(mat_tex, band)
         mat_bg = self.add_badge(mat_tex, pad=0.12)
 
-        self.play_timed(Create(plane, lag_ratio=0.04), FadeIn(mat_bg), FadeIn(mat_tex), run_time=0.85)
+        self.add(plane, mat_bg, mat_tex)
         init_anims = [Create(circ)]
         if show_svd:
             init_anims += [Create(a1), Create(a2)]
-        self.play_timed(*init_anims, run_time=0.85)
+        self.play_timed(*init_anims, run_time=0.80)
 
-        self.wait_for_beat("transform_start", default_at=2.0)
+        self.wait_for_beat("transform_start", default_at=1.4)
         tr = [ApplyMatrix(mat, plane, about_point=origin), ApplyMatrix(mat, circ, about_point=origin)]
         if show_svd:
-            # Handle det(M) alignment via sign of dot product
             sign1 = 1.0 if float(np.dot(mat @ v1, s1 * u1)) >= 0 else -1.0
             sign2 = 1.0 if float(np.dot(mat @ v2, s2 * u2)) >= 0 else -1.0
-            ta1_signed = Arrow(origin, plane.c2p(float(sign1 * s1 * u1[0]), float(sign1 * s1 * u1[1])), buff=0, color=PALETTE["vec_a"], stroke_width=6.0, max_tip_length_to_length_ratio=0.13)
-            ta2_signed = Arrow(origin, plane.c2p(float(sign2 * s2 * u2[0]), float(sign2 * s2 * u2[1])), buff=0, color=PALETTE["j_hat"], stroke_width=6.0, max_tip_length_to_length_ratio=0.15)
+            ta1_signed = Arrow(origin, plane.c2p(float(sign1 * s1 * u1[0]), float(sign1 * s1 * u1[1])), buff=0, color=PALETTE["vec_a"], stroke_width=7.5, max_tip_length_to_length_ratio=0.14)
+            ta2_signed = Arrow(origin, plane.c2p(float(sign2 * s2 * u2[0]), float(sign2 * s2 * u2[1])), buff=0, color=PALETTE["j_hat"], stroke_width=7.5, max_tip_length_to_length_ratio=0.16)
             tr += [a1.animate.become(ta1_signed), a2.animate.become(ta2_signed)]
-        self.play_timed(*tr, run_time=1.9)
+        self.play_timed(*tr, run_time=1.8)
 
         if show_svd:
-            self.wait_for_beat("show_axes", default_at=4.2)
-            s1_tex = self.make_tex(rf"\sigma_1 = {fmt_num(s1)}", color=PALETTE["vec_a"], target_h=0.52, max_w=band.width * 0.40)
-            s2_tex = self.make_tex(rf"\sigma_2 = {fmt_num(s2)}", color=PALETTE["j_hat"], target_h=0.52, max_w=band.width * 0.40)
-            s1_tex.move_to(np.array([band.right_x - s1_tex.width * 0.5 - 0.12, band.header_y + 0.35, 0.0]))
-            s2_tex.next_to(s1_tex, DOWN, buff=0.18).align_to(s1_tex, RIGHT)
+            self.wait_for_beat("show_axes", default_at=3.5)
+            s1_tex = self.make_tex(rf"\sigma_1 = {fmt_num(s1)}", color=PALETTE["vec_a"], target_h=0.66, max_w=band.width * 0.42)
+            s2_tex = self.make_tex(rf"\sigma_2 = {fmt_num(s2)}", color=PALETTE["j_hat"], target_h=0.66, max_w=band.width * 0.42)
+            s1_tex.move_to(np.array([band.right_x - s1_tex.width * 0.5 - 0.22, band.header_y + 0.42, 0.0]))
+            self.clamp_in_band(s1_tex, band)
+            s1_bg = self.add_badge(s1_tex, pad=0.10)
+            s2_tex.next_to(s1_bg, DOWN, buff=0.16).align_to(s1_tex, RIGHT)
+            self.clamp_in_band(s2_tex, band)
+            s2_bg = self.add_badge(s2_tex, pad=0.10)
             self.play_timed(
-                FadeIn(self.add_badge(s1_tex, pad=0.08)), FadeIn(s1_tex),
-                FadeIn(self.add_badge(s2_tex, pad=0.08)), FadeIn(s2_tex),
+                FadeIn(s1_bg), FadeIn(s1_tex),
+                FadeIn(s2_bg), FadeIn(s2_tex),
                 run_time=0.65,
             )
 

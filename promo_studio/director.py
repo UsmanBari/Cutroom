@@ -31,7 +31,7 @@ def _scene_on_screen_texts(scene) -> list[str]:
     d = scene.model_dump() if hasattr(scene, "model_dump") else dict(scene)
     out: list[str] = []
     for k in ("lines", "items", "title", "label", "headline", "callout", "sub", "tagline", "kicker",
-              "steps", "text", "highlight", "labels", "chapter"):
+              "steps", "text", "highlight", "labels", "chapter", "hook_text", "overlay_label"):
         v = d.get(k)
         if isinstance(v, str) and v:
             out.append(v)
@@ -94,6 +94,11 @@ def _norm_text(text: str) -> str:
 
 
 def _check_learn_scene(idx: int, s, problems: list[str]) -> None:
+    if getattr(s, "overlay_latex", ""):
+        try:
+            learn_registry.validate_katex(s.overlay_latex)
+        except ValueError as exc:
+            problems.append(f"Scene {idx} overlay_latex error: {exc}")
     if s.type == "sim3d":
         try:
             manifest = learn_registry.get_template(s.template)
@@ -283,7 +288,8 @@ def check(sb: Storyboard, brand: Brand, source: str, duration: float, style: str
     if types[0] not in allowed_openers:
         problems.append(f"First scene must be one of: {', '.join(allowed_openers)}.")
     for a, b in zip(types, types[1:]):
-        if a == b and a not in ("screen", "ui", "kinetic"):
+        # Visual-first Learn shorts chain split/sim3d/math2d on purpose (no text cards between them).
+        if a == b and a not in ("screen", "ui", "kinetic", "split", "sim3d", "math2d"):
             problems.append(f"Two '{a}' scenes in a row; vary the rhythm.")
     if inten.id == "calm" and sb.chapter_hud:
         problems.append("Calm intensity must keep chapter_hud false.")

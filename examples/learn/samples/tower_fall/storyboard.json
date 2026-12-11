@@ -1,57 +1,31 @@
 {
-  "title": "Why does a leaning tower fall?",
+  "title": "Why does a tower fall?",
   "format": "portrait",
   "style": "clear",
   "intensity": "cinematic",
   "fps": 30,
   "voice": "",
   "speed": 1.05,
-  "captions": true,
+  "captions": "learn",
   "music": "auto",
   "chapter_hud": true,
   "rail": [
-    "BALANCE",
     "OVERHANG",
     "COLLAPSE",
-    "RULE"
+    "TAKEAWAY"
   ],
   "scenes": [
     {
-      "narration": "How far can stacked blocks overhang before the entire tower topples?",
-      "min_duration": 4.0,
-      "transition": "whip",
-      "chapter": "balance",
-      "caption_latex": {},
-      "type": "hook",
-      "lines": [
-        "HOW FAR",
-        "CAN IT LEAN?"
-      ],
-      "emphasis": [
-        "LEAN?"
-      ]
-    },
-    {
-      "narration": "Gravity pulls every single block, but their collective weight behaves as if concentrated at one balance point.",
-      "min_duration": 4.5,
-      "transition": "whip",
-      "chapter": "balance point",
+      "narration": "Stacked blocks overhang step by step until their combined centre of mass crosses the base edge and gravity pulls the tower down.",
+      "min_duration": 8.0,
+      "transition": "cut",
+      "chapter": "gravity wins",
       "caption_latex": {
-        "balance point": "\\bar{x}"
+        "com": "\\bar{x}"
       },
-      "type": "kinetic",
-      "text": "Center of mass",
-      "effect": "reveal",
-      "sub": "the invisible pivot"
-    },
-    {
-      "narration": "Watch six blocks slide outward by point three meters. As their center of mass crosses point five meters, the tower falls.",
-      "min_duration": 8.5,
-      "transition": "whip",
-      "chapter": "sliding outward",
-      "caption_latex": {
-        "center of mass": "\\bar{x}"
-      },
+      "hook_text": "When does a leaning tower fall?",
+      "overlay_latex": "",
+      "overlay_label": "",
       "type": "split",
       "card": {
         "narration": "",
@@ -59,15 +33,18 @@
         "transition": "whip",
         "chapter": "",
         "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
         "type": "eqcard",
-        "title": "// tipping condition",
-        "latex": "\\bar{x} = \\frac{1}{N} \\sum_{i=0}^{N-1} x_i",
+        "title": "// centre of mass",
+        "latex": "x_{\\text{com}} \\le x_{\\text{base}}",
         "sliders": [
           {
-            "label_latex": "d",
+            "label_latex": "d_{\\max}",
             "signal": "d",
-            "min": 0.0,
-            "max": 0.3,
+            "min": 0.05,
+            "max": 0.5,
             "fmt": ".2f"
           }
         ],
@@ -76,24 +53,25 @@
             "label_latex": "\\bar{x}",
             "signal": "com_x",
             "fmt": ".2f",
-            "warn_when": "com_x > base_edge"
+            "warn_when": "com_x > 0.5"
+          },
+          {
+            "label_latex": "edge",
+            "signal": "base_edge",
+            "fmt": ".2f",
+            "warn_when": ""
           }
         ],
         "status": [
           {
-            "when": "fallen > 0.5",
-            "text": "past base edge -> collapse",
-            "tone": "bad"
-          },
-          {
-            "when": "com_x > base_edge",
-            "text": "center of mass outside base",
-            "tone": "bad"
-          },
-          {
-            "when": "com_x <= base_edge",
-            "text": "center of mass inside base",
+            "when": "com_x <= 0.5",
+            "text": "centre of mass is over the base",
             "tone": "ok"
+          },
+          {
+            "when": "com_x > 0.5",
+            "text": "centre of mass passes the edge",
+            "tone": "bad"
           }
         ],
         "static_signals": {}
@@ -104,15 +82,17 @@
         "transition": "whip",
         "chapter": "",
         "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
         "type": "sim3d",
         "template": "tower_com",
         "params": {
           "n_blocks": 6,
           "d_max": 0.3,
-          "slide_start": 0.8,
-          "slide_end": 3.8,
-          "release_at": 4.0,
-          "seed": 7
+          "slide_start": 0.2,
+          "slide_end": 2.2,
+          "release_at": 2.6
         },
         "camera": "pull_back_on_event:release",
         "duration_hint": 0.0,
@@ -122,26 +102,42 @@
       }
     },
     {
-      "narration": "At point seven five meters, the center of mass hangs beyond the edge, creating an inescapable tipping torque.",
-      "min_duration": 4.5,
-      "transition": "whip",
-      "chapter": "the collapse",
-      "caption_latex": {},
-      "type": "kinetic",
-      "text": "Gravity wins.",
-      "effect": "split",
-      "sub": "com_x = 0.75m > 0.50m"
+      "narration": "Once support vanishes beneath the combined weight, an unbalanced torque makes the stack collapse.",
+      "min_duration": 8.0,
+      "transition": "fade",
+      "chapter": "unbalanced torque",
+      "caption_latex": {
+        "fallen": "\\text{fallen}"
+      },
+      "hook_text": "",
+      "overlay_latex": "\\tau = \\sum m_i g (x_i - x_{\\text{base}})",
+      "overlay_label": "gravitational torque",
+      "type": "sim3d",
+      "template": "tower_com",
+      "params": {
+        "n_blocks": 6,
+        "d_max": 0.35,
+        "slide_start": 0.2,
+        "slide_end": 2.0,
+        "release_at": 2.5
+      },
+      "camera": "orbit_slow",
+      "duration_hint": 0.0,
+      "sync": {}
     },
     {
-      "narration": "A leaning tower never falls until its center of mass leaves its base.",
-      "min_duration": 4.0,
-      "transition": "whip",
+      "narration": "Equilibrium holds until mass shifts past support.",
+      "min_duration": 3.2,
+      "transition": "fade",
       "chapter": "takeaway",
       "caption_latex": {},
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
       "type": "statement",
-      "text": "A tower stands only while [x-bar] sits above the base.",
-      "highlight": "x-bar",
-      "sub": "Keep the center of mass within support bounds",
+      "text": "A tower stands while [$\\bar{x}$] stays over the base.",
+      "highlight": "$\\bar{x}$",
+      "sub": "When the centre of mass steps outside, gravity takes over.",
       "brackets": true
     }
   ]

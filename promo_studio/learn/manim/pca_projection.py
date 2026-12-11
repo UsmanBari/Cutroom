@@ -93,31 +93,32 @@ class PcaProjectionScene(LearnMathScene):
         title_tex = self.make_tex(
             r"\text{PC}_1 = \arg\max_{\|w\|=1} \mathrm{Var}(X w)",
             color=PALETTE["ink"],
-            target_h=min(0.75, band.header_h * 0.40),
+            target_h=0.78,
             max_w=band.width * 0.92,
         )
-        title_tex.move_to(np.array([band.center_x, band.header_y + 0.42, 0.0]))
-        t_bg = self.add_badge(title_tex, pad=0.12)
+        title_tex.move_to(np.array([band.center_x, band.top_y - 0.56, 0.0]))
+        self.clamp_in_band(title_tex, band)
+        t_bg = self.add_badge(title_tex, pad=0.14)
 
         dots = VGroup(*[
-            Dot(plane.c2p(float(x), float(y)), radius=0.068, color=PALETTE["j_hat"])
+            Dot(plane.c2p(float(x), float(y)), radius=0.082, color=PALETTE["j_hat"])
             for x, y in X
         ])
 
-        span = 3.65
+        span = 3.72
         pc1_line = Line(
             plane.c2p(float(-pc1[0] * span), float(-pc1[1] * span)),
             plane.c2p(float(pc1[0] * span), float(pc1[1] * span)),
             color=PALETTE["i_hat"],
-            stroke_width=4.5,
+            stroke_width=5.5,
         )
         pc2_line = DashedLine(
             plane.c2p(float(-pc2[0] * 2.4), float(-pc2[1] * 2.4)),
             plane.c2p(float(pc2[0] * 2.4), float(pc2[1] * 2.4)),
             color=PALETTE["muted"],
-            stroke_width=2.0,
-            stroke_opacity=0.55,
-            dash_length=0.12,
+            stroke_width=2.4,
+            stroke_opacity=0.60,
+            dash_length=0.14,
         )
 
         drop_lines = VGroup(*[
@@ -125,40 +126,42 @@ class PcaProjectionScene(LearnMathScene):
                 plane.c2p(float(X[k, 0]), float(X[k, 1])),
                 plane.c2p(float(proj_pts[k, 0]), float(proj_pts[k, 1])),
                 color=PALETTE["muted"],
-                stroke_width=1.6,
-                stroke_opacity=0.65,
-                dash_length=0.08,
+                stroke_width=1.8,
+                stroke_opacity=0.70,
+                dash_length=0.09,
             )
             for k in range(len(X))
         ])
 
-        self.play_timed(Create(plane, lag_ratio=0.03), FadeIn(t_bg), FadeIn(title_tex), run_time=0.85)
-        self.wait_for_beat("show_points", default_at=0.95)
-        self.play_timed(LaggedStart(*[FadeIn(d, scale=0.6) for d in dots], lag_ratio=0.03), run_time=0.9)
+        # Frame 0 is NEVER blank
+        self.add(plane, t_bg, title_tex)
+        self.wait_for_beat("show_points", default_at=0.25)
+        self.play_timed(LaggedStart(*[FadeIn(d, scale=0.6) for d in dots], lag_ratio=0.03), run_time=0.85)
 
-        self.wait_for_beat("show_axis", default_at=2.1)
+        self.wait_for_beat("show_axis", default_at=1.6)
         ax_anims = [Create(pc1_line)]
         if show_pc2:
             ax_anims.append(Create(pc2_line))
-        self.play_timed(*ax_anims, run_time=0.85)
+        self.play_timed(*ax_anims, run_time=0.80)
 
-        self.wait_for_beat("project", default_at=3.2)
-        self.play_timed(LaggedStart(*[Create(dl) for dl in drop_lines], lag_ratio=0.02), run_time=0.6)
+        self.wait_for_beat("project", default_at=2.7)
+        self.play_timed(LaggedStart(*[Create(dl) for dl in drop_lines], lag_ratio=0.02), run_time=0.55)
         proj_anims = [
             dots[k].animate.move_to(plane.c2p(float(proj_pts[k, 0]), float(proj_pts[k, 1]))).set_color(PALETTE["i_hat"])
             for k in range(len(X))
         ]
-        self.play_timed(*proj_anims, FadeOut(drop_lines, run_time=0.9), run_time=1.2)
+        self.play_timed(*proj_anims, FadeOut(drop_lines, run_time=0.85), run_time=1.15)
 
-        self.wait_for_beat("show_variance", default_at=5.1)
+        self.wait_for_beat("show_variance", default_at=4.6)
         var_tex = self.make_tex(
             rf"\text{{Variance kept: }} {pct:.1f}\%",
             color=PALETTE["accent"],
-            target_h=min(0.68, band.header_h * 0.36),
-            max_w=band.width * 0.72,
+            target_h=0.70,
+            max_w=band.width * 0.78,
         )
-        var_tex.next_to(title_tex, DOWN, buff=0.22)
-        v_bg = self.add_badge(var_tex, pad=0.10)
+        var_tex.next_to(t_bg, DOWN, buff=0.18)
+        self.clamp_in_band(var_tex, band)
+        v_bg = self.add_badge(var_tex, pad=0.12)
         self.play_timed(FadeIn(v_bg), FadeIn(var_tex), run_time=0.65)
 
         self.wait_for_beat("end", default_at=self._total_dur)

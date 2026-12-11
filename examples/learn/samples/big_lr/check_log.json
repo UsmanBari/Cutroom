@@ -5,58 +5,48 @@
  "problems": [],
  "katex_checks": [
   {
+   "where": "scene 1 caption_latex[eta]",
+   "latex": "\\eta",
+   "ok": true
+  },
+  {
+   "where": "scene 1 eqcard.latex",
+   "latex": "x \\leftarrow x - \\eta \\nabla f(x)",
+   "ok": true
+  },
+  {
+   "where": "scene 1 slider[0]",
+   "latex": "\\eta",
+   "ok": true
+  },
+  {
+   "where": "scene 1 readout[0]",
+   "latex": "\\text{loss}",
+   "ok": true
+  },
+  {
    "where": "scene 2 caption_latex[eta]",
    "latex": "\\eta",
    "ok": true
   },
   {
-   "where": "scene 2 caption_latex[zero point nine eight]",
-   "latex": "0.98",
-   "ok": true
-  },
-  {
-   "where": "scene 2 eqcard.latex",
-   "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
-   "ok": true
-  },
-  {
-   "where": "scene 2 slider[0]",
+   "where": "scene 3 text inline math",
    "latex": "\\eta",
    "ok": true
   },
   {
-   "where": "scene 2 readout[0]",
-   "latex": "\\text{loss}",
-   "ok": true
-  },
-  {
-   "where": "scene 2 readout[1]",
-   "latex": "\\text{step}",
-   "ok": true
-  },
-  {
-   "where": "scene 3 caption_latex[eta]",
-   "latex": "\\eta",
-   "ok": true
-  },
-  {
-   "where": "scene 3 caption_latex[zero point two eight]",
-   "latex": "0.28",
-   "ok": true
-  },
-  {
-   "where": "scene 4 caption_latex[eta]",
+   "where": "scene 3 highlight inline math",
    "latex": "\\eta",
    "ok": true
   }
  ],
  "sympy_checks": [
   {
-   "step": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+   "step": "x \\leftarrow x - \\eta \\nabla f(x)",
    "checked": false,
    "ok": null,
-   "note": "unchecked (symbolic/matrix notation)",
-   "where": "scene 2 eqcard.latex"
+   "note": "unchecked (symbolic notation)",
+   "where": "scene 1 eqcard.latex"
   }
  ],
  "precompute_traces": [
@@ -69,15 +59,15 @@
    "signals": {
     "step": {
      "min": 0,
-     "max": 7,
+     "max": 8,
      "start": 0,
-     "end": 7
+     "end": 8
     },
     "loss": {
-     "min": 2.355177638041665,
-     "max": 26.496000153436484,
-     "start": 3.0855000000000006,
-     "end": 26.496000153436484
+     "min": 5.9135,
+     "max": 26.496020381893743,
+     "start": 5.9135,
+     "end": 26.49600001953539
     },
     "eta": {
      "min": 0.98,
@@ -86,16 +76,16 @@
      "end": 0.98
     },
     "x": {
-     "min": 0.0006621102295530457,
-     "max": 2.2,
-     "start": 2.2,
-     "end": 0.0006621102295530457
+     "min": 0.000236252833794284,
+     "max": 2.5,
+     "start": 2.5,
+     "end": 0.000236252833794284
     },
     "y": {
      "min": -4.8,
-     "max": 4.277380686692821,
-     "start": 1.1,
-     "end": -4.8
+     "max": 4.8,
+     "start": 1.8,
+     "end": 4.8
     },
     "overshot": {
      "min": 0,
@@ -106,57 +96,64 @@
    },
    "final_sample": {
     "t": 8.5,
-    "step": 7,
-    "loss": 26.496000153436484,
+    "step": 8,
+    "loss": 26.49600001953539,
     "eta": 0.98,
-    "x": 0.0006621102295530457,
-    "y": -4.8,
+    "x": 0.000236252833794284,
+    "y": 4.8,
     "overshot": 1
    },
-   "scene": 2
+   "scene": 1
   },
   {
-   "scene": 3,
+   "scene": 2,
    "template": "gradient_descent_2d",
    "kind": "math2d",
    "summary": {
-    "steps": 7,
+    "steps": 8,
     "start": [
-     2.4,
-     1.7
+     2.5,
+     1.8
     ],
     "end": [
-     0.5212,
-     0.0012
+     0.4365,
+     0.0005
     ],
-    "f_end": 0.095079
+    "f_end": 0.066688
    }
   }
  ],
- "number_trace": [],
- "level": "intermediate",
- "duration": 38.0,
+ "number_trace": [
+  {
+   "where": "scene_1.narration",
+   "raw": "0.98",
+   "canon": "0.98",
+   "text": "When the learning rate eta is 0.98, gradient descent overshoots the valley minimum and the loss explodes.",
+   "status": "traced",
+   "source": "param:loss_surface_ball.eta"
+  },
+  {
+   "where": "scene_2.narration",
+   "raw": "0.28",
+   "canon": "0.28",
+   "text": "Lower eta to 0.28, and each step smoothly settles down into the minimum.",
+   "status": "traced",
+   "source": "param:math2d.gradient_descent_2d.lr"
+  }
+ ],
+ "text_only_runtime_pct": 20.9,
+ "level": "beginner",
+ "duration": 30.0,
  "format": "portrait",
  "provider": "gemini",
- "model": "gemini-flash-latest",
+ "model": "gemini-flash-lite-latest",
  "rounds_used": 2,
  "round_history": [
   {
    "round": 1,
    "ok": false,
    "problems": [
-    "scene 2 caption_latex[update] KaTeX compile failed: KaTeX error in '-\\eta \\nabla f': node: bad option: -\\eta \\nabla f",
-    "Number \"01\" in scene 1 (hook) \"01 // the trap\" is not in the source content.",
-    "Number \"01\" in scene 2 (split) \"01 // overshoot\" is not in the source content.",
-    "Number \"02\" in scene 3 (split) \"02 // converge\" is not in the source content.",
-    "Number \"03\" in scene 4 (kinetic) \"03 // curvature\" is not in the source content.",
-    "Number \"04\" in scene 5 (statement) \"04 // takeaway\" is not in the source content.",
-    "Two 'split' scenes in a row; vary the rhythm.",
-    "Untraced number '01' in scene_1.on_screen (\"01 // the trap\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
-    "Untraced number '01' in scene_2.on_screen (\"01 // overshoot\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
-    "Untraced number '02' in scene_3.on_screen (\"02 // converge\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
-    "Untraced number '03' in scene_4.on_screen (\"03 // curvature\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy.",
-    "Untraced number '04' in scene_5.on_screen (\"04 // takeaway\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy."
+    "Two 'split' scenes in a row; vary the rhythm."
    ]
   },
   {
@@ -165,41 +162,17 @@
    "problems": []
   }
  ],
- "critic_verdicts": [],
- "band_audit": {
-  "ok": true,
-  "violations": [],
-  "samples": [
-   {
-    "t": 3.23,
-    "active": [
-     "s0"
-    ]
-   },
-   {
-    "t": 9.69,
-    "active": [
-     "s1"
-    ]
-   },
-   {
-    "t": 16.15,
-    "active": [
-     "s2"
-    ]
-   },
-   {
-    "t": 22.61,
-    "active": [
-     "s3"
-    ]
-   },
-   {
-    "t": 29.07,
-    "active": [
-     "s4"
-    ]
+ "critic_verdicts": [
+  {
+   "round": 2,
+   "ok": true,
+   "problems": [],
+   "verdict": {
+    "misconception_risk": "ok",
+    "missing_definition": "ok",
+    "unanswered_hook": "ok",
+    "unclear_takeaway": "ok"
    }
-  ]
- }
+  }
+ ]
 }

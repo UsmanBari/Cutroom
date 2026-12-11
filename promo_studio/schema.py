@@ -24,6 +24,9 @@ class _Scene(BaseModel):
     transition: Transition = Field("whip", description="How this scene enters.")
     chapter: str = Field("", description="Optional short chapter HUD label, e.g. 'the polite failure'.")
     caption_latex: dict[str, str] = Field(default_factory=dict, description="Optional map from spoken caption token to inline KaTeX formula.")
+    hook_text: str = Field("", description="Optional short opening question or headline overlaid on top of a running visual scene.")
+    overlay_latex: str = Field("", description="Optional KaTeX definition or formula badge overlaid on top of a sim3d or math2d visual.")
+    overlay_label: str = Field("", description="Optional short plain-English micro-label above overlay_latex.")
 
     @field_validator("narration")
     @classmethod
@@ -350,7 +353,9 @@ class Storyboard(BaseModel):
 
     @model_validator(mode="after")
     def _shape(self):
-        if self.scenes[-1].type not in ("cta", "statement"):
+        has_learn = any(s.type in ("sim3d", "split", "math2d", "eqcard") for s in self.scenes)
+        allowed_end = ("cta", "statement", "split", "sim3d", "math2d") if has_learn else ("cta", "statement")
+        if self.scenes[-1].type not in allowed_end:
             raise ValueError("the last scene must be a 'cta' or 'statement'")
         return self
 

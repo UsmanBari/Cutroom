@@ -1,7 +1,7 @@
 {
   "id": "eigenvectors",
   "title": "Eigenvectors & Eigenvalues",
-  "description": "Transforms a 2D plane and highlights eigenvectors that stay on their span lines, scaled by numpy-computed real eigenvalues. Refuses complex eigenvalues.",
+  "description": "Transforms a 2D plane, highlights invariant eigenvectors scaled by numpy eigenvalues, and optionally morphs Av = lambda v -> det(A - lambda I) = 0 directly above the warped grid.",
   "params": {
     "matrix": {
       "type": "matrix2x2",
@@ -12,7 +12,12 @@
       "type": "bool",
       "default": true,
       "description": "Show warping NumberPlane alongside basis and eigenvector arrows"
+    },
+    "show_derivation": {
+      "type": "bool",
+      "default": false,
+      "description": "Animate Av = lambda v -> (A - lambda I)v = 0 -> det(A - lambda I) = 0 on top of the warped grid while eigenvectors stay visible"
     }
   },
-  "beats": ["transform_start", "show_eigen", "show_values", "end"]
+  "beats": ["transform_start", "show_eigen", "show_values", "show_derivation", "end"]
 }

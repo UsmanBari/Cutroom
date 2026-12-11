@@ -1,0 +1,28 @@
+{
+  "name": "Graduate-ML Dark",
+  "url": "cutroom.studio",
+  "theme": "dark",
+  "colors": {
+    "bg": "#0B1220",
+    "bg2": "#101B2E",
+    "ink": "#F4F7FA",
+    "muted": "#93A7C0",
+    "primary": "#3BC9DB",
+    "accent": "#F2C94C",
+    "accent2": "#51CF66",
+    "card": "#101B2E",
+    "danger": "#FF6B6B"
+  },
+  "font_display": "space-grotesk",
+  "font_body": "schibsted-grotesk",
+  "font_mono": "ibm-plex-mono",
+  "logo": "",
+  "wordmark": "cutroom",
+  "mark": "",
+  "voice": "blend_spark",
+  "pronounce": {},
+  "tone": "Clear, visual-first STEM and machine learning intuition with zero filler.",
+  "audience": "Students, engineers and curious learners.",
+  "facts": [],
+  "screens": {}
+}

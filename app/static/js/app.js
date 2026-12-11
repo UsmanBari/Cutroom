@@ -433,45 +433,51 @@ document.querySelectorAll(".seg-btn[data-level]").forEach((btn) => {
 if (els.loadLessonExample) {
   els.loadLessonExample.addEventListener("click", async () => {
     setMode("lesson");
-    els.lessonTopic.value = "Why does a tower fall?";
+    els.lessonTopic.value = "When does a leaning tower fall?";
     els.lessonNotes.value = "Overhanging stacked blocks tilt when the centre of mass x-bar crosses the base edge at 0.5.";
     const tpl = state.learnTemplates.find((t) => t.id === "tower_com");
     if (tpl) {
       const snippet = tpl.example_storyboard || (tpl.examples && tpl.examples[0]?.scene);
       state.storyboard = {
-        title: "Why does a tower fall?",
+        title: "When does a leaning tower fall?",
         format: "portrait",
         style: "clear",
         intensity: "cinematic",
         fps: 30,
         captions: true,
         chapter_hud: true,
-        rail: ["QUESTION", "STACK", "EDGE", "FALL"],
+        rail: ["LEAN", "SAFE", "FALL"],
         scenes: [
           {
-            type: "hook",
-            chapter: "question",
-            lines: ["Will this", "tower fall?"],
-            emphasis: ["fall?"],
-            narration: "How far can six blocks overhang before gravity pulls the stack down?",
+            ...(snippet || { type: "sim3d", template: "tower_com", params: { n_blocks: 6, d_max: 0.30 } }),
+            chapter: "tipping edge",
+            hook_text: "When does a leaning tower fall?",
+            narration: "Slide 6 blocks outward by 0.30 until average balance point x-bar crosses 0.5 and it falls.",
+            min_duration: 8.2,
           },
           {
-            ...(snippet || { type: "sim3d", template: "tower_com", params: { n_blocks: 6, d_max: 0.30 } }),
-            chapter: "experiment",
-            narration: "Slide 6 blocks outward by 0.30 until average x-bar crosses 0.5 and it falls.",
-            min_duration: 8.0,
+            type: "sim3d",
+            template: "tower_com",
+            chapter: "safe overhang",
+            overlay_label: "// supported stack",
+            overlay_latex: "\\bar{x} = 0.35 \\le 0.50",
+            params: { n_blocks: 6, d_max: 0.14, slide_start: 0.25, slide_end: 3.4, release_at: 3.8 },
+            camera: "orbit_slow",
+            narration: "Keep the overhang step at 0.14 so x-bar stops at 0.35 inside the 0.5 base edge, and the tower stands firm.",
+            min_duration: 7.0,
           },
           {
             type: "statement",
             chapter: "takeaway",
-            text: "Balance holds inside the base edge",
-            highlight: "base edge",
-            sub: "Once centre of mass crosses 0.5, the tower tips.",
-            narration: "A tower stays standing only while its centre of mass sits above the support base.",
+            text: "A tower stands while [$\\bar{x}$] stays above the base",
+            highlight: "$\\bar{x}$",
+            sub: "Once $\\bar{x} > 0.5$, gravity tips the stack.",
+            narration: "A tower stays standing only while x-bar sits above its support base.",
+            min_duration: 3.2,
           },
         ],
       };
-      state.selectedScene = 1;
+      state.selectedScene = 0;
       state.lessonPlannedDuration = 0;
       state.stripMode = "idle";
       await verifyCurrentLesson();
@@ -878,6 +884,7 @@ function buildLessonLookSeg() {
   els.lessonLookSeg.replaceChildren();
   const order = [
     { id: "prism", label: "Prism Daylight" },
+    { id: "gradml", label: "Graduate-ML Dark" },
     { id: "aurora", label: "Aurora Pop" },
     { id: "sunset", label: "Solar Studio" },
     { id: "jugnu", label: "Clean Blue" },

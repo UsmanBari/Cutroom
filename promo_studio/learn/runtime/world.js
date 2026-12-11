@@ -13,17 +13,17 @@ function detectLightTheme(opts = {}) {
 // and Luminous Cosmic Indigo (theme-dark) while consuming the exact same RNG sequence.
 export function setupLowPolyWorld(scene, rnd, opts = {}) {
   const isLight = detectLightTheme(opts);
-  const bg = opts.bg || (isLight ? "#EAF3FF" : "#151E34");
-  const gridColor = opts.gridColor || (isLight ? "#2563EB" : "#38BDF8");
+  const bg = opts.bg || (isLight ? "#EAF3FF" : "#0B1220");
+  const gridColor = opts.gridColor || (isLight ? "#2563EB" : "#3BC9DB");
   scene.background = new THREE.Color(bg);
   scene.fog = new THREE.Fog(bg, opts.fogNear ?? (isLight ? 18 : 15), opts.fogFar ?? (isLight ? 52 : 44));
 
   const hemi = new THREE.HemisphereLight(
-    isLight ? "#FFFFFF" : "#B8DCFF",
-    isLight ? "#C7E9D4" : "#1A2942",
+    isLight ? "#FFFFFF" : "#A8D0FF",
+    isLight ? "#C7E9D4" : "#0E1D2B",
     isLight ? 1.35 : 1.15,
   );
-  const sun = new THREE.DirectionalLight(isLight ? "#FFF4D4" : "#FFE7C2", isLight ? 2.55 : 2.4);
+  const sun = new THREE.DirectionalLight(isLight ? "#FFF4D4" : "#FFE7C2", isLight ? 2.55 : 2.35);
   sun.position.set(-6, 12, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
