@@ -114,7 +114,7 @@ for (let i = 0; i <= steps; i++) {
 if (template.id === "tower_com") {
   eventsFired.add("slide_start");
   if ((signalRanges.fallen?.max ?? 0) > 0.5) eventsFired.add("release");
-  if ((signalRanges.com_x?.max ?? 0) <= (signalRanges.base_edge?.max ?? 0.5)) eventsFired.add("balanced");
+  if ((signalRanges.worst_overhang?.max ?? signalRanges.com_x?.max ?? 0) <= (signalRanges.base_edge?.max ?? 0.5) && (signalRanges.fallen?.max ?? 0) < 0.5) eventsFired.add("balanced");
 } else if (template.id === "loss_surface_ball") {
   eventsFired.add("start");
   if ((signalRanges.overshot?.max ?? 0) > 0.5) eventsFired.add("overshoot");
@@ -139,6 +139,7 @@ console.log(JSON.stringify({
   events_fired: Array.from(eventsFired),
   signals: signalRanges,
   final_sample: samples[samples.length - 1],
+  checkpoints: [0, 6, 12, 18, 25].map((idx) => samples[Math.min(samples.length - 1, idx)]),
   traj: Array.isArray(state.traj)
     ? state.traj.map((pt) => ({
         step: pt.step,

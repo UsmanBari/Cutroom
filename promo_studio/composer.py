@@ -282,10 +282,14 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
         hook_offset = _HOOK_OFFSETS.get(sim_sc.template, 1.0) if use_hook_offset else 0.0
         if hook_offset > 0 and synced_params is not None:
             if sim_sc.template == "tower_com":
-                synced_params.setdefault("slide_start", 0.1)
-                synced_params["slide_start"] = min(float(synced_params["slide_start"]), 0.25)
+                sl_start = min(float(synced_params.get("slide_start", 0.2)), 0.25)
+                sl_end = max(sl_start + 0.8, min(float(synced_params.get("slide_end", 2.0)), 2.0))
+                synced_params["slide_start"] = sl_start
+                synced_params["slide_end"] = sl_end
+                # Start Frame 0 at u=0.78 (~0.27 overhang when d_max=0.30) with "past the edge, about to tip" active
+                hook_offset = round(sl_start + 0.78 * (sl_end - sl_start), 3)
                 if "release" not in (sim_sc.sync or {}):
-                    synced_params["release_at"] = min(8.8, float(synced_params.get("release_at", 4.0)) + hook_offset)
+                    synced_params["release_at"] = min(8.8, max(sl_end + 0.35, float(synced_params.get("release_at", 4.0)) + hook_offset))
             elif sim_sc.template == "loss_surface_ball":
                 synced_params["start_at"] = min(float(synced_params.get("start_at", 0.2)), 0.25)
             elif sim_sc.template == "bridge_load":
@@ -306,10 +310,12 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                         rel_max = float(p_specs.get("release_at", {}).get("max", 8.8))
                         end_max = float(p_specs.get("slide_end", {}).get("max", 8.0))
                         sl_start = float(synced_params.get("slide_start", defaults.get("slide_start", 0.8)))
+                        sl_base_end = float(synced_params.get("slide_end", defaults.get("slide_end", 3.8)))
                         target_rel = min(rel_max, max(sl_start + 0.5 + hook_offset, round(word_t + hook_offset, 4)))
+                        if hook_offset > 0:
+                            target_rel = min(rel_max, max(sl_base_end + 0.25, target_rel))
                         synced_params["release_at"] = target_rel
-                        cur_slide_end = float(synced_params.get("slide_end", defaults.get("slide_end", 3.8)))
-                        synced_params["slide_end"] = round(min(end_max, cur_slide_end, max(sl_start + 0.4, target_rel - 0.12)), 4)
+                        synced_params["slide_end"] = round(min(end_max, sl_base_end, max(sl_start + 0.4, target_rel - 0.12)), 4)
                         dur = max(dur, (target_rel - hook_offset) + 2.5)
                         sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": round(target_rel - hook_offset, 4)}
                         log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel - hook_offset:.3f}s")
@@ -1066,9 +1072,9 @@ def _collect_learn_sfx_events(items: list[dict]) -> list[dict]:
                 sl_s = float(p.get("slide_start", 0.8))
                 sl_e = float(p.get("slide_end", 3.8))
                 rel_t = float(p.get("release_at", 4.0))
-                com_x = d_max * (n_b - 1) / 2.0
-                if com_x > 0.50:
-                    u_cross = min(1.0, max(0.0, (0.50 / max(1e-6, com_x)) ** 0.5))
+                worst_oh = d_max * n_b / 2.0
+                if worst_oh > 0.50:
+                    u_cross = min(1.0, max(0.0, (0.50 / max(1e-6, worst_oh)) ** 0.5))
                     t_warn = t0 + max(0.05, sl_s + u_cross * max(0.1, sl_e - sl_s) - hook_off)
                     if t_warn < t0 + dur:
                         events.append({"t": round(t_warn, 3), "kind": "warning"})

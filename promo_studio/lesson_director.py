@@ -324,6 +324,13 @@ def verify_lesson_storyboard(
                 _collect_numbers_recursive([sl.min, sl.max], f"eqcard:{idx}.slider_{sl.signal}", provenance)
             for k, rd in enumerate(card.readouts):
                 _chk_katex(f"scene {idx} readout[{k}]", rd.label_latex)
+                if rd.signal == "loss":
+                    clean_lbl = re.sub(r"\\(?:mathrm|text|mathit)\{([^}]*)\}", r"\1", (rd.label_latex or "")).strip()
+                    if clean_lbl == "L":
+                        problems.append(
+                            f"Symbol clash in scene {idx}: readout[{k}] for signal='loss' uses label_latex='{rd.label_latex}', "
+                            "which clashes with Lipschitz curvature L in 2/L. Use '\\\\text{loss}' or 'f' instead."
+                        )
                 if rd.warn_when:
                     for n in director._NUM.findall(rd.warn_when):
                         provenance.setdefault(director._canon_num(n), f"eqcard:{idx}.warn_when")
@@ -403,15 +410,53 @@ def verify_lesson_storyboard(
                                     f"(regime='{regime}', losses={step_losses}). Add/use an `overshot <= 0.5` status like 'oscillates cleanly' or raise eta > {bound_2L:.2f}."
                                 )
                     elif sim_sc.template == "tower_com":
-                        claims_fall = any(w in blob for w in ("falls", "fall", "collapse", "topple", "tips over")) and not any(
-                            neg in blob for neg in ("doesn't fall", "does not fall", "stays standing", "won't fall")
+                        non_q_sents = [s for s in re.split(r"(?<=[.!?])\s+", blob) if not s.strip().endswith("?")]
+                        non_q_blob = " ".join(non_q_sents)
+                        claims_fall = any(w in non_q_blob for w in ("falls", "fall", "collapse", "collapses", "topple", "topples", "tips over", "crashes")) and not any(
+                            neg in non_q_blob for neg in ("doesn't fall", "does not fall", "stays standing", "won't fall", "holds steady", "before it falls")
                         )
-                        fallen_max = (sigs.get("fallen") or {}).get("max", 0)
+                        claims_stable = any(
+                            w in non_q_blob
+                            for w in (
+                                "stays standing", "doesn't fall", "does not fall", "won't fall",
+                                "holds steady", "holding steady", "remains upright", "stays safe",
+                                "completely safe", "stays balanced", "keeps standing",
+                            )
+                        ) or (
+                            bool(re.search(r"\bstable\b", non_q_blob))
+                            and not any(w in non_q_blob for w in ("unstable", "not stable", "falls", "collapse", "collapses", "topple", "tips over", "past the edge"))
+                        )
+                        fallen_max = float((sigs.get("fallen") or {}).get("max", 0) or 0)
+                        wo_max = float((sigs.get("worst_overhang") or {}).get("max", 0) or 0)
+                        wl_val = int((sigs.get("worst_level") or {}).get("end", 1) or 1)
+                        cx_max = float((sigs.get("com_x") or {}).get("max", 0) or 0)
                         if claims_fall and fallen_max < 0.5:
                             problems.append(
                                 f"Scene {idx} claims the tower falls, but with n_blocks={cleaned.get('n_blocks')}, "
-                                f"d_max={cleaned.get('d_max')}, Node precompute showed com_x <= base_edge and `fallen` never triggers."
+                                f"d_max={cleaned.get('d_max')}, Node precompute showed worst_overhang={wo_max:.3f} <= base_edge and `fallen` never triggers."
                             )
+                        if fallen_max >= 0.5 and claims_stable:
+                            problems.append(
+                                f"Scene {idx} states the tower stays stable/standing, but Node Rapier physics shows it FALLS "
+                                f"(n_blocks={cleaned.get('n_blocks')}, d_max={cleaned.get('d_max')}, worst_overhang={wo_max:.3f} at level {wl_val}, com_x={cx_max:.3f}, fallen=1)."
+                            )
+                        if card is not None and run_precompute and check_retention:
+                            has_wo_signal = any(rd.signal == "worst_overhang" for rd in card.readouts) or any(
+                                "worst_overhang" in r.when for r in card.status
+                            )
+                            has_fallen_rule = any("fallen" in r.when and ">" in r.when for r in card.status)
+                            has_edge_warn = any("worst_overhang" in r.when and ">" in r.when for r in card.status)
+                            has_stable_ok = any("worst_overhang" in r.when and "<=" in r.when for r in card.status)
+                            if not (has_wo_signal and has_fallen_rule and has_edge_warn and has_stable_ok):
+                                problems.append(
+                                    f"Scene {idx} tower_com eqcard must monitor `worst_overhang` and use the 3 physics status rules: "
+                                    "`fallen > 0.5` ('falling', bad), `worst_overhang > base_edge` ('past the edge, about to tip', warn), "
+                                    "and `worst_overhang <= base_edge` ('stable', ok)."
+                                )
+                            if any("holding steady" in (r.text or "").lower() for r in card.status):
+                                problems.append(
+                                    f"Scene {idx} status uses 'holding steady'; use 3 states based on `worst_overhang` and `fallen` instead."
+                                )
                     elif sim_sc.template == "bridge_load":
                         claims_break = any(w in blob for w in ("snap", "snaps", "break", "breaks", "collapse", "collapses"))
                         broken_max = (sigs.get("broken") or {}).get("max", 0)
@@ -514,6 +559,18 @@ def verify_lesson_storyboard(
             f"Lesson uses multiple different loss surface functions ({desc}). "
             "Use ONE identical `expr` across every `loss_surface_ball` and `gradient_descent_2d` scene and compare `eta` values on that single surface."
         )
+
+    # 2b-ii. Tower balance lesson must teach the complete sub-stack rule, not incomplete `x-bar <= 0.50` alone
+    if check_retention and "tower_com" in prev_sims:
+        for idx_tw, sc_tw in enumerate(sb.scenes, 1):
+            if sc_tw.type == "statement":
+                st_blob = " ".join(str(x) for x in (getattr(sc_tw, "text", ""), getattr(sc_tw, "sub", ""), getattr(sc_tw, "narration", ""))).lower()
+                mentions_half = ("0.5" in st_blob) or ("bar{x}" in st_blob) or ("x-bar" in st_blob)
+                mentions_sub = any(k in st_blob for k in ("sub-stack", "substack", "sub stack", "upper", "every", "level", "supporting", "worst"))
+                if mentions_half and not mentions_sub:
+                    problems.append(
+                        f"Takeaway scene {idx_tw} claims only `x-bar <= 0.50` without stating that EVERY sub-stack above its supporting block must stay <= 0.50."
+                    )
 
     # 2c. Prompt #12 retention, hook <= 12w, reveal 60-80%, speech cadence, visual pacing checks
     first_nar = (sb.scenes[0].narration or "").strip() if sb.scenes else ""

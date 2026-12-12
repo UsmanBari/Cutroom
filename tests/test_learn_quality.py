@@ -417,3 +417,111 @@ def test_prompt12_voice_default_and_punchy_captions_builder(tmp_path):
     assert built.metrics["max_visual_gap_s"] <= 3.5
 
 
+def test_prompt13_tower_substack_truth_badges_hook_and_loss_symbol(tmp_path):
+    import json
+    from promo_studio import lesson_director
+
+    brand = Brand.load(ROOT / "brands/gradml")
+
+    # 1. N=7, d=0.15: com_x=0.45 <= 0.50, yet worst_overhang=0.525 > 0.50 at level 1 -> falls!
+    pre = lesson_director.run_node_precompute("tower_com", {"n_blocks": 7, "d_max": 0.15, "release_at": 3.5}, duration=7.0, fps=30)
+    assert abs(pre["signals"]["com_x"]["max"] - 0.45) < 1e-3
+    assert abs(pre["signals"]["worst_overhang"]["max"] - 0.525) < 1e-3
+    assert pre["signals"]["worst_level"]["end"] == 1
+    assert pre["signals"]["fallen"]["max"] == 1
+    assert len(pre.get("checkpoints") or []) == 5
+
+    # 2. Physics-contradiction guard: precompute falls while storyboard says "stays completely safe/stable" -> fail
+    bad_sb = Storyboard.model_validate({
+        "title": "Contradiction",
+        "captions": "learn",
+        "scenes": [
+            {
+                "type": "split",
+                "hook_text": "Does this tower stay safe?",
+                "narration": "With seven blocks and 0.15 overhang, this tower stays completely safe inside the base.",
+                "card": {
+                    "type": "eqcard",
+                    "latex": r"\max_k \bar{x}_k \le 0.50",
+                    "sliders": [{"label_latex": "d", "signal": "d", "min": 0.0, "max": 0.5, "fmt": ".2f"}],
+                    "readouts": [
+                        {"label_latex": r"\text{worst}", "signal": "worst_overhang", "fmt": ".2f", "warn_when": "worst_overhang > base_edge"},
+                        {"label_latex": r"\bar{x}", "signal": "com_x", "fmt": ".2f"},
+                    ],
+                    "status": [
+                        {"when": "fallen > 0.5", "text": "falling", "tone": "bad"},
+                        {"when": "worst_overhang > base_edge", "text": "past the edge, about to tip", "tone": "warn"},
+                        {"when": "worst_overhang <= base_edge", "text": "stable", "tone": "ok"},
+                    ],
+                },
+                "sim": {"type": "sim3d", "template": "tower_com", "params": {"n_blocks": 7, "d_max": 0.15, "release_at": 3.5}},
+            },
+            {
+                "type": "split",
+                "narration": "Test loss clash.",
+                "card": {
+                    "type": "eqcard",
+                    "latex": r"x_{t+1} = x_t - \eta \nabla f(x_t)",
+                    "readouts": [{"label_latex": "L", "signal": "loss", "fmt": ".2f"}],
+                    "status": [{"when": "overshot <= 0.5", "text": "converges", "tone": "ok"}],
+                },
+                "sim": {"type": "sim3d", "template": "loss_surface_ball", "params": {"eta": 0.25}},
+            },
+            {
+                "type": "statement",
+                "text": "Keep [$\\bar{x} \\le 0.50$] always",
+                "highlight": "$\\bar{x} \\le 0.50$",
+                "narration": "Keep x-bar under 0.50 always.",
+            },
+        ],
+    })
+    probs, _ = lesson_director.verify_lesson_storyboard(
+        bad_sb, "Tower fall", "", brand, 40.0, run_precompute=True, check_retention=True
+    )
+    assert any("stays stable/standing" in p and "FALLS" in p for p in probs), probs
+    assert any("Symbol clash" in p and "signal='loss'" in p for p in probs), probs
+    assert any("EVERY sub-stack" in p for p in probs), probs
+
+    # 3. Hook Frame 0 starts mid-lean (d in 0.25..0.30, past the edge) via composer hook_offset
+    hook_sb = Storyboard.model_validate({
+        "title": "Why does a tower fall?",
+        "captions": "learn",
+        "scenes": [
+            {
+                "type": "split",
+                "hook_text": "Why isn't this falling yet?",
+                "narration": "Six blocks lean far over the edge before gravity triggers a collapse.",
+                "emphasis": ["collapse"],
+                "card": {
+                    "type": "eqcard",
+                    "latex": r"\max_k \bar{x}_k \le 0.50",
+                    "sliders": [{"label_latex": "d", "signal": "d", "min": 0.0, "max": 0.5, "fmt": ".2f"}],
+                    "readouts": [{"label_latex": r"\text{worst}", "signal": "worst_overhang", "fmt": ".2f"}],
+                    "status": [
+                        {"when": "fallen > 0.5", "text": "falling", "tone": "bad"},
+                        {"when": "worst_overhang > base_edge", "text": "past the edge, about to tip", "tone": "warn"},
+                        {"when": "worst_overhang <= base_edge", "text": "stable", "tone": "ok"},
+                    ],
+                },
+                "sim": {
+                    "type": "sim3d", "template": "tower_com",
+                    "params": {"n_blocks": 6, "d_max": 0.30, "slide_start": 0.2, "slide_end": 2.0, "release_at": 4.0},
+                    "sync": {"release": "collapse"},
+                },
+            },
+            {
+                "type": "sim3d", "template": "tower_com", "params": {"n_blocks": 6, "d_max": 0.14},
+                "camera": "orbit_slow", "narration": "A smaller 0.14 step stays safe.",
+            },
+            {"type": "statement", "text": "Every sub-stack must stay $\\le 0.50$", "narration": "Every sub-stack overhang stays inside half a block."},
+        ],
+    })
+    built_tw = composer.build(hook_sb, brand, tmp_path / "tw_hook", no_voice=True)
+    tl_tw = json.loads((tmp_path / "tw_hook" / "timeline.json").read_text(encoding="utf-8"))
+    html_tw = (built_tw.project / "index.html").read_text(encoding="utf-8")
+    # slide_start=0.2, slide_end=2.0 -> hook_offset = 1.604 -> u=0.78 -> d ~ 0.271 (inside 0.25..0.30)
+    assert '"hook_offset": 1.604' in html_tw
+    assert '"slide_end": 2.0' in html_tw
+    assert tl_tw["scenes"][0]["sync"]["release"]["event_t"] > 1.0
+
+

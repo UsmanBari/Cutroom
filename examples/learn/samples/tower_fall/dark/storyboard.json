@@ -3,36 +3,36 @@
   "format": "portrait",
   "style": "clear",
   "intensity": "cinematic",
-  "fps": 30,
+  "fps": 60,
   "voice": "af_heart",
   "speed": 1.17,
   "captions": "learn",
   "music": "auto",
   "chapter_hud": true,
   "rail": [
-    "OVERHANG",
-    "COM",
-    "EDGE",
+    "COLLAPSE",
+    "STABLE",
+    "TRAP",
     "RULE"
   ],
-  "hook_type": "wrong_intuition",
+  "hook_type": "question",
   "loop_ending": true,
   "sfx": "subtle",
   "caption_style": "punchy",
   "scenes": [
     {
-      "narration": "You'd swear this block should've crashed down already. With six stacked blocks sliding out, physics triggers a sudden collapse right when x-bar crosses the base edge.",
+      "narration": "Average balance isn't enough. What's the hidden rule? Watch block six overreach and collapse instantly under gravity.",
       "min_duration": 0.0,
       "transition": "whip",
-      "chapter": "the overhang",
+      "chapter": "the crash",
       "caption_latex": {
-        "x-bar": "\\bar{x}"
+        "x": "\\bar{x}"
       },
-      "hook_text": "Why doesn't this overhang fall?",
+      "hook_text": "Why did this tower crash?",
       "overlay_latex": "",
       "overlay_label": "",
       "emphasis": [
-        "crashed",
+        "enough",
         "collapse"
       ],
       "is_reveal": false,
@@ -49,8 +49,8 @@
         "emphasis": [],
         "is_reveal": false,
         "type": "eqcard",
-        "title": "// stack overhanging",
-        "latex": "\\bar{x} = \\sum x_i / n",
+        "title": "// tower com collapse",
+        "latex": "\\bar{x} = \\frac{1}{n}\\sum x_i",
         "sliders": [
           {
             "label_latex": "d_{\\max}",
@@ -62,21 +62,26 @@
         ],
         "readouts": [
           {
-            "label_latex": "\\bar{x}",
-            "signal": "com_x",
-            "fmt": ".2f",
-            "warn_when": "fallen > 0.5"
+            "label_latex": "\\text{worst}",
+            "signal": "worst_overhang",
+            "fmt": ".3f",
+            "warn_when": "worst_overhang > base_edge"
           }
         ],
         "status": [
           {
             "when": "fallen > 0.5",
-            "text": "center of mass past base edge",
+            "text": "falling",
             "tone": "bad"
           },
           {
-            "when": "fallen <= 0.5",
-            "text": "holding steady",
+            "when": "worst_overhang > base_edge",
+            "text": "past the edge, about to tip",
+            "tone": "warn"
+          },
+          {
+            "when": "worst_overhang <= base_edge",
+            "text": "stable",
             "tone": "ok"
           }
         ],
@@ -98,8 +103,9 @@
         "params": {
           "n_blocks": 6,
           "d_max": 0.3,
-          "slide_start": 0.2,
-          "slide_end": 2.2,
+          "seed": 7,
+          "slide_start": 0.5,
+          "slide_end": 2.0,
           "release_at": 2.5
         },
         "camera": "pull_back_on_event:release",
@@ -110,19 +116,19 @@
       }
     },
     {
-      "narration": "Now contrast that with a gentler step. Because d-max is smaller, the centre of mass stays well inside the base edge, keeping the stack completely safe.",
+      "narration": "Now shrink the step size to fourteen percent. Every sub stack stays safely inside zero point five, holding firm.",
       "min_duration": 0.0,
       "transition": "whip",
-      "chapter": "safe overhang",
+      "chapter": "genuinely stable",
       "caption_latex": {
-        "d_{max}": "d_{\\max}"
+        "d": "d_{\\max}"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
       "emphasis": [
-        "gentler",
-        "safe"
+        "fourteen",
+        "firm"
       ],
       "is_reveal": false,
       "type": "split",
@@ -138,8 +144,8 @@
         "emphasis": [],
         "is_reveal": false,
         "type": "eqcard",
-        "title": "// stable overhang",
-        "latex": "\\bar{x} \\le 0.50",
+        "title": "// stable stack configuration",
+        "latex": "\\text{worst} = 0.42 \\le 0.50",
         "sliders": [
           {
             "label_latex": "d_{\\max}",
@@ -151,16 +157,26 @@
         ],
         "readouts": [
           {
-            "label_latex": "\\bar{x}",
-            "signal": "com_x",
-            "fmt": ".2f",
+            "label_latex": "\\text{worst}",
+            "signal": "worst_overhang",
+            "fmt": ".3f",
             "warn_when": ""
           }
         ],
         "status": [
           {
-            "when": "fallen <= 0.5",
-            "text": "center of mass within base",
+            "when": "fallen > 0.5",
+            "text": "falling",
+            "tone": "bad"
+          },
+          {
+            "when": "worst_overhang > base_edge",
+            "text": "past the edge, about to tip",
+            "tone": "warn"
+          },
+          {
+            "when": "worst_overhang <= base_edge",
+            "text": "stable",
             "tone": "ok"
           }
         ],
@@ -182,29 +198,30 @@
         "params": {
           "n_blocks": 6,
           "d_max": 0.14,
-          "slide_start": 0.2,
-          "slide_end": 2.2,
-          "release_at": 5.0
+          "seed": 42,
+          "slide_start": 0.5,
+          "slide_end": 2.0,
+          "release_at": 6.0
         },
-        "camera": "orbit_slow",
+        "camera": "edge_closeup",
         "duration_hint": 0.0,
         "sync": {}
       }
     },
     {
-      "narration": "Zooming in on the tipping point, watch how each extra millimeter shifts the balance closer to the cliff edge until gravity finally wins.",
+      "narration": "Look closely at block one. The whole tower center reads zero point four five, looking totally safe. Yet the upper six blocks overhang at zero point five two five, tipping the entire stack over.",
       "min_duration": 0.0,
       "transition": "whip",
-      "chapter": "edge closeup",
+      "chapter": "the danger trap",
       "caption_latex": {
-        "x-bar": "\\bar{x}"
+        "x": "\\bar{x}"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
       "emphasis": [
-        "tipping",
-        "gravity"
+        "close",
+        "tipping"
       ],
       "is_reveal": false,
       "type": "split",
@@ -220,8 +237,8 @@
         "emphasis": [],
         "is_reveal": false,
         "type": "eqcard",
-        "title": "// edge threshold",
-        "latex": "\\bar{x} \\rightarrow 0.50",
+        "title": "// sub-stack overhang failure",
+        "latex": "\\text{worst} = 0.525 > 0.50",
         "sliders": [
           {
             "label_latex": "d_{\\max}",
@@ -233,99 +250,27 @@
         ],
         "readouts": [
           {
-            "label_latex": "\\bar{x}",
-            "signal": "com_x",
-            "fmt": ".2f",
-            "warn_when": "fallen > 0.5"
+            "label_latex": "\\text{worst}",
+            "signal": "worst_overhang",
+            "fmt": ".3f",
+            "warn_when": "worst_overhang > base_edge"
           }
         ],
         "status": [
           {
             "when": "fallen > 0.5",
-            "text": "tipping threshold breached",
-            "tone": "warn"
-          }
-        ],
-        "static_signals": {}
-      },
-      "sim": {
-        "narration": "",
-        "min_duration": 0.0,
-        "transition": "whip",
-        "chapter": "",
-        "caption_latex": {},
-        "hook_text": "",
-        "overlay_latex": "",
-        "overlay_label": "",
-        "emphasis": [],
-        "is_reveal": false,
-        "type": "sim3d",
-        "template": "tower_com",
-        "params": {
-          "n_blocks": 8,
-          "d_max": 0.18,
-          "slide_start": 0.2,
-          "slide_end": 2.2,
-          "release_at": 3.0
-        },
-        "camera": "edge_closeup",
-        "duration_hint": 0.0,
-        "sync": {}
-      }
-    },
-    {
-      "narration": "Here's the golden rule. As long as x-bar stays under 0.50, torque keeps the tower balanced. The instant it crosses that boundary, it tips.",
-      "min_duration": 0.0,
-      "transition": "whip",
-      "chapter": "the rule",
-      "caption_latex": {
-        "x-bar": "\\bar{x}"
-      },
-      "hook_text": "",
-      "overlay_latex": "",
-      "overlay_label": "",
-      "emphasis": [
-        "golden",
-        "crosses"
-      ],
-      "is_reveal": true,
-      "type": "split",
-      "card": {
-        "narration": "",
-        "min_duration": 0.0,
-        "transition": "whip",
-        "chapter": "",
-        "caption_latex": {},
-        "hook_text": "",
-        "overlay_latex": "",
-        "overlay_label": "",
-        "emphasis": [],
-        "is_reveal": false,
-        "type": "eqcard",
-        "title": "// balance condition",
-        "latex": "\\bar{x} \\le 0.50",
-        "sliders": [
-          {
-            "label_latex": "d_{\\max}",
-            "signal": "d",
-            "min": 0.0,
-            "max": 0.5,
-            "fmt": ".2f"
-          }
-        ],
-        "readouts": [
-          {
-            "label_latex": "\\bar{x}",
-            "signal": "com_x",
-            "fmt": ".2f",
-            "warn_when": "fallen > 0.5"
-          }
-        ],
-        "status": [
-          {
-            "when": "fallen > 0.5",
-            "text": "tipping threshold breached",
+            "text": "falling",
             "tone": "bad"
+          },
+          {
+            "when": "worst_overhang > base_edge",
+            "text": "past the edge, about to tip",
+            "tone": "warn"
+          },
+          {
+            "when": "worst_overhang <= base_edge",
+            "text": "stable",
+            "tone": "ok"
           }
         ],
         "static_signals": {}
@@ -346,17 +291,113 @@
         "params": {
           "n_blocks": 7,
           "d_max": 0.15,
-          "slide_start": 0.2,
-          "slide_end": 2.2,
-          "release_at": 4.0
+          "seed": 13,
+          "slide_start": 0.5,
+          "slide_end": 2.0,
+          "release_at": 2.5
         },
-        "camera": "edge_closeup",
+        "camera": "orbit_slow",
+        "duration_hint": 0.0,
+        "sync": {
+          "release": "tipping"
+        }
+      }
+    },
+    {
+      "narration": "Here is the governing physical rule. Every upper sub-stack must keep its center of mass strictly within zero point five of the block below it.",
+      "min_duration": 0.0,
+      "transition": "whip",
+      "chapter": "the sub-stack rule",
+      "caption_latex": {
+        "d": "d"
+      },
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "emphasis": [
+        "governing",
+        "strictly"
+      ],
+      "is_reveal": true,
+      "type": "split",
+      "card": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
+        "type": "eqcard",
+        "title": "// universal overhang limit",
+        "latex": "\\text{worst} = \\frac{d(k+1)}{2} \\le 0.50",
+        "sliders": [
+          {
+            "label_latex": "d_{\\max}",
+            "signal": "d",
+            "min": 0.0,
+            "max": 0.5,
+            "fmt": ".2f"
+          }
+        ],
+        "readouts": [
+          {
+            "label_latex": "\\text{worst}",
+            "signal": "worst_overhang",
+            "fmt": ".3f",
+            "warn_when": ""
+          }
+        ],
+        "status": [
+          {
+            "when": "fallen > 0.5",
+            "text": "falling",
+            "tone": "bad"
+          },
+          {
+            "when": "worst_overhang > base_edge",
+            "text": "past the edge, about to tip",
+            "tone": "warn"
+          },
+          {
+            "when": "worst_overhang <= base_edge",
+            "text": "stable",
+            "tone": "ok"
+          }
+        ],
+        "static_signals": {}
+      },
+      "sim": {
+        "narration": "",
+        "min_duration": 0.0,
+        "transition": "whip",
+        "chapter": "",
+        "caption_latex": {},
+        "hook_text": "",
+        "overlay_latex": "",
+        "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
+        "type": "sim3d",
+        "template": "tower_com",
+        "params": {
+          "n_blocks": 6,
+          "d_max": 0.12,
+          "seed": 55,
+          "slide_start": 0.5,
+          "slide_end": 2.0,
+          "release_at": 6.0
+        },
+        "camera": "orbit_slow",
         "duration_hint": 0.0,
         "sync": {}
       }
     },
     {
-      "narration": "Keep x-bar under 0.50, or your tower crashes down.",
+      "narration": "Keep every sub-stack under zero point five, or your tower crashes.",
       "min_duration": 0.0,
       "transition": "whip",
       "chapter": "takeaway",
@@ -369,9 +410,9 @@
       ],
       "is_reveal": false,
       "type": "statement",
-      "text": "Keep [$\\bar{x} \\le 0.50$] or your tower crashes",
-      "highlight": "$\\bar{x} \\le 0.50$",
-      "sub": "Center of mass sets the stability limit.",
+      "text": "Every sub-stack's overhang must stay [<= 0.50]",
+      "highlight": "<= 0.50",
+      "sub": "One unstable sub-stack brings down the whole tower.",
       "brackets": true
     }
   ]
