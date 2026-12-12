@@ -31,8 +31,8 @@ LEVEL_GUIDANCE = {
 }
 
 _FEW_SHOT_FILES = (
+    ROOT / "examples" / "learn" / "gold_big_lr.json",
     ROOT / "examples" / "learn" / "tower_com_demo.json",
-    ROOT / "examples" / "learn" / "loss_surface_ball_demo.json",
     ROOT / "examples" / "learn" / "eigenvector_math2d.json",
 )
 
@@ -113,26 +113,60 @@ _EST_MIN_DUR = {
 def estimate_lesson_scene_durations(sb: Storyboard) -> list[float]:
     """Estimate per-scene seconds matching composer timing rules."""
     prof = styles.combine(sb.style, sb.intensity)
-    eff_wps = 2.65 * prof.voice_speed
+    eff_speed = sb.speed if sb.speed != 1.05 else 1.17
+    eff_wps = 2.65 * eff_speed
+    reveal_idx = next((idx_r for idx_r, sc_r in enumerate(sb.scenes) if getattr(sc_r, "is_reveal", False)), None)
+    if reveal_idx is None and len(sb.scenes) >= 4:
+        reveal_idx = len(sb.scenes) - 2
     durs: list[float] = []
     for i, sc in enumerate(sb.scenes):
         words = len((sc.narration or "").split())
         vo_dur = words / eff_wps if words else 0.0
-        lead = (0.12 if i == 0 else 0.28) * prof.duration_mult
-        gap = 0.42 * prof.duration_mult
-        base_min = _EST_MIN_DUR.get(sc.type, 3.2) * prof.duration_mult
+        lead = 0.08 if i == 0 else (0.50 if (reveal_idx is not None and i == reveal_idx) else 0.12)
+        gap = 0.30 if (i == len(sb.scenes) - 1 and getattr(sb, "loop_ending", True)) else 0.11
+        base_min = _EST_MIN_DUR.get(sc.type, 3.2)
         if i == 0 and sc.type in ("hook", "kinetic") and (0 < sc.min_duration <= 2.0 or (sc.min_duration == 0 and vo_dur <= 1.3)):
             base_min = min(base_min, 1.5)
+        if i == len(sb.scenes) - 1 and sc.type == "statement":
+            base_min = min(base_min, 2.8)
         dur_hint = getattr(sc, "duration_hint", 0.0) or (getattr(sc.sim, "duration_hint", 0.0) if sc.type == "split" else 0.0)
         durs.append(max(base_min, float(sc.min_duration or 0.0), float(dur_hint or 0.0), lead + vo_dur + gap))
     return durs
 
 
-def _scene_text_blob(sc) -> str:
+def _status_rule_active(when: str, sigs: dict[str, Any] | None) -> bool:
+    if not sigs:
+        return True
+    w = (when or "").strip().lower()
+    for key in ("overshot", "fallen", "broken"):
+        if key in w and key in sigs:
+            mx = float((sigs[key] or {}).get("max", 0) or 0)
+            if "> 0.5" in w or "== 1" in w:
+                return mx >= 0.5
+            if "<= 0.5" in w or "< 0.5" in w or "== 0" in w:
+                return mx < 0.5
+    return True
+
+
+def _scene_text_blob(sc, sigs: dict[str, Any] | None = None) -> str:
     parts = [getattr(sc, "narration", "") or ""]
-    parts.extend(director._scene_on_screen_texts(sc))
-    if getattr(sc, "type", "") == "split":
-        parts.extend(director._scene_on_screen_texts(sc.card))
+    d = sc.model_dump() if hasattr(sc, "model_dump") else dict(sc)
+    card = d.get("card") if d.get("type") == "split" else (d if d.get("type") == "eqcard" else None)
+    for k in ("lines", "items", "title", "label", "headline", "callout", "sub", "tagline", "kicker",
+              "steps", "text", "highlight", "labels", "chapter", "hook_text", "overlay_label"):
+        v = d.get(k)
+        if isinstance(v, str) and v:
+            parts.append(v)
+        elif isinstance(v, list):
+            for x in v:
+                parts.append(x.get("title", "") + " " + x.get("text", "") if isinstance(x, dict) else str(x))
+    if isinstance(card, dict):
+        for k in ("title", "sub"):
+            if card.get(k):
+                parts.append(str(card[k]))
+        for rule in card.get("status", []) or []:
+            if rule.get("text") and _status_rule_active(rule.get("when", ""), sigs):
+                parts.append(str(rule["text"]))
     return " ".join(str(x) for x in parts if x).lower()
 
 
@@ -182,6 +216,7 @@ def verify_lesson_storyboard(
     allow_custom: bool = False,
     run_precompute: bool = True,
     check_duration: bool = False,
+    check_retention: bool = False,
 ) -> tuple[list[str], dict[str, Any]]:
     """Run deterministic KaTeX, SymPy, Node-precompute template truth, numeric trace, duration & anti-repeat checks."""
     problems: list[str] = []
@@ -323,7 +358,8 @@ def verify_lesson_storyboard(
 
                     events_fired = set(trace.get("events_fired", []))
                     sigs = trace.get("signals", {})
-                    blob = _scene_text_blob(sc)
+                    blob = _scene_text_blob(sc, sigs=sigs)
+                    sim_regime = ""
 
                     # Template-truth assertions
                     if sim_sc.template == "loss_surface_ball":
@@ -332,6 +368,7 @@ def verify_lesson_storyboard(
                         L_val, bound_2L = _curvature_bound(expr_s)
                         traj = trace.get("traj") or []
                         regime, step_losses = _classify_loss_traj(traj) if traj else ("converges", [])
+                        sim_regime = regime
                         if step_losses:
                             loss_tables.append({
                                 "scene": idx,
@@ -396,8 +433,9 @@ def verify_lesson_storyboard(
 
                 # Anti-duplicate template rule: if the same sim3d template is reused, it MUST show a new regime, outcome, or camera angle.
                 outcome_sig = tuple(
-                    1 if float((sigs.get(k) or {}).get("max", 0)) >= 0.5 else 0
-                    for k in ("fallen", "overshot", "broken")
+                    [1 if float((sigs.get(k) or {}).get("max", 0)) >= 0.5 else 0
+                     for k in ("fallen", "overshot", "broken")]
+                    + ([sim_regime] if sim_regime else [])
                 ) if run_precompute else ()
                 cam = sim_sc.camera or ""
                 cur_entry = {"scene": idx, "params": cleaned, "camera": cam, "outcome": outcome_sig}
@@ -477,6 +515,68 @@ def verify_lesson_storyboard(
             "Use ONE identical `expr` across every `loss_surface_ball` and `gradient_descent_2d` scene and compare `eta` values on that single surface."
         )
 
+    # 2c. Prompt #12 retention, hook <= 12w, reveal 60-80%, speech cadence, visual pacing checks
+    first_nar = (sb.scenes[0].narration or "").strip() if sb.scenes else ""
+    first_sent = re.split(r"(?<=[.!?])\s+", first_nar)[0] if first_nar else ""
+    hook_word_count = len(first_sent.split())
+    reveal_idx = next((idx_r for idx_r, sc_r in enumerate(sb.scenes) if getattr(sc_r, "is_reveal", False)), None)
+    if reveal_idx is None and len(sb.scenes) >= 4:
+        reveal_idx = len(sb.scenes) - 2
+    est_total_tmp = max(1e-6, sum(est_durs))
+    reveal_est_pct = round(sum(est_durs[:reveal_idx]) / est_total_tmp * 100.0, 1) if (reveal_idx is not None and reveal_idx > 0) else 0.0
+
+    # Estimated visual change gap check matching composer._collect_visual_events_and_max_gap
+    est_vis_events: list[float] = [0.0]
+    t_cur = 0.0
+    for d_i, sc_i in zip(est_durs, sb.scenes):
+        est_vis_events.append(round(t_cur, 2))
+        if sc_i.type == "statement":
+            est_vis_events.append(round(t_cur + 0.32, 2))
+            if getattr(sc_i, "sub", ""):
+                est_vis_events.append(round(t_cur + min(1.35, d_i * 0.42), 2))
+        elif sc_i.type in VISUAL_LEARN_TYPES:
+            stride = 1.8 if sc_i.type == "math2d" else 1.6
+            s_t = t_cur + 1.4
+            while s_t < t_cur + d_i - 0.3:
+                est_vis_events.append(round(s_t, 2))
+                s_t += stride
+        t_cur += d_i
+    est_vis_events.append(round(t_cur, 2))
+    est_vis_uniq = sorted(set(est_vis_events))
+    est_max_visual_gap = round(max((b - a for a, b in zip(est_vis_uniq, est_vis_uniq[1:])), default=0.0), 2)
+
+    if check_retention:
+        if hook_word_count > 12:
+            problems.append(
+                f"Opening hook sentence has {hook_word_count} words (must be <= 12 words): \"{first_sent}\". Shorten scene 1's opening sentence."
+            )
+        if reveal_idx is not None and len(sb.scenes) >= 4 and not (60.0 <= reveal_est_pct <= 80.0):
+            problems.append(
+                f"Main reveal scene ({reveal_idx + 1}) starts at {reveal_est_pct:.1f}% of estimated runtime — "
+                "must land at 60%-80% (put contrast examples BEFORE `is_reveal: true`, and only takeaway after). Mark the payoff scene `is_reveal: true`."
+            )
+        if est_max_visual_gap > 3.5:
+            problems.append(
+                f"Estimated stretch of {est_max_visual_gap:.1f}s without a visual event (> 3.5s limit). Shorten hold/narration (especially the closing takeaway statement <= 10 words) or add simulation steps/beats."
+            )
+        for idx_st, sc_st in enumerate(sb.scenes, 1):
+            if sc_st.type == "statement":
+                st_words = len((sc_st.narration or "").split())
+                if st_words > 11:
+                    problems.append(
+                        f"Closing takeaway scene {idx_st} has {st_words} words; keep closing statement narration to <= 11 words so it stays crisp."
+                    )
+        if getattr(sb, "hook_type", "question") == "prediction":
+            later_blob = " ".join((sc_x.narration or "") for sc_x in sb.scenes[1:]).lower()
+            if not any(tok in later_blob for tok in ("answer", "ends up", "falls", "settles", "overshoots", "stays", "converges", "diverges")):
+                problems.append("Storyboard uses `hook_type='prediction'`, so later scenes must explicitly reveal the predicted answer.")
+        banned = ("thereby", "consequently", "henceforth", "furthermore", "nonetheless", "respectively")
+        for idx_s, sc_s in enumerate(sb.scenes, 1):
+            low_nar = (sc_s.narration or "").lower()
+            hit_b = [bw for bw in banned if re.search(rf"\b{bw}\b", low_nar)]
+            if hit_b:
+                problems.append(f"Scene {idx_s} narration uses stiff textbook phrasing ({', '.join(hit_b)}). Rewrite conversationally with contractions.")
+
     # 3. Tight +/-15% duration check when planning to an explicit --duration target
     est_total_runtime = round(sum(est_durs), 2)
     if check_duration and target_duration >= 20.0:
@@ -484,10 +584,12 @@ def verify_lesson_storyboard(
         hi_dur = round(target_duration * 1.15, 1)
         if est_total_runtime < lo_dur:
             need_s = target_duration - est_total_runtime
-            need_w = max(12, round(need_s * 2.8))
+            cur_w = sum(len((s.narration or "").split()) for s in sb.scenes)
+            min_w, max_w = _lesson_word_budget(target_duration)
+            need_w = max(12, round(need_s * 3.0))
             problems.append(
                 f"Estimated video length is {est_total_runtime:.1f}s vs {target_duration:.0f}s target (must be {lo_dur:.1f}s-{hi_dur:.1f}s, +/-15%). "
-                f"Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~{need_w} more spoken words across visual scenes."
+                f"Currently {cur_w} words; add ~{need_w} more spoken words across visual scenes (target {min_w}-{max_w} words total) or add another visual beat."
             )
         elif est_total_runtime > hi_dur:
             problems.append(
@@ -545,6 +647,9 @@ def verify_lesson_storyboard(
         "sympy_checks": sympy_checks,
         "precompute_traces": precompute_traces,
         "loss_tables": loss_tables,
+        "hook_word_count": hook_word_count,
+        "reveal_est_pct": reveal_est_pct,
+        "max_visual_gap_est_s": est_max_visual_gap,
         "number_trace": number_trace,
         "text_only_runtime_pct": round(text_only_pct * 100.0, 1),
     }
@@ -555,10 +660,92 @@ def verify_lesson_storyboard(
 
 
 def _lesson_word_budget(duration: float) -> tuple[int, int]:
-    words_per_sec = 2.85
-    min_words = max(48, int(duration * words_per_sec * 0.86))
-    max_words = max(min_words + 18, int(duration * words_per_sec * 1.10))
+    min_words = max(52, int(duration * 2.75))
+    max_words = max(min_words + 18, int(duration * 3.25))
     return min_words, max_words
+
+
+def _plan_and_score_hooks(
+    topic: str,
+    notes: str,
+    level: str,
+    cfg: llm.LLMConfig,
+    log=print,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Generate 3 distinct hook options, score them with the critic (curiosity/clarity/honesty 1..5), and pick best."""
+    hook_sys = (
+        "You write viral, scientifically honest opening hooks for STEM Shorts.\n"
+        "Generate 3 DISTINCT hook options for the topic using different `hook_type` values from:\n"
+        "question, wrong_intuition, prediction, stakes, cold_open.\n"
+        "Rules: spoken `narration` MUST be <= 12 words, use natural contractions, and NEVER hype or invent false facts; "
+        "`hook_text` on screen MUST be <= 6 words.\n"
+        'Return ONLY JSON: {"hooks": [{"hook_type": "...", "hook_text": "...", "narration": "..."}]}'
+    )
+    hook_usr = f"TOPIC: {topic}\nLEVEL: {level}\nNOTES:\n{notes or '(none)'}\nReturn 3 hooks."
+    options: list[dict[str, Any]] = []
+    try:
+        raw = llm.complete(hook_sys, hook_usr, max_tokens=800, config=cfg)
+        parsed = llm.extract_json(raw)
+        cand = parsed.get("hooks") if isinstance(parsed, dict) else None
+        if isinstance(cand, list):
+            for h in cand[:3]:
+                if isinstance(h, dict) and h.get("narration"):
+                    nar = " ".join(str(h["narration"]).split())
+                    ht = str(h.get("hook_type", "question")).strip().lower()
+                    if ht not in ("question", "wrong_intuition", "prediction", "stakes", "cold_open"):
+                        ht = "question"
+                    options.append({
+                        "hook_type": ht,
+                        "hook_text": str(h.get("hook_text", ""))[:60],
+                        "narration": nar,
+                        "words": len(nar.split()),
+                    })
+    except Exception:
+        pass
+
+    if not options:
+        return [], None
+
+    score_sys = (
+        "Score each STEM Short hook on curiosity (1-5), clarity (1-5), honesty (1-5).\n"
+        "Honesty must be <= 2 if the hook poses an unanswered trick puzzle or exaggerated claim.\n"
+        'Return ONLY JSON: {"scores": [{"idx": 0, "curiosity": 4, "clarity": 5, "honesty": 5, "note": "..."}]}'
+    )
+    try:
+        sraw = llm.complete(
+            score_sys,
+            f"TOPIC: {topic}\nHOOKS:\n{json.dumps(options, indent=1)}",
+            max_tokens=700,
+            config=cfg,
+        )
+        sp = llm.extract_json(sraw)
+        for row in sp.get("scores", []):
+            idx = int(row.get("idx", -1))
+            if 0 <= idx < len(options):
+                cur = int(row.get("curiosity", 3))
+                cla = int(row.get("clarity", 3))
+                hon = int(row.get("honesty", 3))
+                options[idx]["scores"] = {
+                    "curiosity": cur,
+                    "clarity": cla,
+                    "honesty": hon,
+                    "total": cur + cla + hon,
+                }
+                options[idx]["note"] = str(row.get("note", ""))
+    except Exception:
+        pass
+
+    for o in options:
+        if "scores" not in o:
+            w_ok = 5 if o["words"] <= 12 else 2
+            o["scores"] = {"curiosity": 4, "clarity": w_ok, "honesty": 4, "total": 8 + w_ok}
+
+    valid = [o for o in options if o["words"] <= 12 and o["scores"]["honesty"] >= 3]
+    best = max(valid or options, key=lambda x: x["scores"]["total"])
+    for o in options:
+        o["selected"] = (o is best)
+    log(f"[lesson] 3 hook options scored; winner={best['hook_type']} ({best['scores']['total']}/15): {best['narration']!r}")
+    return options, best
 
 
 def _lesson_system(
@@ -618,11 +805,24 @@ def generate_lesson(
     min_words, max_words = _lesson_word_budget(duration)
     n_scenes_hint = "4 to 5" if duration >= 32 else "3 to 4"
     notes_block = notes.strip() or "(none provided; ground every claim in verified math and chosen template params)"
+
+    hook_options, best_hook = _plan_and_score_hooks(topic, notes, lvl, resolved_cfg, log=log) if critic else ([], None)
+    hook_directive = ""
+    if best_hook:
+        hook_directive = (
+            f"\nSELECTED HOOK (`hook_type`: {best_hook['hook_type']!r}):\n"
+            f"- Set storyboard `hook_type: {best_hook['hook_type']!r}`\n"
+            f"- Scene 1 `hook_text`: {best_hook['hook_text']!r}\n"
+            f"- Scene 1 opening sentence (<= 12 words): {best_hook['narration']!r}\n"
+        )
+
     user = (
         f"TOPIC: {topic.strip()}\n"
         f"LEVEL: {lvl}\n"
         f"TARGET DURATION: {int(duration)}s ({fmt}) — plan {n_scenes_hint} scenes totaling {min_words}-{max_words} spoken words.\n"
         "IMPORTANT: Never repeat the exact same failure outcome with the same camera; change parameters (e.g. safe vs unstable) AND set distinct `camera` values (e.g. `pull_back_on_event:release`, `orbit_slow`, `edge_closeup`).\n"
+        "Mark the payoff reveal scene (`60%-80%` of runtime) with `is_reveal: true` and provide spoken `emphasis` words per scene."
+        f"{hook_directive}\n"
         f"TEACHING NOTES:\n<<<\n{notes_block}\n>>>\n\n"
         "Plan the storyboard JSON."
     )
@@ -648,11 +848,16 @@ def generate_lesson(
         sb.intensity = inten.id
         if voice:
             sb.voice = voice
+        if best_hook and not sb.hook_type:
+            sb.hook_type = best_hook["hook_type"]
         if sb.captions is False:
             sb.captions = "learn"
 
+        # Strict Prompt 12 retention checks only when planning a >= 32s full short with critic enabled
+        use_ret = bool(critic and duration >= 30.0)
         problems, audit_log = verify_lesson_storyboard(
-            sb, topic, notes, brand, duration, allow_custom=allow_custom, run_precompute=True, check_duration=True,
+            sb, topic, notes, brand, duration, allow_custom=allow_custom, run_precompute=True,
+            check_duration=True, check_retention=use_ret,
         )
 
         if critic and not problems:
@@ -685,6 +890,8 @@ def generate_lesson(
                 "rounds_used": r,
                 "round_history": round_history,
                 "critic_verdicts": critic_verdicts,
+                "hook_type": getattr(sb, "hook_type", "question"),
+                "hook_options": hook_options,
             })
             return sb, audit_log
 

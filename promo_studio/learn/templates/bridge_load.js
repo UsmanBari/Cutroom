@@ -239,6 +239,7 @@ export default {
       lookZ: 0.0,
       baseAngle: -0.35,
       camElev: 1.15,
+      punchTimes: breakAt < 900 ? [breakAt] : [p.move_end],
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);

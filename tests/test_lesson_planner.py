@@ -218,3 +218,7 @@ def test_katex_dash_prefix_and_statement_bracket_dedup():
     assert out["st_pre"] == "Scale without "
     assert out["st_mid"] == "rotation"
     assert out["st_post"] == ""
+
+    st_math = StatementScene(text="Keep [$\\eta$] below [$\\frac{2}{L}$] always.", highlight="$\\eta$", narration="Summary.")
+    out_m = composer._statement_layout(st_math, 900.0, 1200.0, 1.0, spoken_symbols=True)
+    assert "[" not in out_m["st_pre"] + out_m["st_mid"] + out_m["st_post"]

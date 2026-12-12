@@ -1,6 +1,6 @@
 {
  "topic": "Why can a big learning rate break training?",
- "notes_chars": 261,
+ "notes_chars": 282,
  "ok": true,
  "problems": [],
  "katex_checks": [
@@ -11,7 +11,7 @@
   },
   {
    "where": "scene 1 eqcard.latex",
-   "latex": "x \\leftarrow x - \\eta \\nabla f(x)",
+   "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
    "ok": true
   },
   {
@@ -21,12 +21,12 @@
   },
   {
    "where": "scene 1 readout[0]",
-   "latex": "\\text{loss}",
+   "latex": "L",
    "ok": true
   },
   {
-   "where": "scene 2 caption_latex[f(x, y)]",
-   "latex": "f(x, y)",
+   "where": "scene 2 caption_latex[f(x,y)]",
+   "latex": "f(x,y) = 0.35x^2 + 1.15y^2",
    "ok": true
   },
   {
@@ -36,7 +36,7 @@
   },
   {
    "where": "scene 3 eqcard.latex",
-   "latex": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
+   "latex": "\\eta = 0.72 < 0.87",
    "ok": true
   },
   {
@@ -46,7 +46,7 @@
   },
   {
    "where": "scene 3 readout[0]",
-   "latex": "\\text{loss}",
+   "latex": "L",
    "ok": true
   },
   {
@@ -55,8 +55,13 @@
    "ok": true
   },
   {
+   "where": "scene 4 caption_latex[L]",
+   "latex": "L = 2.30",
+   "ok": true
+  },
+  {
    "where": "scene 4 eqcard.latex",
-   "latex": "\\eta = 0.22 \\implies \\text{converges}",
+   "latex": "\\eta < \\frac{2}{L} \\approx 0.87",
    "ok": true
   },
   {
@@ -66,40 +71,40 @@
   },
   {
    "where": "scene 4 readout[0]",
-   "latex": "\\text{loss}",
+   "latex": "L",
    "ok": true
   },
   {
    "where": "scene 5 text inline math",
-   "latex": "\\eta",
+   "latex": "\\eta < 2/L",
    "ok": true
   },
   {
    "where": "scene 5 highlight inline math",
-   "latex": "\\eta",
+   "latex": "\\eta < 2/L",
    "ok": true
   }
  ],
  "sympy_checks": [
   {
-   "step": "x \\leftarrow x - \\eta \\nabla f(x)",
+   "step": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
    "checked": false,
    "ok": null,
-   "note": "unchecked (symbolic notation)",
+   "note": "unchecked (symbolic/matrix notation)",
    "where": "scene 1 eqcard.latex"
   },
   {
-   "step": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
+   "step": "\\eta = 0.72 < 0.87",
    "checked": false,
    "ok": null,
    "note": "unchecked (symbolic/matrix notation)",
    "where": "scene 3 eqcard.latex"
   },
   {
-   "step": "\\eta = 0.22 \\implies \\text{converges}",
+   "step": "\\eta < \\frac{2}{L} \\approx 0.87",
    "checked": false,
    "ok": null,
-   "note": "unchecked (symbolic/matrix notation)",
+   "note": "unchecked (symbolic notation)",
    "where": "scene 4 eqcard.latex"
   }
  ],
@@ -536,103 +541,45 @@
    ]
   }
  ],
+ "hook_word_count": 10,
+ "reveal_est_pct": 63.0,
+ "max_visual_gap_est_s": 1.8,
  "number_trace": [
   {
-   "where": "scene_1.narration",
-   "raw": "0.98",
-   "canon": "0.98",
-   "text": "When the learning rate eta is 0.98, surpassing the stability bound of 0.87, the loss ball overshoots the valley and diverges.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_1.narration",
-   "raw": "0.87",
-   "canon": "0.87",
-   "text": "When the learning rate eta is 0.98, surpassing the stability bound of 0.87, the loss ball overshoots the valley and diverges.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_1.on_screen",
+   "where": "scene_5.on_screen",
    "raw": "2",
    "canon": "2",
-   "text": "eta > 2/L -> diverges",
+   "text": "Keep [$\\eta < 2/L$] to prevent training explosions.",
    "status": "traced",
    "source": "source:topic/notes"
   },
   {
-   "where": "scene_2.narration",
+   "where": "scene_5.on_screen",
    "raw": "2",
    "canon": "2",
-   "text": "Looking at the 2D loss contours of our function, gradient descent follows the steepest slope straight to the minimum.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_3.narration",
-   "raw": "0.72",
-   "canon": "0.72",
-   "text": "Lowering eta to 0.72 stays under the 0.87 limit, causing the ball to bounce back and forth across the ravine without escaping.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_3.narration",
-   "raw": "0.87",
-   "canon": "0.87",
-   "text": "Lowering eta to 0.72 stays under the 0.87 limit, causing the ball to bounce back and forth across the ravine without escaping.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_4.narration",
-   "raw": "0.22",
-   "canon": "0.22",
-   "text": "Finally, setting eta to 0.22 provides smooth, stable steps that settle neatly into the valley floor.",
+   "text": "$\\eta < 2/L$",
    "status": "traced",
    "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 11.7,
- "estimated_runtime_s": 34.81,
+ "text_only_runtime_pct": 10.7,
+ "estimated_runtime_s": 34.14,
  "level": "beginner",
  "duration": 40.0,
  "format": "portrait",
  "provider": "gemini",
  "model": "gemini-flash-lite-latest",
- "rounds_used": 4,
+ "rounds_used": 1,
  "round_history": [
   {
    "round": 1,
-   "ok": false,
-   "problems": [
-    "Scene 4 repeats 'loss_surface_ball' with the exact same outcome ((0, 0, 0)) and camera as scene 3. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
-   ]
-  },
-  {
-   "round": 2,
-   "ok": false,
-   "problems": [
-    "Scene 4: unknown camera rig 'edge_closeup' for 'loss_surface_ball'."
-   ]
-  },
-  {
-   "round": 3,
-   "ok": false,
-   "problems": [
-    "Scene 4 repeats 'loss_surface_ball' with the exact same outcome ((0, 0, 0)) and camera as scene 3. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
-   ]
-  },
-  {
-   "round": 4,
    "ok": true,
    "problems": []
   }
  ],
  "critic_verdicts": [
   {
-   "round": 4,
+   "round": 1,
    "ok": true,
    "problems": [],
    "verdict": {
@@ -643,43 +590,93 @@
    }
   }
  ],
+ "hook_type": "question",
+ "hook_options": [
+  {
+   "hook_type": "wrong_intuition",
+   "hook_text": "Smaller steps aren't always better.",
+   "narration": "You'd think bigger learning rates learn faster, right? Nope.",
+   "words": 9,
+   "scores": {
+    "curiosity": 3,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 12
+   },
+   "note": "Good hook, clear, sets up the contrast between large and small learning rates well.",
+   "selected": false
+  },
+  {
+   "hook_type": "question",
+   "hook_text": "Why does AI training explode?",
+   "narration": "Why does a slightly large learning rate completely break training?",
+   "words": 10,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 5,
+    "honesty": 5,
+    "total": 14
+   },
+   "note": "Directly addresses the core question of the topic clearly.",
+   "selected": true
+  },
+  {
+   "hook_type": "stakes",
+   "hook_text": "One bad step ruins everything.",
+   "narration": "Cross this exact math threshold, and your neural network diverges.",
+   "words": 10,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 13
+   },
+   "note": "Effective stakes-driven hook that accurately reflects gradient descent divergence.",
+   "selected": false
+  }
+ ],
  "band_audit": {
   "ok": true,
   "violations": [],
   "samples": [
    {
-    "t": 3.68,
+    "t": 3.66,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 11.05,
+    "t": 10.98,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 18.42,
+    "t": 18.3,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 25.79,
+    "t": 25.62,
     "active": [
-     "s2",
      "s3"
     ]
    },
    {
-    "t": 33.16,
+    "t": 32.94,
     "active": [
-     "s3",
      "s4"
     ]
    }
   ]
+ },
+ "voice_benchmark": {
+  "voice": "af_heart",
+  "speed": 1.17,
+  "audio_s": 32.68,
+  "compute_s": 20.65,
+  "audio_per_compute": 1.58
  },
  "frame_audit": {
   "ok": true,
@@ -687,7 +684,31 @@
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 36.87,
- "built_total": 36.84,
- "planner_model": "gemini/gemini-flash-lite-latest"
+ "actual_duration": 36.63,
+ "built_total": 36.6,
+ "planner_model": "gemini/gemini-flash-lite-latest",
+ "retention_metrics": {
+  "first_spoken_word_s": 0.1,
+  "max_visual_gap_s": 2.687,
+  "reveal_t0": 22.58,
+  "reveal_pct": 61.7,
+  "visual_events_count": 49,
+  "sfx_events_count": 33,
+  "hook_type": "question",
+  "loop_ending": true,
+  "loudness": {
+   "lufs": -14.05,
+   "true_peak_dbtp": -1.0,
+   "lra": 2.2,
+   "threshold": -24.36,
+   "offset": 0.21
+  }
+ },
+ "mp4_loudness": {
+  "lufs": -14.07,
+  "true_peak_dbtp": -0.98,
+  "lra": 2.2,
+  "threshold": -24.38,
+  "offset": 0.2
+ }
 }

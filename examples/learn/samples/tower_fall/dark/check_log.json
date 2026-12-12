@@ -1,22 +1,22 @@
 {
  "topic": "Why does a tower fall?",
- "notes_chars": 62,
+ "notes_chars": 235,
  "ok": true,
  "problems": [],
  "katex_checks": [
   {
-   "where": "scene 1 caption_latex[x]",
+   "where": "scene 1 caption_latex[x-bar]",
    "latex": "\\bar{x}",
    "ok": true
   },
   {
    "where": "scene 1 eqcard.latex",
-   "latex": "\\bar{x} = \\frac{1}{n}\\sum x_i",
+   "latex": "\\bar{x} = \\sum x_i / n",
    "ok": true
   },
   {
    "where": "scene 1 slider[0]",
-   "latex": "d",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
@@ -25,23 +25,18 @@
    "ok": true
   },
   {
-   "where": "scene 1 readout[1]",
-   "latex": "edge",
-   "ok": true
-  },
-  {
-   "where": "scene 2 caption_latex[x]",
-   "latex": "\\bar{x}",
+   "where": "scene 2 caption_latex[d_{max}]",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
    "where": "scene 2 eqcard.latex",
-   "latex": "\\bar{x} \\leq 0.50",
+   "latex": "\\bar{x} \\le 0.50",
    "ok": true
   },
   {
    "where": "scene 2 slider[0]",
-   "latex": "d",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
@@ -50,40 +45,84 @@
    "ok": true
   },
   {
-   "where": "scene 3 overlay_latex",
-   "latex": "n = 5, \\ d_max = 0.28",
+   "where": "scene 3 caption_latex[x-bar]",
+   "latex": "\\bar{x}",
    "ok": true
   },
   {
-   "where": "scene 4 overlay_latex",
-   "latex": "\\bar{x} > 0.50 \\implies \\text{collapse}",
+   "where": "scene 3 eqcard.latex",
+   "latex": "\\bar{x} \\rightarrow 0.50",
+   "ok": true
+  },
+  {
+   "where": "scene 3 slider[0]",
+   "latex": "d_{\\max}",
+   "ok": true
+  },
+  {
+   "where": "scene 3 readout[0]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 4 caption_latex[x-bar]",
+   "latex": "\\bar{x}",
+   "ok": true
+  },
+  {
+   "where": "scene 4 eqcard.latex",
+   "latex": "\\bar{x} \\le 0.50",
+   "ok": true
+  },
+  {
+   "where": "scene 4 slider[0]",
+   "latex": "d_{\\max}",
+   "ok": true
+  },
+  {
+   "where": "scene 4 readout[0]",
+   "latex": "\\bar{x}",
    "ok": true
   },
   {
    "where": "scene 5 text inline math",
-   "latex": "\\bar{x}",
+   "latex": "\\bar{x} \\le 0.50",
    "ok": true
   },
   {
    "where": "scene 5 highlight inline math",
-   "latex": "\\bar{x}",
+   "latex": "\\bar{x} \\le 0.50",
    "ok": true
   }
  ],
  "sympy_checks": [
   {
-   "step": "\\bar{x} = \\frac{1}{n}\\sum x_i",
+   "step": "\\bar{x} = \\sum x_i / n",
    "checked": false,
    "ok": null,
    "note": "unchecked (symbolic/matrix notation)",
    "where": "scene 1 eqcard.latex"
   },
   {
-   "step": "\\bar{x} \\leq 0.50",
+   "step": "\\bar{x} \\le 0.50",
    "checked": false,
    "ok": null,
    "note": "unchecked (symbolic notation)",
    "where": "scene 2 eqcard.latex"
+  },
+  {
+   "step": "\\bar{x} \\rightarrow 0.50",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic notation)",
+   "where": "scene 3 eqcard.latex"
+  },
+  {
+   "step": "\\bar{x} \\le 0.50",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic notation)",
+   "where": "scene 4 eqcard.latex"
   }
  ],
  "precompute_traces": [
@@ -178,47 +217,6 @@
    "signals": {
     "d": {
      "min": 0,
-     "max": 0.28,
-     "start": 0,
-     "end": 0.28
-    },
-    "com_x": {
-     "min": 0,
-     "max": 0.56,
-     "start": 0,
-     "end": 0.56
-    },
-    "base_edge": {
-     "min": 0.5,
-     "max": 0.5,
-     "start": 0.5,
-     "end": 0.5
-    },
-    "fallen": {
-     "min": 0,
-     "max": 1,
-     "start": 0,
-     "end": 1
-    }
-   },
-   "final_sample": {
-    "t": 8.5,
-    "d": 0.28,
-    "com_x": 0.56,
-    "base_edge": 0.5,
-    "fallen": 1
-   },
-   "scene": 3
-  },
-  {
-   "template": "tower_com",
-   "events_fired": [
-    "slide_start",
-    "release"
-   ],
-   "signals": {
-    "d": {
-     "min": 0,
      "max": 0.18,
      "start": 0,
      "end": 0.18
@@ -249,37 +247,90 @@
     "base_edge": 0.5,
     "fallen": 1
    },
+   "scene": 3
+  },
+  {
+   "template": "tower_com",
+   "events_fired": [
+    "slide_start",
+    "balanced"
+   ],
+   "signals": {
+    "d": {
+     "min": 0,
+     "max": 0.15,
+     "start": 0,
+     "end": 0.15
+    },
+    "com_x": {
+     "min": 0,
+     "max": 0.44999999999999996,
+     "start": 0,
+     "end": 0.44999999999999996
+    },
+    "base_edge": {
+     "min": 0.5,
+     "max": 0.5,
+     "start": 0.5,
+     "end": 0.5
+    },
+    "fallen": {
+     "min": 0,
+     "max": 0,
+     "start": 0,
+     "end": 0
+    }
+   },
+   "final_sample": {
+    "t": 8.5,
+    "d": 0.15,
+    "com_x": 0.44999999999999996,
+    "base_edge": 0.5,
+    "fallen": 0
+   },
    "scene": 4
   }
  ],
+ "loss_tables": [],
+ "hook_word_count": 8,
+ "reveal_est_pct": 68.0,
+ "max_visual_gap_est_s": 1.6,
  "number_trace": [
-  {
-   "where": "scene_2.narration",
-   "raw": "0.50",
-   "canon": "0.5",
-   "text": "If we reduce the step size so the total x-bar stays below 0.50, gravity pulls downward inside the base and the tower remains completely stable.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
   {
    "where": "scene_4.narration",
    "raw": "0.50",
    "canon": "0.5",
-   "text": "Zooming in on the base edge, an eight block stack with larger overhang pushes x-bar past 0.50 and triggers an immediate structural collapse.",
+   "text": "Here's the golden rule. As long as x-bar stays under 0.50, torque keeps the tower balanced. The instant it crosses that boundary, it tips.",
    "status": "traced",
    "source": "source:topic/notes"
   },
   {
-   "where": "scene_4.on_screen",
+   "where": "scene_5.narration",
    "raw": "0.50",
    "canon": "0.5",
-   "text": "Crossing the 0.50 tipping boundary",
+   "text": "Keep x-bar under 0.50, or your tower crashes down.",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_5.on_screen",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "Keep [$\\bar{x} \\le 0.50$] or your tower crashes",
+   "status": "traced",
+   "source": "source:topic/notes"
+  },
+  {
+   "where": "scene_5.on_screen",
+   "raw": "0.50",
+   "canon": "0.5",
+   "text": "$\\bar{x} \\le 0.50$",
    "status": "traced",
    "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 11.5,
- "estimated_runtime_s": 38.33,
+ "text_only_runtime_pct": 9.1,
+ "estimated_runtime_s": 36.51,
  "level": "beginner",
  "duration": 40.0,
  "format": "portrait",
@@ -291,26 +342,21 @@
    "round": 1,
    "ok": false,
    "problems": [
-    "Scene 2 template check/precompute failed: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'.",
-    "Estimated video length is 30.5s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~27 more spoken words across visual scenes.",
-    "Scene 2: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'."
+    "Scene 4 repeats 'tower_com' with the exact same outcome ((0, 0, 0)) and camera as scene 2. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
    ]
   },
   {
    "round": 2,
    "ok": false,
    "problems": [
-    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
-    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
-    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
+    "Scene 4 repeats 'tower_com' with the exact same outcome ((1, 0, 0)) and camera as scene 3. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
    ]
   },
   {
    "round": 3,
    "ok": false,
    "problems": [
-    "Number \"0.55\" in scene 2 narration \"If we reduce the step size so the total x-bar stays below 0.\" is not in the source content. Remove it or use a real one.",
-    "Untraced number '0.55' in scene_2.narration (\"If we reduce the step size so the total x-bar stays below 0.\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy."
+    "Scene 4 repeats 'tower_com' with the exact same outcome ((0, 0, 0)) and camera as scene 2. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
    ]
   },
   {
@@ -320,21 +366,6 @@
   }
  ],
  "critic_verdicts": [
-  {
-   "round": 2,
-   "ok": false,
-   "problems": [
-    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
-    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
-    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
-   ],
-   "verdict": {
-    "misconception_risk": "issue",
-    "missing_definition": "issue",
-    "unanswered_hook": "ok",
-    "unclear_takeaway": "issue"
-   }
-  },
   {
    "round": 4,
    "ok": true,
@@ -347,49 +378,118 @@
    }
   }
  ],
+ "hook_type": "wrong_intuition",
+ "hook_options": [
+  {
+   "hook_type": "wrong_intuition",
+   "hook_text": "Why doesn't this overhang fall?",
+   "narration": "You'd swear this block should've crashed down already.",
+   "words": 8,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 5,
+    "honesty": 5,
+    "total": 14
+   },
+   "note": "Engaging visual puzzle based on physics principles, clear and honest.",
+   "selected": true
+  },
+  {
+   "hook_type": "question",
+   "hook_text": "What makes a tower collapse?",
+   "narration": "It all comes down to one invisible math rule.",
+   "words": 9,
+   "scores": {
+    "curiosity": 3,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 12
+   },
+   "note": "Standard scientific framing, clear and straightforward.",
+   "selected": false
+  },
+  {
+   "hook_type": "prediction",
+   "hook_text": "Will this lean survive?",
+   "narration": "Cross this exact line, and gravity wins instantly.",
+   "words": 8,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 13
+   },
+   "note": "Good predictive hook referencing the center of mass without exaggeration.",
+   "selected": false
+  }
+ ],
  "band_audit": {
   "ok": true,
   "violations": [],
   "samples": [
    {
-    "t": 4.27,
+    "t": 4.04,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 12.82,
+    "t": 12.11,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 21.37,
+    "t": 20.18,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 29.92,
+    "t": 28.25,
     "active": [
      "s3"
     ]
    },
    {
-    "t": 38.47,
+    "t": 36.32,
     "active": [
-     "s3"
+     "s4"
     ]
    }
   ]
  },
  "frame_audit": {
   "ok": true,
-  "sampled": 85,
+  "sampled": 80,
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 42.77,
- "built_total": 42.74,
- "planner_model": "gemini/gemini-flash-lite-latest"
+ "actual_duration": 40.37,
+ "built_total": 40.36,
+ "planner_model": "gemini/gemini-flash-lite-latest",
+ "retention_metrics": {
+  "first_spoken_word_s": 0.118,
+  "max_visual_gap_s": 3.075,
+  "reveal_t0": 26.14,
+  "reveal_pct": 64.8,
+  "visual_events_count": 31,
+  "sfx_events_count": 5,
+  "hook_type": "wrong_intuition",
+  "loop_ending": true,
+  "loudness": {
+   "lufs": -14.14,
+   "true_peak_dbtp": -0.99,
+   "lra": 2.8,
+   "threshold": -24.3,
+   "offset": 0.53
+  }
+ },
+ "mp4_loudness": {
+  "lufs": -14.14,
+  "true_peak_dbtp": -0.99,
+  "lra": 2.8,
+  "threshold": -24.31,
+  "offset": 0.53
+ }
 }

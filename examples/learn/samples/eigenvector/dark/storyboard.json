@@ -4,30 +4,38 @@
   "style": "clear",
   "intensity": "cinematic",
   "fps": 30,
-  "voice": "",
-  "speed": 1.05,
+  "voice": "af_heart",
+  "speed": 1.17,
   "captions": "learn",
   "music": "auto",
   "chapter_hud": true,
   "rail": [
     "WARP",
-    "AXES",
-    "SOLVE",
     "ROTATE",
-    "TAKEAWAY"
+    "ANSWER",
+    "DETERMINANT"
   ],
+  "hook_type": "prediction",
+  "loop_ending": true,
+  "sfx": "subtle",
+  "caption_style": "punchy",
   "scenes": [
     {
-      "narration": "Matrix A warps the 2D grid, tilting basis vectors while scaling areas by its determinant, three.",
-      "min_duration": 8.0,
+      "narration": "Can you guess which vector survives this matrix stretch unchanged? Most directions tilt while scaling total area by three.",
+      "min_duration": 0.0,
       "transition": "cut",
-      "chapter": "warping space",
+      "chapter": "the matrix warp",
       "caption_latex": {
         "three": "\\det(A) = 3"
       },
-      "hook_text": "Which vectors refuse to rotate?",
+      "hook_text": "Which vector survives this matrix stretch?",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "survives",
+        "tilt"
+      ],
+      "is_reveal": false,
       "type": "math2d",
       "template": "linear_transform",
       "params": {
@@ -45,22 +53,62 @@
         "grid_range": 4
       },
       "sync": {
-        "transform_start": "warps",
+        "transform_start": "survives",
         "show_det": "three"
       },
       "duration_hint": 0.0
     },
     {
-      "narration": "Most vectors get rotated, but eigenvectors stay locked on their span lines, stretching purely by lambda equals three and one.",
-      "min_duration": 8.0,
+      "narration": "Switch to a pure rotation matrix and every single vector turns. With no invariant axes left in the plane, real eigenvectors completely vanish from view.",
+      "min_duration": 0.0,
       "transition": "fade",
-      "chapter": "invariant axes",
+      "chapter": "pure rotation",
+      "caption_latex": {},
+      "hook_text": "",
+      "overlay_latex": "",
+      "overlay_label": "",
+      "emphasis": [
+        "turns",
+        "vanish"
+      ],
+      "is_reveal": false,
+      "type": "math2d",
+      "template": "linear_transform",
+      "params": {
+        "matrix": [
+          [
+            0,
+            -1
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "show_determinant": false,
+        "grid_range": 4
+      },
+      "sync": {
+        "transform_start": "turns"
+      },
+      "duration_hint": 0.0
+    },
+    {
+      "narration": "Here is the exact answer to our prediction. The diagonal axes are the eigenvectors that refuse to rotate, stretching outward by lambda equals three and one.",
+      "min_duration": 0.0,
+      "transition": "fade",
+      "chapter": "revealing the answer",
       "caption_latex": {
         "lambda": "\\lambda"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "answer",
+        "stretching"
+      ],
+      "is_reveal": false,
       "type": "math2d",
       "template": "eigenvectors",
       "params": {
@@ -78,22 +126,29 @@
         "show_derivation": false
       },
       "sync": {
-        "transform_start": "stretch",
-        "show_values": "three"
+        "transform_start": "answer",
+        "show_eigen": "eigenvectors",
+        "show_values": "lambda"
       },
       "duration_hint": 0.0
     },
     {
-      "narration": "We find them by demanding that A minus lambda I maps a non-zero vector to zero, requiring its determinant to equal zero.",
-      "min_duration": 8.5,
+      "narration": "Here is the governing rule. Matrix A minus lambda I maps those special vectors to zero, which only happens when its determinant equals zero.",
+      "min_duration": 0.0,
       "transition": "fade",
-      "chapter": "characteristic equation",
+      "chapter": "the determinant rule",
       "caption_latex": {
-        "lambda": "\\lambda"
+        "lambda": "\\lambda",
+        "zero": "\\det(A - \\lambda I) = 0"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "rule",
+        "zero"
+      ],
+      "is_reveal": true,
       "type": "math2d",
       "template": "eigenvectors",
       "params": {
@@ -116,44 +171,19 @@
       "duration_hint": 0.0
     },
     {
-      "narration": "What if every vector rotates? Pure rotation matrices have no real eigenvectors because no line preserves its direction.",
-      "min_duration": 8.0,
-      "transition": "fade",
-      "chapter": "rotation contrast",
-      "caption_latex": {},
-      "hook_text": "",
-      "overlay_latex": "",
-      "overlay_label": "",
-      "type": "math2d",
-      "template": "linear_transform",
-      "params": {
-        "matrix": [
-          [
-            0,
-            -1
-          ],
-          [
-            1,
-            0
-          ]
-        ],
-        "show_determinant": false,
-        "grid_range": 4
-      },
-      "sync": {
-        "transform_start": "rotates"
-      },
-      "duration_hint": 0.0
-    },
-    {
-      "narration": "Eigenvectors mark the special axes where a linear transformation acts like pure scaling.",
-      "min_duration": 3.6,
-      "transition": "fade",
+      "narration": "Eigenvectors prove that some directions only scale without rotating.",
+      "min_duration": 0.0,
+      "transition": "whip",
       "chapter": "takeaway",
       "caption_latex": {},
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "scale",
+        "rotating"
+      ],
+      "is_reveal": false,
       "type": "statement",
       "text": "Eigenvectors scale by [$\\lambda$] without rotating.",
       "highlight": "$\\lambda$",

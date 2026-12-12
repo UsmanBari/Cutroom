@@ -178,6 +178,7 @@ class LearnMathScene(Scene):
         self._beat_times: dict[str, float] = dict(self._spec.get("beat_times") or {})
         self._total_dur = float(self._spec.get("total_dur", 8.0))
         self._has_latex = bool(self._spec.get("has_latex", False))
+        self._is_hook = bool(self._spec.get("is_hook", False))
         self._katex_map: dict[str, str] = dict(self._spec.get("katex_map") or {})
         self._t = 0.0
 

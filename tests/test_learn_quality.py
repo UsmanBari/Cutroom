@@ -321,3 +321,99 @@ def test_prompt11_caption_spacing_and_katex_fonts():
     from promo_studio.learn.manim import _base, environment
     assert _base._katex_asset_key(r"\det(A)", "#F4F7FA", True) == environment.katex_asset_key(r"\det(A)", "#F4F7FA", True)
 
+
+def test_prompt12_manifests_hook_event_and_gold_big_lr():
+    import json
+    from promo_studio.learn import registry as learn_registry
+
+    for p in sorted((ROOT / "promo_studio/learn/templates").glob("*.json")):
+        data = json.loads(p.read_text(encoding="utf-8"))
+        assert data.get("hook_event"), f"Missing hook_event in {p.name}"
+        assert learn_registry.get_hook_event("sim3d", data["id"]) == data["hook_event"]
+    for p in sorted((ROOT / "promo_studio/learn/manim").glob("*.json")):
+        data = json.loads(p.read_text(encoding="utf-8"))
+        assert data.get("hook_event"), f"Missing hook_event in {p.name}"
+        assert learn_registry.get_hook_event("math2d", data["id"]) == data["hook_event"]
+
+    gold = Storyboard.load(ROOT / "examples/learn/gold_big_lr.json")
+    brand = Brand.load(ROOT / "brands/gradml")
+    probs, log = lesson_director.verify_lesson_storyboard(
+        gold,
+        "Why can a big learning rate break training?",
+        "Use 0.35*x**2 + 1.15*y**2 with curvature L=2.30 and stability bound 2/L=0.87.",
+        brand,
+        40.0,
+        run_precompute=True,
+        check_duration=True,
+        check_retention=True,
+    )
+    assert probs == [], f"Gold storyboard failed checks: {probs}"
+    assert log["hook_word_count"] <= 12
+    assert 55.0 <= log["reveal_est_pct"] <= 82.0
+    assert log["max_visual_gap_est_s"] <= 3.5
+
+
+def test_prompt12_retention_checks_and_procedural_sfx_loudnorm(tmp_path):
+    from promo_studio import audio
+    import numpy as np
+    import soundfile as sf
+
+    brand = Brand.load(ROOT / "brands/gradml")
+    sb_bad = Storyboard.load(ROOT / "examples/learn/gold_big_lr.json")
+    sb_bad.scenes[0].narration = "You would honestly expect a much bigger learning step to train faster, consequently failing."
+    sb_bad.scenes[0].is_reveal = True
+    sb_bad.scenes[3].is_reveal = False
+    probs, _ = lesson_director.verify_lesson_storyboard(
+        sb_bad, "Why can a big learning rate break training?", "", brand, 40.0, run_precompute=False, check_retention=True
+    )
+    assert any("<= 12 words" in p for p in probs)
+    assert any("textbook phrasing" in p for p in probs)
+    assert any("60%-80%" in p for p in probs)
+
+    # Procedural SFX generators & calibrated 2-pass -14 LUFS / -1 dBTP mix
+    vo = tmp_path / "vo.wav"
+    t = np.linspace(0, 3.0, int(audio.SR * 3.0), endpoint=False)
+    sig = (0.16 * np.sin(2 * np.pi * 190 * t) + 0.04 * np.sin(2 * np.pi * 420 * t)).astype(np.float32)
+    sf.write(vo, sig, audio.SR)
+    out_wav = tmp_path / "mix.wav"
+    audio.mix(
+        4.0,
+        [(0.1, vo)],
+        [1.5],
+        out_wav,
+        music="auto",
+        sfx_events=[
+            {"t": 0.0, "kind": "hook"},
+            {"t": 0.5, "kind": "tick", "pitch": 1.15},
+            {"t": 1.1, "kind": "warning"},
+            {"t": 1.8, "kind": "thud", "impact": 0.9},
+            {"t": 2.4, "kind": "chime"},
+        ],
+        sfx_level="subtle",
+    )
+    assert out_wav.exists()
+    meas = audio.measure_loudness(out_wav)
+    assert -15.0 <= meas["lufs"] <= -13.0, meas
+    assert meas["true_peak_dbtp"] <= -0.8, meas
+
+
+def test_prompt12_voice_default_and_punchy_captions_builder(tmp_path):
+    from promo_studio import voice
+
+    brand = Brand.load(ROOT / "brands/gradml")
+    assert brand.voice == "af_heart"
+    assert not brand.voice.startswith("blend_")
+    assert voice.DEFAULT_LEARN_VOICE == "af_heart"
+
+    gold = Storyboard.load(ROOT / "examples/learn/gold_big_lr.json")
+    built = composer.build(gold, brand, tmp_path / "ret", no_voice=True)
+    html = (built.project / "index.html").read_text(encoding="utf-8")
+    assert "cap cap-learn is-punchy" in html
+    assert 'class="cap-key"' in html
+    assert "window.__hookReprise" in html
+    assert '"hook_offset": 1.1' in html
+    assert built.metrics is not None
+    assert built.metrics["first_spoken_word_s"] <= 0.30
+    assert built.metrics["max_visual_gap_s"] <= 3.5
+
+

@@ -14,6 +14,7 @@
   },
   "signals": ["w1", "w2", "accuracy"],
   "events": ["sweep_start", "best_fit", "sweep_end"],
+  "hook_event": "best_fit",
   "camera": ["orbit_slow", "pull_back_on_event:best_fit"],
   "example_storyboard": {
     "type": "split",

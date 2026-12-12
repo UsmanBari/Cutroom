@@ -17,8 +17,12 @@ import numpy as np
 import soundfile as sf
 
 SR = 24000
-VOICE_CHAIN_VERSION = "v2"
+VOICE_CHAIN_VERSION = "v3"
 MODEL_DIR = Path(os.environ.get("PROMO_KOKORO_DIR", Path(__file__).resolve().parent.parent / "models"))
+
+# Top graded unblended Kokoro voices (clean, natural prosody without blend flatness).
+RECOMMENDED_VOICES: tuple[str, ...] = ("af_heart", "af_bella", "am_michael", "bm_george")
+DEFAULT_LEARN_VOICE = "af_heart"
 
 # Studio blended voices: custom linear combinations of Kokoro 256-d style embeddings.
 VOICE_BLENDS: dict[str, list[tuple[str, float]]] = {
@@ -132,30 +136,89 @@ def _resolve_voice_arg(eng, voice_id: str):
     return voice_id
 
 
-def _polish_voice(a: np.ndarray, sr: int = SR) -> np.ndarray:
-    """Broadcast vocal chain: 85 Hz rumble cut, +3 dB 2.5-6 kHz presence lift, and warm soft-knee saturation.
+def _polish_voice(a: np.ndarray, sr: int = SR, polish: str | bool = "gentle") -> np.ndarray:
+    """Clean vocal conditioning preserving exact sample count by default.
 
-    Preserves exact sample count so phoneme/word timestamps stay sample-accurate.
+    - polish="gentle" (default): smooth 80 Hz FFT high-pass + clean loudness normalization (zero synthetic saturation).
+    - polish="full"/True: adds 2.5-6 kHz presence lift + soft-knee harmonic saturation.
     """
     if len(a) < 64:
         return a.astype(np.float32)
     x = a.astype(np.float64) - float(np.mean(a))
-    # High-pass ~85 Hz via subtracted moving average
-    k_hp = max(3, int(sr / 185)) | 1
-    rumble = np.convolve(x, np.ones(k_hp) / k_hp, mode="same")
-    hp = x - rumble
-    # Presence & air lift above ~2.5 kHz
-    k_pr = max(3, int(sr / 5400)) | 1
-    dull = np.convolve(hp, np.ones(k_pr) / k_pr, mode="same")
-    bright = hp + 0.42 * (hp - dull)
-    peak = float(np.max(np.abs(bright)))
-    if peak > 1e-6:
-        normed = bright / peak
-        # Soft-knee warm harmonic saturation for punchy spoken clarity
-        drive = 1.30
-        shaped = np.tanh(normed * drive) / np.tanh(drive) * 0.94
-        return shaped.astype(np.float32)
-    return bright.astype(np.float32)
+    # Smooth 80 Hz high-pass via zero-phase rfft cosine taper (< 0.5 ms CPU)
+    freqs = np.fft.rfftfreq(len(x), d=1.0 / sr)
+    spec = np.fft.rfft(x)
+    taper = np.clip((freqs - 55.0) / 50.0, 0.0, 1.0)
+    hp = np.fft.irfft(spec * (0.5 - 0.5 * np.cos(np.pi * taper)), n=len(x))
+
+    mode = "full" if polish is True or str(polish).lower() == "full" else "gentle"
+    if mode == "full":
+        k_pr = max(3, int(sr / 5400)) | 1
+        dull = np.convolve(hp, np.ones(k_pr) / k_pr, mode="same")
+        bright = hp + 0.42 * (hp - dull)
+        peak = float(np.max(np.abs(bright)))
+        if peak > 1e-6:
+            normed = bright / peak
+            drive = 1.30
+            shaped = np.tanh(normed * drive) / np.tanh(drive) * 0.94
+            return shaped.astype(np.float32)
+        return bright.astype(np.float32)
+
+    # Gentle loudness normalization toward clean spoken target (-17 dBFS RMS with -0.9 dBFS peak ceiling)
+    active = np.abs(hp) > 0.012
+    rms = float(np.sqrt(np.mean(hp[active] ** 2))) if np.any(active) else float(np.sqrt(np.mean(hp ** 2)))
+    if rms > 1e-6:
+        hp = hp * (0.145 / rms)
+    peak = float(np.max(np.abs(hp)))
+    if peak > 0.90:
+        hp = hp * (0.90 / peak)
+    return hp.astype(np.float32)
+
+
+def _apply_emphasis_stress(
+    samples: np.ndarray,
+    word_spans: list[tuple[str, float, float]],
+    emphasis: list[str],
+    sr: int = SR,
+) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
+    """Give emphasized words a subtle micro-breath lead + gentle 1.09x stretch & +1.1 dB lift."""
+    if not emphasis or not word_spans or len(samples) < sr * 0.2:
+        return samples, word_spans
+    targets = {re.sub(r"[^\w-]+", "", w.lower()) for item in emphasis for w in str(item).split() if w.strip()}
+    if not targets:
+        return samples, word_spans
+
+    out_chunks: list[np.ndarray] = []
+    updated_spans: list[tuple[str, float, float]] = []
+    cursor_in = 0
+    shift_s = 0.0
+    for w, a, b in word_spans:
+        norm_w = re.sub(r"[^\w-]+", "", w.lower())
+        i0 = max(cursor_in, min(len(samples), int(round(a * sr))))
+        i1 = max(i0, min(len(samples), int(round(b * sr))))
+        if norm_w in targets and (i1 - i0) > int(0.08 * sr):
+            if i0 > cursor_in:
+                out_chunks.append(samples[cursor_in:i0])
+            # Micro-breath 22 ms before stressed word + gentle ~0.92x speed dip & +1.1 dB emphasis
+            breath_n = int(0.022 * sr)
+            out_chunks.append(np.zeros(breath_n, dtype=np.float32))
+            seg = samples[i0:i1].astype(np.float32)
+            new_n = max(len(seg) + 1, int(round(len(seg) / 0.92)))
+            stretched = np.interp(np.linspace(0.0, len(seg) - 1, new_n), np.arange(len(seg)), seg).astype(np.float32) * 1.12
+            stretched = np.clip(stretched, -0.95, 0.95)
+            out_chunks.append(stretched)
+            extra_s = (breath_n + len(stretched) - (i1 - i0)) / sr
+            updated_spans.append((w, round(a + shift_s + breath_n / sr, 4), round(b + shift_s + extra_s, 4)))
+            shift_s += extra_s
+            cursor_in = i1
+        else:
+            updated_spans.append((w, round(a + shift_s, 4), round(b + shift_s, 4)))
+    if cursor_in < len(samples):
+        out_chunks.append(samples[cursor_in:])
+    if not out_chunks:
+        return samples, word_spans
+    merged = np.concatenate(out_chunks).astype(np.float32)
+    return merged, updated_spans
 
 
 def _trim_bounds(a: np.ndarray, thr: float = 0.01) -> tuple[int, int]:
@@ -292,13 +355,22 @@ def synth(
     speed: float,
     cache: Path,
     pronounce: dict[str, str] | None = None,
+    *,
+    polish: str | bool = "gentle",
+    sentence_pause: float = 0.14,
+    clause_pause: float = 0.05,
+    emphasis: list[str] | None = None,
 ) -> Line:
     text = " ".join(text.split())
     if not text:
         return Line(text, None, 0.0)
     cache.mkdir(parents=True, exist_ok=True)
     pronounce = pronounce or {}
-    key = hashlib.sha1(f"{VOICE_CHAIN_VERSION}|{voice}|{speed}|{text}|{sorted(pronounce.items())}".encode()).hexdigest()[:16]
+    emp_list = [str(x).strip() for x in (emphasis or []) if str(x).strip()]
+    polish_mode = os.environ.get("PROMO_VOICE_POLISH", "full" if polish is True or str(polish).lower() == "full" else "gentle").lower()
+    key = hashlib.sha1(
+        f"{VOICE_CHAIN_VERSION}|{voice}|{speed}|{polish_mode}|{sentence_pause:.2f}|{clause_pause:.2f}|{emp_list}|{text}|{sorted(pronounce.items())}".encode()
+    ).hexdigest()[:16]
     wav_path = cache / f"vo_{key}.wav"
     words_path = cache / f"vo_{key}.words.json"
 
@@ -318,22 +390,25 @@ def synth(
             lang="en-us",
             is_phonemes=True,
             trim=True,
-            sentence_pause=0.13,
-            clause_pause=0.055,
+            sentence_pause=sentence_pause,
+            clause_pause=clause_pause,
         )
         samples = np.asarray(samples, dtype=np.float32)
         s_idx, e_idx = _trim_bounds(samples)
-        trimmed = _polish_voice(samples[s_idx:e_idx], sr)
+        trimmed = _polish_voice(samples[s_idx:e_idx], sr, polish=polish_mode)
         trim_s = s_idx / sr
         dur = len(trimmed) / sr
         assert sr == SR, sr
-        sf.write(wav_path, trimmed, SR)
         word_spans = _align_phoneme_timings(text.split(), spoken, pronounce, trim_s, dur)
+        if emp_list:
+            trimmed, word_spans = _apply_emphasis_stress(trimmed, word_spans, emp_list, sr)
+            dur = len(trimmed) / sr
+        sf.write(wav_path, trimmed, SR)
         src = "kokoro"
     else:
         if not wav_path.exists():
             samples, sr = eng.create(ph, voice=voice_arg, speed=speed, lang="en-us", is_phonemes=True)
-            samples = _polish_voice(_trim(np.asarray(samples, dtype=np.float32)), sr)
+            samples = _polish_voice(_trim(np.asarray(samples, dtype=np.float32)), sr, polish=polish_mode)
             assert sr == SR, sr
             sf.write(wav_path, samples, SR)
         info = sf.info(wav_path)

@@ -149,15 +149,29 @@ class GradientDescent2dScene(LearnMathScene):
 
         ball = Dot(plane.c2p(path[0]["x"], path[0]["y"]), radius=0.13, color=PALETTE["coral"])
 
-        # Frame 0 is NEVER blank: grid, contours, header formula, and starting ball are immediately visible!
-        self.add(plane, contours, fn_bg, fn_tex, st_bg, step_tex, ball)
-        self.wait_for_beat("show_contours", default_at=0.35)
-        self.wait_for_beat("start_descent", default_at=1.1)
-        n_steps = len(path) - 1
-        step_dt = min(0.55, max(0.28, (self._total_dur - 1.8) / max(1, n_steps)))
         trail = VGroup()
+        pre_k = 2 if (self._is_hook and len(path) >= 4) else 0
+        if pre_k > 0:
+            for k in range(pre_k):
+                p0, p1 = path[k], path[k + 1]
+                c0 = plane.c2p(float(np.clip(p0["x"], -3.85, 3.85)), float(np.clip(p0["y"], -3.85, 3.85)))
+                c1 = plane.c2p(float(np.clip(p1["x"], -3.85, 3.85)), float(np.clip(p1["y"], -3.85, 3.85)))
+                trail.add(Line(c0, c1, color=PALETTE["i_hat"], stroke_width=4.6))
+            plast = path[pre_k]
+            ball.move_to(plane.c2p(float(np.clip(plast["x"], -3.85, 3.85)), float(np.clip(plast["y"], -3.85, 3.85))))
+            self.add(trail)
+
+        # Frame 0 is NEVER blank (and mid-action if is_hook): grid, contours, header formula, and ball are immediately visible!
+        self.add(plane, contours, fn_bg, fn_tex, st_bg, step_tex, ball)
+        if not self._is_hook:
+            self.wait_for_beat("show_contours", default_at=0.35)
+            self.wait_for_beat("start_descent", default_at=1.1)
+        else:
+            self.wait_for_beat("start_descent", default_at=0.15)
+        n_steps = len(path) - 1
+        step_dt = min(0.55, max(0.28, (self._total_dur - 1.4) / max(1, n_steps - pre_k)))
         cur_step_mob, cur_st_bg = step_tex, st_bg
-        for k in range(n_steps):
+        for k in range(pre_k, n_steps):
             p0, p1 = path[k], path[k + 1]
             c0 = plane.c2p(float(np.clip(p0["x"], -3.85, 3.85)), float(np.clip(p0["y"], -3.85, 3.85)))
             c1 = plane.c2p(float(np.clip(p1["x"], -3.85, 3.85)), float(np.clip(p1["y"], -3.85, 3.85)))

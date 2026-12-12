@@ -38,5 +38,6 @@
       "description": "Number of gradient steps"
     }
   },
-  "beats": ["show_contours", "start_descent", "converge", "end"]
+  "beats": ["show_contours", "start_descent", "converge", "end"],
+  "hook_event": "start_descent"
 }

@@ -30,5 +30,6 @@
       "description": "Show orthogonal secondary axis PC2"
     }
   },
-  "beats": ["show_points", "show_axis", "project", "show_variance", "end"]
+  "beats": ["show_points", "show_axis", "project", "show_variance", "end"],
+  "hook_event": "project"
 }

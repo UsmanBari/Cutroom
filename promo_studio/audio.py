@@ -214,6 +214,112 @@ def hook_accent(dur: float = 0.48) -> np.ndarray:
     return sub + chime
 
 
+def sfx_hook_impact(dur: float = 0.34, seed: int = 1) -> np.ndarray:
+    """Crisp frame-0 sub impact + transient pop (CC0 procedural DSP)."""
+    rng = np.random.default_rng(seed)
+    L = max(32, int(dur * SR))
+    t = np.arange(L) / SR
+    freq = 48.0 + 145.0 * np.exp(-t * 36.0)
+    body = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.exp(-t * 10.5)
+    click = (_lp_fast(rng.standard_normal(L), 3400, 1)) * np.exp(-t * 90.0) * 0.35
+    sig = body * 0.80 + click
+    return sig / (np.max(np.abs(sig)) + 1e-9) * 0.72
+
+
+def sfx_thud(impact: float = 1.0, dur: float = 0.36, seed: int = 7) -> np.ndarray:
+    """Low physical thud scaled cleanly by impact speed/mass."""
+    rng = np.random.default_rng(seed)
+    amp = float(np.clip(impact, 0.25, 1.35))
+    L = max(32, int(dur * SR))
+    t = np.arange(L) / SR
+    f0 = 115.0 + 45.0 * min(1.0, amp)
+    freq = 42.0 + f0 * np.exp(-t * 26.0)
+    sub = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.exp(-t * 9.0)
+    wood = (_lp_fast(rng.standard_normal(L), 950, 1) - _lp_fast(rng.standard_normal(L), 140, 1)) * np.exp(-t * 34.0) * 0.45
+    sig = sub * 0.82 + wood
+    return sig / (np.max(np.abs(sig)) + 1e-9) * min(0.85, 0.45 * amp)
+
+
+def sfx_tick(pitch_ratio: float = 1.0, dur: float = 0.09) -> np.ndarray:
+    """Crisp mechanical gradient-step tick; pitch_ratio rises as loss drops or falls on divergence."""
+    pr = float(np.clip(pitch_ratio, 0.45, 2.2))
+    L = max(32, int(dur * SR))
+    t = np.arange(L) / SR
+    f = 480.0 * pr
+    env = np.minimum(1.0, t / 0.002) * np.exp(-t * 58.0)
+    tone = np.sin(2 * np.pi * f * t) + 0.38 * np.sin(2 * np.pi * f * 2.4 * t) * np.exp(-t * 90.0)
+    sig = tone * env
+    return sig / (np.max(np.abs(sig)) + 1e-9) * 0.48
+
+
+def sfx_chime(dur: float = 0.58) -> np.ndarray:
+    """Warm two-note major-fifth chime for eigenvector / 'aha' reveal beats."""
+    L = max(32, int(dur * SR))
+    t = np.arange(L) / SR
+    sig = np.zeros(L)
+    notes = ((0.0, _midi(76), 0.75), (0.11, _midi(83), 1.0))  # E5 -> B5 open fifth
+    for onset, freq, vel in notes:
+        s = int(onset * SR)
+        if s >= L:
+            continue
+        lt = t[: L - s]
+        env = np.minimum(1.0, lt / 0.008) * np.exp(-lt * 6.5)
+        tone = np.sin(2 * np.pi * freq * lt) + 0.28 * np.sin(2 * np.pi * freq * 2.0 * lt) * np.exp(-lt * 14.0)
+        sig[s:] += tone * env * vel
+    return sig / (np.max(np.abs(sig)) + 1e-9) * 0.52
+
+
+def sfx_warning_pulse(dur: float = 0.34) -> np.ndarray:
+    """Short clean low double pulse for threshold/divergence alerts (x-bar > 0.5, eta > 2/L)."""
+    L = max(32, int(dur * SR))
+    sig = np.zeros(L)
+    for onset in (0.0, 0.14):
+        s = int(onset * SR)
+        plen = min(int(0.11 * SR), L - s)
+        if plen <= 8:
+            continue
+        pt = np.arange(plen) / SR
+        env = np.sin(np.pi * pt / (plen / SR)) ** 1.4
+        sig[s : s + plen] += (np.sin(2 * np.pi * 118.0 * pt) + 0.32 * np.sin(2 * np.pi * 236.0 * pt)) * env
+    return sig / (np.max(np.abs(sig)) + 1e-9) * 0.55
+
+
+def measure_loudness(media_path: Path) -> dict[str, float]:
+    """Measure integrated LUFS (I) and true peak (dBTP) via FFmpeg loudnorm filter."""
+    import json
+    import re
+
+    p = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-i",
+            str(media_path),
+            "-af",
+            "loudnorm=I=-14:TP=-1.0:LRA=9:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    txt = (p.stderr or "") + (p.stdout or "")
+    m = re.search(r"(\{[\s\S]*\"input_i\"[\s\S]*\})", txt)
+    if not m:
+        return {}
+    data = json.loads(m.group(1))
+    return {
+        "lufs": float(data.get("input_i", -14.0)),
+        "true_peak_dbtp": float(data.get("input_tp", -1.0)),
+        "lra": float(data.get("input_lra", 0.0)),
+        "threshold": float(data.get("input_thresh", -24.0)),
+        "offset": float(data.get("target_offset", 0.0)),
+    }
+
+
 def mix(
     total: float,
     voice_clips: list[tuple[float, Path]],
@@ -224,6 +330,8 @@ def mix(
     music_level: float = 0.55,
     duck_to: float = 0.22,
     mood: str = "curious",
+    sfx_events: list[dict] | None = None,
+    sfx_level: str = "subtle",
 ) -> Path:
     n = int(total * SR)
     voice_l = np.zeros(n)
@@ -238,6 +346,9 @@ def mix(
         e = min(n, s + len(a))
         if e > s:
             voice_l[s:e] += a[: e - s]
+
+    active_mask = np.abs(voice_l) > 0.015
+    voice_rms = float(np.sqrt(np.mean(voice_l[active_mask] ** 2))) if np.any(active_mask) else 0.145
 
     bed_l = np.zeros(n)
     bed_r = np.zeros(n)
@@ -257,6 +368,10 @@ def mix(
             mono_bed = music_bed(total, mood=mood)
             mono_bed = np.pad(mono_bed, (0, max(0, n - len(mono_bed))))[:n]
 
+        # Normalize bed RMS relative to voice RMS so active sidechain ducks ~8 dB under speech
+        bed_rms = float(np.sqrt(np.mean(mono_bed ** 2))) + 1e-9
+        mono_bed = mono_bed * ((voice_rms * 0.68) / bed_rms)
+
         # Subtle Haas stereo widening on the music bed while keeping voice dead-centre
         haas = int(0.011 * SR)
         hi_side = mono_bed - _lp_fast(mono_bed, 450, 1)
@@ -264,54 +379,90 @@ def mix(
         bed_l = mono_bed + 0.16 * delayed
         bed_r = mono_bed - 0.16 * delayed
 
-        # Smooth responsive sidechain ducking under voice so voice stays crystal-clear
+        # Responsive sidechain ducking (~8 dB below un-ducked level when voice speaks)
         env = _lp_fast(np.abs(voice_l), 9, 2)
         env = env / (env.max() + 1e-9)
         active = np.clip(env * 5.5, 0, 1)
         active = _lp_fast(active, 3.5, 1)
-        gain = music_level - (music_level - duck_to) * active
+        target_duck = min(duck_to, music_level * 0.398)  # 10**(-8/20) ~= 0.398 (-8 dB)
+        gain = music_level - (music_level - target_duck) * active
         bed_l = bed_l * gain
         bed_r = bed_r * gain
 
     sfx_l = np.zeros(n)
     sfx_r = np.zeros(n)
-    opener = hook_accent()
-    op_e = min(n, len(opener))
-    sfx_l[:op_e] += opener[:op_e]
-    sfx_r[:op_e] += opener[:op_e]
+    sfx_mode = (sfx_level or "subtle").strip().lower()
+    if sfx_mode != "off":
+        # Target SFX 3 to 6 dB under voice (-4.5 dB subtle, -3.0 dB punchy relative to voice RMS)
+        sfx_scale = (voice_rms * 0.60) if sfx_mode == "subtle" else (voice_rms * 0.72)
 
-    pitches = (1.0, 1.12, 0.94, 1.18)
-    for i, wt in enumerate(whoosh_times):
-        w = whoosh(seed=3 + (i % 5), pitch=pitches[i % len(pitches)])
-        s = int((wt - 0.23) * SR)
-        if s < 0 or s + len(w) >= n:
-            continue
-        pan_l = 1.0 if i % 2 == 0 else 0.82
-        pan_r = 0.82 if i % 2 == 0 else 1.0
-        sfx_l[s : s + len(w)] += w * pan_l
-        sfx_r[s : s + len(w)] += w * pan_r
+        def _place(clip: np.ndarray, t_sec: float, pan_bias: float = 0.0) -> None:
+            s = max(0, int(round(t_sec * SR)))
+            if s >= n:
+                return
+            e = min(n, s + len(clip))
+            seg = clip[: e - s]
+            # Scale clip gently so its RMS matches the calibrated SFX envelope while preserving relative event scaling
+            clip_rms = float(np.sqrt(np.mean(clip ** 2))) + 1e-9
+            gain_ev = (sfx_scale / clip_rms) * min(1.3, max(0.35, float(np.max(np.abs(clip)))))
+            pl = 1.0 - max(0.0, pan_bias) * 0.25
+            pr = 1.0 - max(0.0, -pan_bias) * 0.25
+            sfx_l[s:e] += seg * gain_ev * pl
+            sfx_r[s:e] += seg * gain_ev * pr
 
-    left = voice_l * 1.04 + bed_l + sfx_l * 0.55
-    right = voice_l * 1.04 + bed_r + sfx_r * 0.55
+        has_hook_ev = any((ev.get("kind") == "hook") for ev in (sfx_events or []))
+        if not has_hook_ev:
+            opener = hook_accent()
+            op_e = min(n, len(opener))
+            sfx_l[:op_e] += opener[:op_e] * 0.55
+            sfx_r[:op_e] += opener[:op_e] * 0.55
+
+        pitches = (1.0, 1.12, 0.94, 1.18)
+        for i, wt in enumerate(whoosh_times):
+            w = whoosh(seed=3 + (i % 5), pitch=pitches[i % len(pitches)])
+            s = int((wt - 0.23) * SR)
+            if s < 0 or s + len(w) >= n:
+                continue
+            pan_l = 1.0 if i % 2 == 0 else 0.82
+            pan_r = 0.82 if i % 2 == 0 else 1.0
+            sfx_l[s : s + len(w)] += w * pan_l * 0.55
+            sfx_r[s : s + len(w)] += w * pan_r * 0.55
+
+        for idx_ev, ev in enumerate(sfx_events or []):
+            kind = str(ev.get("kind", "")).lower()
+            t_ev = float(ev.get("t", 0.0))
+            pan = 0.2 if idx_ev % 2 == 0 else -0.2
+            if kind == "hook":
+                _place(sfx_hook_impact(), t_ev, 0.0)
+            elif kind == "thud":
+                _place(sfx_thud(impact=float(ev.get("impact", 1.0)), seed=7 + idx_ev), t_ev, pan)
+            elif kind == "tick":
+                _place(sfx_tick(pitch_ratio=float(ev.get("pitch", 1.0))), t_ev, pan * 0.5)
+            elif kind == "whoosh":
+                _place(whoosh(seed=11 + idx_ev, dur=float(ev.get("dur", 0.42))), t_ev, pan)
+            elif kind == "chime":
+                _place(sfx_chime(), t_ev, 0.0)
+            elif kind == "warning":
+                _place(sfx_warning_pulse(), t_ev, 0.0)
+
+    left = voice_l * 1.04 + bed_l + sfx_l
+    right = voice_l * 1.04 + bed_r + sfx_r
     peak = max(float(np.max(np.abs(left))), float(np.max(np.abs(right))), 1e-9)
     stereo = np.stack([left / peak * 0.89, right / peak * 0.89], 1).astype(np.float32)
 
     raw = out_wav.with_suffix(".raw.wav")
     sf.write(raw, stereo, SR)
+    # 2-pass linear loudnorm so every Lesson render hits exact -14.0 LUFS and <= -1.0 dBTP
+    m1 = measure_loudness(raw)
+    if m1 and all(k in m1 for k in ("lufs", "true_peak_dbtp", "lra", "threshold", "offset")):
+        af = (
+            f"loudnorm=I=-14:TP=-1.0:LRA=9:measured_I={m1['lufs']:.2f}:measured_TP={m1['true_peak_dbtp']:.2f}"
+            f":measured_LRA={m1['lra']:.2f}:measured_thresh={m1['threshold']:.2f}:offset={m1['offset']:.2f}:linear=true"
+        )
+    else:
+        af = "loudnorm=I=-14:TP=-1.0:LRA=9"
     subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(raw),
-            "-af",
-            "loudnorm=I=-14:TP=-1.0:LRA=9",
-            "-ar",
-            str(SR),
-            str(out_wav),
-        ],
+        ["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", af, "-ar", str(SR), str(out_wav)],
         check=True,
     )
     raw.unlink(missing_ok=True)

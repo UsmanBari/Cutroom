@@ -254,6 +254,7 @@ export default {
       lookZ: 0.0,
       baseAngle: -0.45,
       camElev: 1.25,
+      punchTimes: [p.match_at],
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);

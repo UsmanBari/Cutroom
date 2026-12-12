@@ -14,5 +14,6 @@
       "description": "Show principal singular-value axes and sigma labels"
     }
   },
-  "beats": ["transform_start", "show_axes", "end"]
+  "beats": ["transform_start", "show_axes", "end"],
+  "hook_event": "transform_start"
 }

@@ -1,0 +1,111 @@
+{
+  "title": "Why bigger learning rates explode training",
+  "format": "portrait",
+  "style": "clear",
+  "intensity": "cinematic",
+  "fps": 30,
+  "voice": "af_heart",
+  "speed": 1.17,
+  "captions": "learn",
+  "caption_style": "punchy",
+  "music": "auto",
+  "sfx": "subtle",
+  "chapter_hud": true,
+  "loop_ending": true,
+  "hook_type": "wrong_intuition",
+  "rail": ["EXPLODE", "CONTOUR", "OSCILLATE", "BOUND"],
+  "scenes": [
+    {
+      "type": "split",
+      "chapter": "the trap",
+      "hook_text": "Bigger step = faster?",
+      "narration": "You'd think a bigger step learns faster. It doesn't. Set eta to 0.98, and every single update flies straight uphill instead.",
+      "emphasis": ["faster", "flies"],
+      "caption_latex": {"eta": "\\eta"},
+      "card": {
+        "type": "eqcard",
+        "title": "// f(x, y) = 0.35x² + 1.15y²",
+        "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
+        "sliders": [{"label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.4, "fmt": ".2f"}],
+        "readouts": [{"label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f", "warn_when": "overshot > 0.5"}],
+        "status": [
+          {"when": "overshot > 0.5", "text": "diverging past 2/L bound", "tone": "bad"},
+          {"when": "overshot <= 0.5", "text": "stepping down", "tone": "ok"}
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.5, "y0": 1.8, "eta": 0.98, "steps": 8},
+        "camera": "pull_back_on_event:overshoot",
+        "sync": {"overshoot": "flies"}
+      }
+    },
+    {
+      "type": "math2d",
+      "chapter": "the gradient",
+      "narration": "On this tilted contour map, the gradient always points uphill, so we step opposite. At eta 0.36, every update cuts loss fast and moves smoothly toward the floor.",
+      "emphasis": ["gradient", "smoothly"],
+      "caption_latex": {"eta": "\\eta"},
+      "template": "gradient_descent_2d",
+      "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.6, "y0": 2.1, "lr": 0.36, "steps": 7},
+      "sync": {"show_contours": "contour", "start_descent": "step", "converge": "floor."}
+    },
+    {
+      "type": "split",
+      "chapter": "oscillation edge",
+      "narration": "Now watch eta at 0.72, just below the 0.87 speed limit. It still bounces wall to wall, yet every single hop safely drops lower.",
+      "emphasis": ["bounces", "lower"],
+      "caption_latex": {"eta": "\\eta"},
+      "card": {
+        "type": "eqcard",
+        "title": "// below bound: 0.72 < 2/L",
+        "latex": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
+        "sliders": [{"label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.4, "fmt": ".2f"}],
+        "readouts": [{"label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f"}],
+        "status": [
+          {"when": "overshot <= 0.5", "text": "oscillates toward minimum", "tone": "warn"}
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.5, "y0": 1.8, "eta": 0.72, "steps": 8},
+        "camera": "orbit_slow"
+      }
+    },
+    {
+      "type": "split",
+      "chapter": "the rule",
+      "is_reveal": true,
+      "narration": "Here's the rule. The steepest curvature L is 2.30, so 2 over L equals 0.87. Drop eta to 0.22, and watch the ball settle calmly at the bottom.",
+      "emphasis": ["0.87", "settle"],
+      "caption_latex": {"eta": "\\eta"},
+      "card": {
+        "type": "eqcard",
+        "title": "// exact stability bound",
+        "latex": "\\eta < \\frac{2}{L} = \\frac{2}{2.30} \\approx 0.87",
+        "sliders": [{"label_latex": "\\eta", "signal": "eta", "min": 0.02, "max": 1.4, "fmt": ".2f"}],
+        "readouts": [{"label_latex": "\\text{loss}", "signal": "loss", "fmt": ".2f"}],
+        "status": [
+          {"when": "overshot <= 0.5", "text": "converges into valley", "tone": "ok"}
+        ]
+      },
+      "sim": {
+        "type": "sim3d",
+        "template": "loss_surface_ball",
+        "params": {"expr": "0.35*x**2 + 1.15*y**2", "x0": 2.5, "y0": 1.8, "eta": 0.22, "steps": 8},
+        "camera": "pull_back_on_event:overshoot"
+      }
+    },
+    {
+      "type": "statement",
+      "chapter": "takeaway",
+      "text": "Keep $\\eta < 2/L$ or your steps explode",
+      "highlight": "explode",
+      "sub": "Curvature sets the speed limit — stay under $0.87$.",
+      "narration": "Respect the curvature speed limit, or bigger steps will explode.",
+      "emphasis": ["explode"]
+    }
+  ]
+}

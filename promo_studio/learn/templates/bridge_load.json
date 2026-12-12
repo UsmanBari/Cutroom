@@ -11,6 +11,7 @@
   },
   "signals": ["load", "max_stress", "broken"],
   "events": ["load_enter", "midspan", "break_beam"],
+  "hook_event": "break_beam",
   "camera": ["pull_back_on_event:break_beam", "orbit_slow"],
   "example_storyboard": {
     "type": "split",

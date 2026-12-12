@@ -180,6 +180,7 @@ export default {
       minCamY: isClose ? 1.85 : 4.2,
       camElev: isClose ? 0.68 : 0.8,
       pullRadius: isClose ? 0.0 : 0.8,
+      punchTimes: pastEdge ? [p.release_at, p.release_at + 1.35] : [p.slide_end],
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);

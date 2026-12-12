@@ -1,32 +1,42 @@
 {
-  "title": "Why does a big learning rate break training?",
+  "title": "Why can a big learning rate break training?",
   "format": "portrait",
   "style": "clear",
   "intensity": "cinematic",
   "fps": 30,
   "voice": "",
   "speed": 1.05,
-  "captions": true,
+  "captions": "learn",
   "music": "auto",
   "chapter_hud": true,
   "rail": [
-    "DIVERGE",
+    "EXPLODE",
     "CONTOURS",
-    "OSCILLATE",
-    "CONVERGE"
+    "BOUND",
+    "STABLE"
   ],
+  "hook_type": "question",
+  "loop_ending": true,
+  "sfx": "subtle",
+  "caption_style": "punchy",
   "scenes": [
     {
-      "narration": "When the learning rate eta is 0.98, surpassing the stability bound of 0.87, the loss ball overshoots the valley and diverges.",
+      "narration": "Why does a slightly large learning rate completely break training? When eta is zero point nine eight, the ball overshoots and diverges instantly.",
       "min_duration": 8.0,
       "transition": "cut",
-      "chapter": "divergence",
+      "chapter": "overshoot",
       "caption_latex": {
         "eta": "\\eta"
       },
-      "hook_text": "Why does training explode?",
+      "hook_text": "Why does AI training explode?",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "slightly large",
+        "completely",
+        "diverges"
+      ],
+      "is_reveal": false,
       "type": "split",
       "card": {
         "narration": "",
@@ -37,21 +47,23 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "eqcard",
-        "title": "// gradient step",
-        "latex": "x \\leftarrow x - \\eta \\nabla f(x)",
+        "title": "// gradient descent step",
+        "latex": "x_{t+1} = x_t - \\eta \\nabla f(x_t)",
         "sliders": [
           {
             "label_latex": "\\eta",
             "signal": "eta",
-            "min": 0.05,
+            "min": 0.02,
             "max": 1.4,
             "fmt": ".2f"
           }
         ],
         "readouts": [
           {
-            "label_latex": "\\text{loss}",
+            "label_latex": "L",
             "signal": "loss",
             "fmt": ".2f",
             "warn_when": "overshot > 0.5"
@@ -60,18 +72,16 @@
         "status": [
           {
             "when": "overshot > 0.5",
-            "text": "eta > 2/L -> diverges",
+            "text": "step size too large -> diverges",
             "tone": "bad"
           },
           {
             "when": "overshot <= 0.5",
-            "text": "stepping downhill",
+            "text": "stepping down the loss surface",
             "tone": "ok"
           }
         ],
-        "static_signals": {
-          "eta": 0.98
-        }
+        "static_signals": {}
       },
       "sim": {
         "narration": "",
@@ -82,6 +92,8 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "sim3d",
         "template": "loss_surface_ball",
         "params": {
@@ -101,16 +113,21 @@
       }
     },
     {
-      "narration": "Looking at the 2D loss contours of our function, gradient descent follows the steepest slope straight to the minimum.",
+      "narration": "On the same loss contours, stepping downhill follows the negative gradient vector straight toward the minimum.",
       "min_duration": 0.0,
       "transition": "fade",
-      "chapter": "loss contours",
+      "chapter": "level contours",
       "caption_latex": {
-        "f(x, y)": "f(x, y)"
+        "f(x,y)": "f(x,y) = 0.35x^2 + 1.15y^2"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "same loss contours",
+        "negative gradient"
+      ],
+      "is_reveal": false,
       "type": "math2d",
       "template": "gradient_descent_2d",
       "params": {
@@ -122,22 +139,26 @@
       },
       "sync": {
         "show_contours": "contours",
-        "start_descent": "descent",
-        "converge": "minimum"
+        "start_descent": "downhill"
       },
       "duration_hint": 0.0
     },
     {
-      "narration": "Lowering eta to 0.72 stays under the 0.87 limit, causing the ball to bounce back and forth across the ravine without escaping.",
+      "narration": "Lower eta to zero point seven two, and the ball oscillates safely across the basin without escaping.",
       "min_duration": 7.5,
       "transition": "fade",
-      "chapter": "oscillation",
+      "chapter": "safe oscillation",
       "caption_latex": {
         "eta": "\\eta"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "oscillates safely",
+        "without escaping"
+      ],
+      "is_reveal": false,
       "type": "split",
       "card": {
         "narration": "",
@@ -148,21 +169,23 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "eqcard",
-        "title": "// ravine bounce",
-        "latex": "\\eta = 0.72 < \\frac{2}{L} \\approx 0.87",
+        "title": "// safe step size",
+        "latex": "\\eta = 0.72 < 0.87",
         "sliders": [
           {
             "label_latex": "\\eta",
             "signal": "eta",
-            "min": 0.05,
+            "min": 0.02,
             "max": 1.4,
             "fmt": ".2f"
           }
         ],
         "readouts": [
           {
-            "label_latex": "\\text{loss}",
+            "label_latex": "L",
             "signal": "loss",
             "fmt": ".2f",
             "warn_when": ""
@@ -171,13 +194,11 @@
         "status": [
           {
             "when": "overshot <= 0.5",
-            "text": "oscillates across ravine",
-            "tone": "warn"
+            "text": "stable oscillation",
+            "tone": "ok"
           }
         ],
-        "static_signals": {
-          "eta": 0.72
-        }
+        "static_signals": {}
       },
       "sim": {
         "narration": "",
@@ -188,6 +209,8 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "sim3d",
         "template": "loss_surface_ball",
         "params": {
@@ -196,7 +219,7 @@
           "y0": 1.8,
           "eta": 0.72,
           "steps": 8,
-          "start_at": 0.5,
+          "start_at": 0.4,
           "step_dt": 0.6
         },
         "camera": "orbit_slow",
@@ -205,16 +228,23 @@
       }
     },
     {
-      "narration": "Finally, setting eta to 0.22 provides smooth, stable steps that settle neatly into the valley floor.",
-      "min_duration": 7.5,
+      "narration": "Here is the golden rule. Training stays stable only when eta stays strictly below two divided by surface curvature L, which is zero point eight seven.",
+      "min_duration": 8.0,
       "transition": "fade",
-      "chapter": "convergence",
+      "chapter": "stability bound",
       "caption_latex": {
-        "eta": "\\eta"
+        "eta": "\\eta",
+        "L": "L = 2.30"
       },
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "golden rule",
+        "strictly below",
+        "zero point eight seven"
+      ],
+      "is_reveal": true,
       "type": "split",
       "card": {
         "narration": "",
@@ -225,21 +255,23 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "eqcard",
-        "title": "// smooth descent",
-        "latex": "\\eta = 0.22 \\implies \\text{converges}",
+        "title": "// stability threshold",
+        "latex": "\\eta < \\frac{2}{L} \\approx 0.87",
         "sliders": [
           {
             "label_latex": "\\eta",
             "signal": "eta",
-            "min": 0.05,
+            "min": 0.02,
             "max": 1.4,
             "fmt": ".2f"
           }
         ],
         "readouts": [
           {
-            "label_latex": "\\text{loss}",
+            "label_latex": "L",
             "signal": "loss",
             "fmt": ".2f",
             "warn_when": ""
@@ -248,13 +280,11 @@
         "status": [
           {
             "when": "overshot <= 0.5",
-            "text": "converging smoothly",
+            "text": "bounded convergence",
             "tone": "ok"
           }
         ],
-        "static_signals": {
-          "eta": 0.22
-        }
+        "static_signals": {}
       },
       "sim": {
         "narration": "",
@@ -265,6 +295,8 @@
         "hook_text": "",
         "overlay_latex": "",
         "overlay_label": "",
+        "emphasis": [],
+        "is_reveal": false,
         "type": "sim3d",
         "template": "loss_surface_ball",
         "params": {
@@ -273,16 +305,16 @@
           "y0": 1.8,
           "eta": 0.22,
           "steps": 8,
-          "start_at": 0.5,
+          "start_at": 0.4,
           "step_dt": 0.6
         },
-        "camera": "pull_back_on_event:overshoot",
+        "camera": "orbit_slow",
         "duration_hint": 0.0,
         "sync": {}
       }
     },
     {
-      "narration": "Keep eta below the valley's curvature limit to train safely.",
+      "narration": "Keep eta below two over L to prevent training explosions.",
       "min_duration": 3.2,
       "transition": "fade",
       "chapter": "takeaway",
@@ -290,10 +322,15 @@
       "hook_text": "",
       "overlay_latex": "",
       "overlay_label": "",
+      "emphasis": [
+        "prevent",
+        "explosions"
+      ],
+      "is_reveal": false,
       "type": "statement",
-      "text": "Keep [$\\eta$] below the valley's curvature limit.",
-      "highlight": "$\\eta$",
-      "sub": "Large step sizes overshoot and diverge.",
+      "text": "Keep [$\\eta < 2/L$] to prevent training explosions.",
+      "highlight": "$\\eta < 2/L$",
+      "sub": "Overshooting happens when the learning rate exceeds local curvature.",
       "brackets": true
     }
   ]

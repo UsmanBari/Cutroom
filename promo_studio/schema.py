@@ -27,6 +27,8 @@ class _Scene(BaseModel):
     hook_text: str = Field("", description="Optional short opening question or headline overlaid on top of a running visual scene.")
     overlay_latex: str = Field("", description="Optional KaTeX definition or formula badge overlaid on top of a sim3d or math2d visual.")
     overlay_label: str = Field("", description="Optional short plain-English micro-label above overlay_latex.")
+    emphasis: list[str] = Field(default_factory=list, description="Words/phrases to highlight or give subtle vocal stress.")
+    is_reveal: bool = Field(False, description="Marks the main payoff/reveal beat (60-80% of runtime).")
 
     @field_validator("narration")
     @classmethod
@@ -38,7 +40,6 @@ class Hook(_Scene):
     """Opening 0-3s. Huge kinetic words that stop the scroll."""
     type: Literal["hook"] = "hook"
     lines: list[str] = Field(..., min_length=1, max_length=3, description="1-3 short lines, max ~4 words each.")
-    emphasis: list[str] = Field(default_factory=list, description="Words/phrases inside `lines` to colour with the accent.")
 
 
 class Stat(_Scene):
@@ -339,6 +340,10 @@ class Storyboard(BaseModel):
     music: str = Field("auto", description="'auto' (generated bed), 'none', or a file in the brand's music/ folder.")
     chapter_hud: bool = Field(False, description="Bottom-left [01 / 04] // chapter marker and progress rail.")
     rail: list[str] = Field(default_factory=list, max_length=5, description="Short milestone labels on the bottom rail, e.g. ['CLAIM', 'PROOF'].")
+    hook_type: Literal["question", "wrong_intuition", "prediction", "stakes", "cold_open"] = "question"
+    loop_ending: bool = True
+    sfx: Literal["off", "subtle", "punchy"] = "subtle"
+    caption_style: Literal["punchy", "classic"] = "punchy"
     scenes: list[Scene] = Field(..., min_length=3, max_length=12)
 
     @field_validator("style")
