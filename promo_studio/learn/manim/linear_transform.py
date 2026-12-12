@@ -106,22 +106,42 @@ class LinearTransformScene(LearnMathScene):
         self.add_clip_masks(band)
         self.add(top_card, mat_tex)
 
-        anims = [Create(i_vec), Create(j_vec), FadeIn(i_lbl), FadeIn(j_lbl)]
-        if unit_sq is not None:
-            anims.append(FadeIn(unit_sq))
-        self.play_timed(*anims, run_time=0.8)
-
-        self.wait_for_beat("transform_start", default_at=1.4)
         plane.prepare_for_nonlinear_transform()
+        step_mat = mat
+        if self._is_hook:
+            # Frame 0 opens mid-warp so the hook immediately shows transformed motion
+            mid_mat = 0.55 * np.eye(2) + 0.45 * mat
+            if abs(float(np.linalg.det(mid_mat))) > 1e-4:
+                plane.apply_matrix(mid_mat, about_point=origin)
+                if unit_sq is not None:
+                    unit_sq.apply_matrix(mid_mat, about_point=origin)
+                mi_pt = self.clip_point_in_plot(plane.c2p(float(mid_mat[0, 0]), float(mid_mat[1, 0])), origin, band)
+                mj_pt = self.clip_point_in_plot(plane.c2p(float(mid_mat[0, 1]), float(mid_mat[1, 1])), origin, band)
+                i_vec.become(Arrow(origin, mi_pt, buff=0, color=PALETTE["i_hat"], stroke_width=8.5, max_tip_length_to_length_ratio=0.18))
+                j_vec.become(Arrow(origin, mj_pt, buff=0, color=PALETTE["j_hat"], stroke_width=8.5, max_tip_length_to_length_ratio=0.18))
+                i_lbl.next_to(mi_pt, RIGHT * 0.4 + DOWN * 0.2, buff=0.12)
+                j_lbl.next_to(mj_pt, UP * 0.4 + LEFT * 0.2, buff=0.12)
+                step_mat = mat @ np.linalg.inv(mid_mat)
+            self.add(i_vec, j_vec, i_lbl, j_lbl)
+            if unit_sq is not None:
+                self.add(unit_sq)
+            self.wait_for_beat("transform_start", default_at=0.1)
+        else:
+            anims = [Create(i_vec), Create(j_vec), FadeIn(i_lbl), FadeIn(j_lbl)]
+            if unit_sq is not None:
+                anims.append(FadeIn(unit_sq))
+            self.play_timed(*anims, run_time=0.8)
+            self.wait_for_beat("transform_start", default_at=1.4)
+
         tr_anims = [
-            ApplyMatrix(mat, plane, about_point=origin),
+            ApplyMatrix(step_mat, plane, about_point=origin),
             i_vec.animate.become(ti_vec),
             j_vec.animate.become(tj_vec),
             i_lbl.animate.next_to(ti_pt, RIGHT * 0.4 + DOWN * 0.2, buff=0.12),
             j_lbl.animate.next_to(tj_pt, UP * 0.4 + LEFT * 0.2, buff=0.12),
         ]
         if unit_sq is not None:
-            tr_anims.append(ApplyMatrix(mat, unit_sq, about_point=origin))
+            tr_anims.append(ApplyMatrix(step_mat, unit_sq, about_point=origin))
         self.play_timed(*tr_anims, run_time=1.8)
 
         if show_det:

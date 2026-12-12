@@ -561,9 +561,20 @@ def manim_catalogue_text() -> str:
             f"### `{tid}` — {m.get('title')}\n"
             f"{m.get('description', '')}\n"
             f"Params:\n" + "\n".join(p_lines) + "\n"
-            f"Beats (for `sync`): {', '.join(m.get('beats', []))}"
+            f"Beats (for `sync`): {', '.join(m.get('beats', []))}\n"
+            f"Hook event: {m.get('hook_event', '')}"
         )
     return "\n\n".join(blocks)
+
+
+def get_hook_event(kind: str, template_id: str) -> str:
+    """Return canonical dramatic `hook_event` from the template manifest."""
+    m = get_manim_template(template_id) if kind == "math2d" else get_template(template_id)
+    ev = str(m.get("hook_event") or "").strip()
+    if ev:
+        return ev
+    pool = m.get("beats" if kind == "math2d" else "events", [])
+    return str(pool[0]) if pool else ""
 
 
 def template_catalogue_text() -> str:
@@ -586,6 +597,7 @@ def template_catalogue_text() -> str:
             f"Params:\n" + "\n".join(p_lines) + "\n"
             f"Signals: {', '.join(m.get('signals', []))}\n"
             f"Events: {', '.join(m.get('events', []))}\n"
+            f"Hook event: {m.get('hook_event', '')}\n"
             f"Cameras: {', '.join(m.get('camera', []))}"
         )
     return "\n\n".join(blocks)

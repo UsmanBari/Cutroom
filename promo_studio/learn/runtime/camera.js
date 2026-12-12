@@ -56,6 +56,19 @@ export function updateCameraRig(cam, t, opts = {}) {
     const tanHalf = Math.tan(((cam.fov || 40) * Math.PI) / 360);
     const edgeScale = isEdge ? 0.86 : 1.0;
     rad = (worldH / (2 * tanHalf)) * (opts.radiusScale ?? edgeScale) + pull * (opts.pullRadius ?? 0.8);
+    if (Array.isArray(opts.punchTimes) && opts.punchTimes.length && !calm) {
+      let punchMul = 1.0;
+      for (const item of opts.punchTimes) {
+        const pt = typeof item === "number" ? item : item.t;
+        const amt = typeof item === "number" ? 0.10 : (item.amount ?? 0.10);
+        const dt = t - pt;
+        if (dt >= 0 && dt <= 0.72) {
+          const u = dt < 0.25 ? smoothstep01(dt / 0.25) : 1 - smoothstep01((dt - 0.25) / 0.47);
+          punchMul = Math.min(punchMul, 1 - amt * u);
+        }
+      }
+      rad *= punchMul;
+    }
     const normOffset = bandMid / H - 0.5;
     lookY = subjMidY + normOffset * worldH + pull * 0.15;
     camY = Math.max(opts.minCamY ?? 4.2, lookY + (opts.camElev ?? 0.8) + pull * 0.4);

@@ -190,6 +190,7 @@ export default {
       lookZ: 0.0,
       baseAngle: -0.52,
       camElev: 2.1,
+      punchTimes: [p.sweep_end],
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);

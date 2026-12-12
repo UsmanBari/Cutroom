@@ -14,6 +14,7 @@
   },
   "signals": ["step", "loss", "eta", "x", "y", "overshot"],
   "events": ["start", "overshoot", "converged"],
+  "hook_event": "overshoot",
   "camera": ["pull_back_on_event:overshoot", "orbit_slow"],
   "example_storyboard": {
     "type": "split",

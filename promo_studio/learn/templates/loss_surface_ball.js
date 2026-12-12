@@ -226,6 +226,7 @@ export default {
       lookZ: 0.0,
       baseAngle: -0.58,
       camElev: 1.85,
+      punchTimes: overshootStep !== null ? [overshootAt] : [p.start_at + p.steps * p.step_dt],
       calm: ctx.calm,
     });
     ctx.renderer.render(scene, cam);

@@ -19,5 +19,6 @@
       "description": "Animate Av = lambda v -> (A - lambda I)v = 0 -> det(A - lambda I) = 0 on top of the warped grid while eigenvectors stay visible"
     }
   },
-  "beats": ["transform_start", "show_eigen", "show_values", "show_derivation", "end"]
+  "beats": ["transform_start", "show_eigen", "show_values", "show_derivation", "end"],
+  "hook_event": "show_eigen"
 }

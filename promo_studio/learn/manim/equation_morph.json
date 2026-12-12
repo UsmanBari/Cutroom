@@ -26,5 +26,6 @@
       "description": "2x2 real-eigenvalue matrix drawn as the live warped coordinate grid with eigenvectors visible below the derivation"
     }
   },
-  "beats": ["step_1", "step_2", "step_3", "step_4"]
+  "beats": ["step_1", "step_2", "step_3", "step_4"],
+  "hook_event": "step_3"
 }

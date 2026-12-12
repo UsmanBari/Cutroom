@@ -132,10 +132,14 @@ class EigenvectorsScene(LearnMathScene):
         self.add(x_ax, y_ax, span1, span2)
         self.add_clip_masks(band)
         self.add(top_card, mat_tex, eq_tex)
-        self.play_timed(Create(i_vec), Create(j_vec), Create(ev1), Create(ev2), run_time=0.75)
-
-        self.wait_for_beat("show_eigen", default_at=1.2)
-        self.wait_for_beat("transform_start", default_at=1.6)
+        if self._is_hook:
+            self.add(i_vec, j_vec, ev1, ev2)
+            self.wait_for_beat("show_eigen", default_at=0.1)
+            self.wait_for_beat("transform_start", default_at=0.25)
+        else:
+            self.play_timed(Create(i_vec), Create(j_vec), Create(ev1), Create(ev2), run_time=0.75)
+            self.wait_for_beat("show_eigen", default_at=1.2)
+            self.wait_for_beat("transform_start", default_at=1.6)
         tr = [
             ev1.animate.become(tev1),
             ev2.animate.become(tev2),
@@ -163,7 +167,8 @@ class EigenvectorsScene(LearnMathScene):
             for step_str in DERIVATION_STEPS[1:]:
                 nxt_eq = self.make_tex(step_str, color=PALETTE["accent"], target_h=0.62, max_w=right_col_w)
                 nxt_eq.move_to(np.array([card_right - nxt_eq.width * 0.5, card_cy + 0.44, 0.0]))
-                self.play_timed(FadeOut(cur_eq), FadeIn(nxt_eq), run_time=0.65)
+                self.play_timed(FadeOut(cur_eq), run_time=0.22)
+                self.play_timed(FadeIn(nxt_eq), run_time=0.38)
                 cur_eq = nxt_eq
                 self.wait_timed(0.45)
 

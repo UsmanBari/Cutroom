@@ -14,6 +14,7 @@
   },
   "signals": ["cosine_sim", "nearest", "step_stage"],
   "events": ["show_cloud", "subtract", "add_c", "match"],
+  "hook_event": "match",
   "camera": ["orbit_slow", "pull_back_on_event:match"],
   "example_storyboard": {
     "type": "split",

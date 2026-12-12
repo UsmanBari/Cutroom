@@ -1,6 +1,6 @@
 {
  "topic": "What is an eigenvector?",
- "notes_chars": 334,
+ "notes_chars": 285,
  "ok": true,
  "problems": [],
  "katex_checks": [
@@ -10,13 +10,18 @@
    "ok": true
   },
   {
-   "where": "scene 2 caption_latex[lambda]",
+   "where": "scene 3 caption_latex[lambda]",
    "latex": "\\lambda",
    "ok": true
   },
   {
-   "where": "scene 3 caption_latex[lambda]",
+   "where": "scene 4 caption_latex[lambda]",
    "latex": "\\lambda",
+   "ok": true
+  },
+  {
+   "where": "scene 4 caption_latex[zero]",
+   "latex": "\\det(A - \\lambda I) = 0",
    "ok": true
   },
   {
@@ -47,23 +52,10 @@
   },
   {
    "scene": 2,
-   "template": "eigenvectors",
+   "template": "linear_transform",
    "kind": "math2d",
    "summary": {
-    "eigenvalues": [
-     3.0,
-     1.0
-    ],
-    "eigenvectors": [
-     [
-      0.707107,
-      0.707107
-     ],
-     [
-      -0.707107,
-      0.707107
-     ]
-    ]
+    "det": 1.0
    }
   },
   {
@@ -89,23 +81,31 @@
   },
   {
    "scene": 4,
-   "template": "linear_transform",
+   "template": "eigenvectors",
    "kind": "math2d",
    "summary": {
-    "det": 1.0
+    "eigenvalues": [
+     3.0,
+     1.0
+    ],
+    "eigenvectors": [
+     [
+      0.707107,
+      0.707107
+     ],
+     [
+      -0.707107,
+      0.707107
+     ]
+    ]
    }
   }
  ],
  "loss_tables": [],
+ "hook_word_count": 10,
+ "reveal_est_pct": 66.6,
+ "max_visual_gap_est_s": 1.97,
  "number_trace": [
-  {
-   "where": "scene_1.narration",
-   "raw": "2",
-   "canon": "2",
-   "text": "Matrix A warps the 2D grid, tilting basis vectors while scaling areas by its determinant, three.",
-   "status": "traced",
-   "source": "param:math2d.linear_transform.matrix"
-  },
   {
    "where": "scene_5.on_screen",
    "raw": "0",
@@ -115,24 +115,54 @@
    "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 13.5,
- "estimated_runtime_s": 37.58,
+ "text_only_runtime_pct": 9.5,
+ "estimated_runtime_s": 34.9,
  "level": "intermediate",
  "duration": 40.0,
  "format": "portrait",
  "provider": "gemini",
  "model": "gemini-flash-lite-latest",
- "rounds_used": 1,
+ "rounds_used": 5,
  "round_history": [
   {
    "round": 1,
+   "ok": false,
+   "problems": [
+    "Main reveal scene (3) starts at 42.4% of estimated runtime \u2014 must land at 60%-80% (put contrast examples BEFORE `is_reveal: true`, and only takeaway after). Mark the payoff scene `is_reveal: true`.",
+    "Storyboard uses `hook_type='prediction'`, so later scenes must explicitly reveal the predicted answer.",
+    "Estimated video length is 28.4s vs 40s target (must be 34.0s-46.0s, +/-15%). Currently 82 words; add ~35 more spoken words across visual scenes (target 110-130 words total) or add another visual beat."
+   ]
+  },
+  {
+   "round": 2,
+   "ok": false,
+   "problems": [
+    "Storyboard uses `hook_type='prediction'`, so later scenes must explicitly reveal the predicted answer."
+   ]
+  },
+  {
+   "round": 3,
+   "ok": false,
+   "problems": [
+    "Estimated video length is 33.9s vs 40s target (must be 34.0s-46.0s, +/-15%). Currently 100 words; add ~18 more spoken words across visual scenes (target 110-130 words total) or add another visual beat."
+   ]
+  },
+  {
+   "round": 4,
+   "ok": false,
+   "problems": [
+    "Estimated video length is 33.9s vs 40s target (must be 34.0s-46.0s, +/-15%). Currently 100 words; add ~18 more spoken words across visual scenes (target 110-130 words total) or add another visual beat."
+   ]
+  },
+  {
+   "round": 5,
    "ok": true,
    "problems": []
   }
  ],
  "critic_verdicts": [
   {
-   "round": 1,
+   "round": 5,
    "ok": true,
    "problems": [],
    "verdict": {
@@ -143,36 +173,81 @@
    }
   }
  ],
+ "hook_type": "prediction",
+ "hook_options": [
+  {
+   "hook_type": "wrong_intuition",
+   "hook_text": "Matrices usually rotate vectors. Not these.",
+   "narration": "Matrices usually rotate vectors. But these don't rotate at all.",
+   "words": 10,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 13
+   },
+   "note": "Good hook, technically true as eigenvectors are scaled rather than rotated.",
+   "selected": false
+  },
+  {
+   "hook_type": "prediction",
+   "hook_text": "Which vector survives this matrix stretch?",
+   "narration": "Can you guess which vector survives this matrix stretch unchanged?",
+   "words": 10,
+   "scores": {
+    "curiosity": 5,
+    "clarity": 5,
+    "honesty": 5,
+    "total": 15
+   },
+   "note": "Clear predictive prompt, sets up the mathematical definition nicely.",
+   "selected": true
+  },
+  {
+   "hook_type": "cold_open",
+   "hook_text": "Vectors shift. Eigenvectors don't.",
+   "narration": "Most vectors shift directions, but eigenvectors stay completely locked in place.",
+   "words": 11,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 5,
+    "honesty": 5,
+    "total": 14
+   },
+   "note": "Punchy and accurate contrast regarding linear transformations.",
+   "selected": false
+  }
+ ],
  "band_audit": {
   "ok": true,
   "violations": [],
   "samples": [
    {
-    "t": 3.81,
+    "t": 4.13,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 11.43,
+    "t": 12.38,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 19.05,
+    "t": 20.63,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 26.66,
+    "t": 28.88,
     "active": [
      "s3"
     ]
    },
    {
-    "t": 34.28,
+    "t": 37.13,
     "active": [
      "s4"
     ]
@@ -181,11 +256,35 @@
  },
  "frame_audit": {
   "ok": true,
-  "sampled": 76,
+  "sampled": 82,
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 38.1,
- "built_total": 38.09,
- "planner_model": "gemini/gemini-flash-lite-latest"
+ "actual_duration": 41.27,
+ "built_total": 41.26,
+ "planner_model": "gemini/gemini-flash-lite-latest",
+ "retention_metrics": {
+  "first_spoken_word_s": 0.12,
+  "max_visual_gap_s": 3.095,
+  "reveal_t0": 27.73,
+  "reveal_pct": 67.2,
+  "visual_events_count": 34,
+  "sfx_events_count": 9,
+  "hook_type": "prediction",
+  "loop_ending": true,
+  "loudness": {
+   "lufs": -14.02,
+   "true_peak_dbtp": -0.99,
+   "lra": 2.4,
+   "threshold": -24.25,
+   "offset": -0.08
+  }
+ },
+ "mp4_loudness": {
+  "lufs": -14.04,
+  "true_peak_dbtp": -0.95,
+  "lra": 2.4,
+  "threshold": -24.25,
+  "offset": -0.08
+ }
 }

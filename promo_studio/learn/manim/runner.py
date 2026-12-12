@@ -14,7 +14,7 @@ from promo_studio.learn import registry as learn_registry
 from promo_studio.learn.manim import _base, environment
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
-RUNNER_VERSION = "v9"
+RUNNER_VERSION = "v11"
 
 TEMPLATE_MODULES = {
     "linear_transform": "promo_studio.learn.manim.linear_transform",
@@ -89,6 +89,7 @@ def render_math2d(
     has_caps: bool = True,
     beat_times: dict[str, float] | None = None,
     bg_color: str = _base.PALETTE["bg"],
+    is_hook: bool = False,
     log: Callable[[str], None] = print,
     timeout: int = 300,
 ) -> tuple[Path, dict[str, Any]]:
@@ -120,6 +121,7 @@ def render_math2d(
                 "has_caps": bool(has_caps),
                 "beat_times": norm_beats,
                 "bg_color": bg_color,
+                "is_hook": bool(is_hook),
                 "latex": has_latex,
             },
             sort_keys=True,
@@ -162,6 +164,7 @@ def render_math2d(
                 "has_latex": has_latex,
                 "katex_map": katex_map,
                 "bg_color": bg_color,
+                "is_hook": bool(is_hook),
             },
             indent=1,
         ),

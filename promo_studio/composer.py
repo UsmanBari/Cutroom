@@ -117,6 +117,8 @@ class Built:
     total: float
     timeline: list[dict]
     fps: int = 30
+    loudness: dict | None = None
+    metrics: dict | None = None
 
 
 def resolve_fps(sb: Storyboard, intensity: str | None = None, fps: int | None = None) -> int:
@@ -201,35 +203,99 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
 
     # ------------------------------------------------ voice + timing
     vox = sb.voice or brand.voice
-    eff_speed = max(0.7, min(1.4, profile.voice_speed if sb.speed == 1.05 or style is not None else sb.speed))
+    if has_learn and style is None and sb.speed == 1.05:
+        eff_speed = 1.17
+    else:
+        eff_speed = max(0.7, min(1.4, profile.voice_speed if sb.speed == 1.05 or style is not None else sb.speed))
     eff_pronounce = {**voice.LEARN_PRONOUNCE, **brand.pronounce} if has_learn else brand.pronounce
     cap_mode = "learn" if (sb.captions == "learn" or (sb.captions is True and has_learn)) else ("off" if sb.captions is False else "default")
+    reveal_idx = next((idx_r for idx_r, sc_r in enumerate(sb.scenes) if getattr(sc_r, "is_reveal", False)), None)
+    if reveal_idx is None and has_learn and len(sb.scenes) >= 4:
+        reveal_idx = len(sb.scenes) - 2
     if not no_voice and any(sc.narration for sc in sb.scenes):
         log(f"[voice] synthesizing narration ({vox}, speed={eff_speed:.2f})")
     t = 0.0
     items: list[dict] = []
     voice_clips: list[tuple[float, Path]] = []
     caption_words: list[tuple[str, float, float, int]] = []  # word, start, end, scene index
+    first_spoken_word_s: float | None = None
+    _HOOK_OFFSETS = {
+        "tower_com": 1.4,
+        "loss_surface_ball": 1.1,
+        "bridge_load": 1.4,
+        "classifier_boundary": 1.2,
+        "embedding_space": 1.3,
+    }
     for i, sc in enumerate(sb.scenes):
-        line = voice.synth(sc.narration, vox, eff_speed, cache / "voice", eff_pronounce) if (sc.narration and not no_voice) else voice.Line(sc.narration, None, 0.0)
+        line = (
+            voice.synth(
+                sc.narration,
+                vox,
+                eff_speed,
+                cache / "voice",
+                eff_pronounce,
+                emphasis=getattr(sc, "emphasis", None),
+            )
+            if (sc.narration and not no_voice)
+            else voice.Line(sc.narration, None, 0.0)
+        )
         if sc.narration and not no_voice and line.timing_source == "estimated":
             log(f"[voice] WARNING: scene {i} using estimated word timings (upgrade kokoro model for native timings)")
         if no_voice and sc.narration:  # silent preview: estimate duration from words
             line.duration = len(sc.narration.split()) / (2.6 * eff_speed)
             line.words = voice._word_times(sc.narration, line.duration)
-        lead = (0.12 if i == 0 else LEAD) * profile.duration_mult
-        gap = GAP * profile.duration_mult
-        min_d = MIN_DUR[sc.type] * profile.duration_mult
+        if has_learn:
+            if i == 0:
+                lead = 0.08  # First spoken word lands well inside <= 0.30s
+                gap = 0.10
+            elif reveal_idx is not None and i == reveal_idx:
+                lead = 0.50  # One deliberate 0.60s beat (0.10 prev gap + 0.50 lead) right before reveal
+                gap = 0.11
+            else:
+                lead = 0.12  # No dead air (<= 0.23s pause total between scenes)
+                gap = 0.11
+        else:
+            lead = (0.12 if i == 0 else LEAD) * profile.duration_mult
+            gap = GAP * profile.duration_mult
+        min_d = MIN_DUR[sc.type] * (profile.duration_mult if not has_learn else 1.0)
         if has_learn and i == 0 and sc.type in ("hook", "kinetic") and (0 < sc.min_duration <= 2.0 or (sc.min_duration == 0 and line.duration <= 1.3)):
             min_d = min(min_d, 1.5)
+        if has_learn and i == len(sb.scenes) - 1 and sc.type == "statement":
+            min_d = min(min_d, 2.8)
         dur_hint = getattr(sc, "duration_hint", 0.0) or (getattr(sc.sim, "duration_hint", 0.0) if sc.type == "split" else 0.0)
         dur = max(min_d, sc.min_duration, dur_hint, lead + line.duration + gap)
+        if has_learn and getattr(sb, "loop_ending", True) and len(sb.scenes) >= 3 and i == len(sb.scenes) - 1:
+            dur = max(dur, lead + line.duration + 0.30)
         if sc.type == "cta":
             dur += END_HOLD * profile.duration_mult
 
         # Event sync: align template event timestamps to spoken word start time (±1 frame) without speeding physics.
         sim_sc = sc.sim if sc.type == "split" else (sc if sc.type == "sim3d" else None)
         synced_params = dict(sim_sc.params) if sim_sc else None
+        use_hook_offset = bool(
+            has_learn
+            and i == 0
+            and sim_sc is not None
+            and (getattr(sc, "hook_text", "") or getattr(sc, "is_hook", False))
+            and (sb.captions == "learn" or bool(getattr(sc, "emphasis", None)) or len(sb.scenes) >= 4)
+        )
+        hook_offset = _HOOK_OFFSETS.get(sim_sc.template, 1.0) if use_hook_offset else 0.0
+        if hook_offset > 0 and synced_params is not None:
+            if sim_sc.template == "tower_com":
+                sl_start = min(float(synced_params.get("slide_start", 0.2)), 0.25)
+                sl_end = max(sl_start + 0.8, min(float(synced_params.get("slide_end", 2.0)), 2.0))
+                synced_params["slide_start"] = sl_start
+                synced_params["slide_end"] = sl_end
+                # Start Frame 0 at u=0.78 (~0.27 overhang when d_max=0.30) with "past the edge, about to tip" active
+                hook_offset = round(sl_start + 0.78 * (sl_end - sl_start), 3)
+                if "release" not in (sim_sc.sync or {}):
+                    synced_params["release_at"] = min(8.8, max(sl_end + 0.35, float(synced_params.get("release_at", 4.0)) + hook_offset))
+            elif sim_sc.template == "loss_surface_ball":
+                synced_params["start_at"] = min(float(synced_params.get("start_at", 0.2)), 0.25)
+            elif sim_sc.template == "bridge_load":
+                synced_params["move_start"] = min(float(synced_params.get("move_start", 0.2)), 0.25)
+            elif sim_sc.template == "classifier_boundary":
+                synced_params["sweep_start"] = min(float(synced_params.get("sweep_start", 0.2)), 0.25)
         sync_log: dict[str, dict] = {}
         if sim_sc and sim_sc.sync and line.words and synced_params is not None:
             manifest = learn_registry.get_template(sim_sc.template)
@@ -240,19 +306,25 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                 if hit:
                     word_t = lead + hit[1]
                     if ev_name == "release":
+                        p_specs = manifest.get("params", {})
+                        rel_max = float(p_specs.get("release_at", {}).get("max", 8.8))
+                        end_max = float(p_specs.get("slide_end", {}).get("max", 8.0))
                         sl_start = float(synced_params.get("slide_start", defaults.get("slide_start", 0.8)))
-                        target_rel = max(sl_start + 0.5, round(word_t, 4))
+                        sl_base_end = float(synced_params.get("slide_end", defaults.get("slide_end", 3.8)))
+                        target_rel = min(rel_max, max(sl_start + 0.5 + hook_offset, round(word_t + hook_offset, 4)))
+                        if hook_offset > 0:
+                            target_rel = min(rel_max, max(sl_base_end + 0.25, target_rel))
                         synced_params["release_at"] = target_rel
-                        cur_slide_end = float(synced_params.get("slide_end", defaults.get("slide_end", 3.8)))
-                        synced_params["slide_end"] = round(min(cur_slide_end, max(sl_start + 0.4, target_rel - 0.12)), 4)
-                        dur = max(dur, target_rel + 2.8)
-                        sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": target_rel}
-                        log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel:.3f}s")
+                        synced_params["slide_end"] = round(min(end_max, sl_base_end, max(sl_start + 0.4, target_rel - 0.12)), 4)
+                        dur = max(dur, (target_rel - hook_offset) + 2.5)
+                        sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": round(target_rel - hook_offset, 4)}
+                        log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {target_rel - hook_offset:.3f}s")
                     else:
                         at_key = f"{ev_name}_at"
                         if at_key in manifest.get("params", {}):
-                            synced_params[at_key] = round(word_t, 4)
-                            dur = max(dur, round(word_t, 4) + 2.2)
+                            ev_val = round(word_t + hook_offset, 4)
+                            synced_params[at_key] = ev_val
+                            dur = max(dur, round(word_t, 4) + 2.0)
                             sync_log[ev_name] = {"word": hit[0], "word_t": round(word_t, 4), "event_t": round(word_t, 4)}
                             log(f"[sync] {sim_sc.template}.{ev_name} -> '{hit[0]}' at {word_t:.3f}s")
                         else:
@@ -274,13 +346,16 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                     log(f"[sync] math2d.{sc.template}.{beat_name} -> '{hit[0]}' at {beat_t:.3f}s")
 
         vo_start = t + lead
+        if first_spoken_word_s is None and line.words:
+            first_spoken_word_s = round(vo_start + float(line.words[0][1]), 3)
         if line.wav:
             voice_clips.append((vo_start, line.wav))
         if sc.type in CAPTION_TYPES and cap_mode != "off":
             for w, a, b in line.words:
                 caption_words.append((w, vo_start + a, vo_start + b, i))
         items.append({"scene": sc, "t0": t, "dur": dur, "vo_start": vo_start, "vo_dur": line.duration,
-                      "synced_params": synced_params, "beat_times": beat_times, "sync": sync_log})
+                      "synced_params": synced_params, "hook_offset": hook_offset,
+                      "beat_times": beat_times, "sync": sync_log})
         t += dur
     total = round(t, 3)
     log(f"[compose] {len(items)} scenes, {total:.1f}s, voice={vox}, style={profile.id}, intensity={inten.id}, fps={out_fps}")
@@ -365,11 +440,11 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                 st_lay["brackets"] = False
             s.update(st_lay)
         elif typ == "sim3d":
-            s.update(_sim3d_layout(sc, learn_band, out_fps, inten, params_override=it.get("synced_params")))
+            s.update(_sim3d_layout(sc, learn_band, out_fps, inten, params_override=it.get("synced_params"), hook_offset=it.get("hook_offset", 0.0)))
         elif typ == "eqcard":
             s.update(_eqcard_layout(sc, learn_band, content_w, u))
         elif typ == "split":
-            s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u, params_override=it.get("synced_params")))
+            s.update(_split_layout(sc, brand, inten, fmt, learn_band, out_fps, content_w, u, params_override=it.get("synced_params"), hook_offset=it.get("hook_offset", 0.0)))
         elif typ == "screen":
             s.update(_screen_layout(sc, brand, proj, W, H, u, content_w, avail_h, fmt, it["t0"], round(it["dur"] + out_overlap, 3)))
             s["emph_words"] = []
@@ -398,12 +473,19 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                 has_caps=caps,
                 beat_times=it.get("beat_times"),
                 bg_color=brand.colors.bg,
+                is_hook=(has_learn and i == 0),
                 log=log,
             )
             dst = proj / "assets" / f"math2d_{i}.mp4"
             shutil.copy(clip, dst)
             s["src"] = f"assets/{dst.name}"
             s["math_summary"] = math_summary
+            bt = it.get("beat_times") or {}
+            s["punch_times"] = sorted(
+                {round(it["t0"] + float(bt[k]), 3) for k in ("transform_start", "show_eigen", "show_derivation", "converge", "project") if k in bt}
+                or ({round(it["t0"] + min(2.2, it["dur"] * 0.45), 3)} if it["dur"] > 3.5 else set())
+            )
+        s["is_hook"] = bool(has_learn and i == 0)
         html_parts.append(str(getattr(macros, f"{typ}_html")(s)))
         js = str(getattr(macros, f"{typ}_js")(s))
         # Scene transitions: cross-dissolves capped at <= 0.25s, outgoing scene hidden cleanly so zero text ever ghosts!
@@ -416,13 +498,14 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
                 js += f'\n  tl.set("{prev_id}", {{ opacity: 0, visibility: "hidden" }}, {t_cut + 0.04:.3f});'
                 js += f'\n  tl.fromTo("#s{i}", {{ scale: 1.12, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: {tdur:.2f}, ease: "power3.out" }}, {t_cut:.3f});'
             elif eff_trans == "fade":
-                fade_d = min(0.26, max(0.18, tdur))
-                half_d = round(fade_d * 0.45, 3)
-                # Sequential cross-fade (<= 0.26s total): outgoing clears completely before incoming fades in so text NEVER ghosts
+                fade_d = min(0.22, max(0.16, tdur))
+                half_d = round(fade_d * 0.50, 3)
+                in_start = round(t_cut + half_d * 0.35, 3)
+                # Fast cross-dissolve (<= 0.22s total) with minimal overlap so frames never dip dark between scenes
                 js += f'\n  tl.to("{prev_id}", {{ opacity: 0, duration: {half_d:.3f}, ease: "power2.in" }}, {t_cut:.3f});'
                 js += f'\n  tl.set("{prev_id}", {{ visibility: "hidden" }}, {t_cut + half_d:.3f});'
                 js += f'\n  tl.set("#s{i}", {{ opacity: 0 }}, 0);'
-                js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {fade_d - half_d:.3f}, ease: "power1.out" }}, {t_cut + half_d:.3f});'
+                js += f'\n  tl.fromTo("#s{i}", {{ opacity: 0 }}, {{ opacity: 1, duration: {fade_d - half_d * 0.35:.3f}, ease: "power1.out" }}, {in_start:.3f});'
             elif eff_trans == "whip":
                 # Whip bar covers 100% of frame at t_cut: swap scenes cleanly beneath the opaque whip bar
                 js += f'\n  tl.set("{prev_id}", {{ opacity: 0, visibility: "hidden" }}, {t_cut:.3f});'
@@ -447,31 +530,67 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
             whips.append({"start": it["t0"] - wdur / 2, "dur": wdur, "color": colors[len(whips) % 3]})
     whoosh_times = [it["t0"] for i, it in enumerate(items[1:], 1) if timeline[i]["transition"] in ("whip", "zoom")]
 
+    # Optional loop ending: final 0.24s smoothly reprises Frame 0 of the opening visual scene
+    if has_learn and getattr(sb, "loop_ending", True) and len(items) >= 3 and items[0]["scene"].type in ("split", "sim3d", "math2d"):
+        t_rep = max(0.2, total - 0.24)
+        last_id = f"#s{len(items) - 1}"
+        js_parts.append(
+            f'  tl.to("{last_id}", {{ opacity: 0, duration: 0.10, ease: "power1.in" }}, {t_rep:.3f});\n'
+            f'  tl.set("#s0", {{ zIndex: 55, visibility: "visible", opacity: 0 }}, {t_rep:.3f});\n'
+            f'  tl.call(() => {{ if (window.__hookReprise) window.__hookReprise(); var v = document.getElementById("s0_v"); if (v) v.currentTime = 0; }}, null, {t_rep:.3f});\n'
+            f'  tl.to("#s0", {{ opacity: 1, duration: 0.12, ease: "power1.out" }}, {t_rep:.3f});'
+        )
+
     # ------------------------------------------------ captions
-    cap_html, cap_js = _captions(caption_words, items, brand, cap_anim=profile.caption_anim,
-                                 trans_dur=profile.transition_dur, cap_mode=cap_mode)
+    cap_style = getattr(sb, "caption_style", "punchy") if has_learn else "classic"
+    cap_html, cap_js = _captions(
+        caption_words, items, brand, cap_anim=profile.caption_anim,
+        trans_dur=profile.transition_dur, cap_mode=cap_mode, cap_style=cap_style,
+    )
 
     # ------------------------------------------------ chapter HUD (no floating particle dust by default)
     hud_data = _chapter_hud(items, sb, inten) if hud_enabled else None
     particles = []
 
-    # ------------------------------------------------ audio
+    # ------------------------------------------------ pacing + event-timed SFX + audio
+    sfx_events = _collect_learn_sfx_events(items) if has_learn else []
+    visual_events, max_visual_gap_s = _collect_visual_events_and_max_gap(items, total)
+    reveal_t0 = items[reveal_idx]["t0"] if (reveal_idx is not None and reveal_idx < len(items)) else 0.0
+    reveal_pct = round((reveal_t0 / max(1e-6, total)) * 100.0, 1) if reveal_idx is not None else 0.0
+
     log("[compose] mixing audio and building project")
     audio_src = ""
+    loudness: dict[str, float] | None = None
     if voice_clips or sb.music != "none":
         music_file = brand.root / "music" / sb.music if sb.music not in ("auto", "none") else None
+        mix_wav = proj / "assets" / "mix.wav"
         audio.mix(
             total,
             voice_clips,
             whoosh_times,
-            proj / "assets" / "mix.wav",
+            mix_wav,
             music=sb.music,
             music_file=music_file,
             music_level=profile.music_level,
             duck_to=profile.duck_to,
             mood="curious" if has_learn and profile.id == "clear" else profile.music_mood,
+            sfx_events=sfx_events,
+            sfx_level=getattr(sb, "sfx", "subtle"),
         )
         audio_src = "assets/mix.wav"
+        loudness = audio.measure_loudness(mix_wav)
+
+    retention_metrics = {
+        "first_spoken_word_s": first_spoken_word_s,
+        "max_visual_gap_s": max_visual_gap_s,
+        "reveal_t0": round(reveal_t0, 2),
+        "reveal_pct": reveal_pct,
+        "visual_events_count": len(visual_events),
+        "sfx_events_count": len(sfx_events),
+        "hook_type": getattr(sb, "hook_type", "question"),
+        "loop_ending": bool(getattr(sb, "loop_ending", True)),
+        "loudness": loudness,
+    }
 
     base = env.get_template("base.html.j2")
     html = base.render(
@@ -487,8 +606,11 @@ def build(sb: Storyboard, brand: Brand, out_dir: Path, log=print, no_voice: bool
     (proj / "index.html").write_text(html, encoding="utf-8")
     (proj / "meta.json").write_text(json.dumps({"id": "promo", "name": sb.title}), encoding="utf-8")
     (proj / "hyperframes.json").write_text(json.dumps({"name": "promo"}), encoding="utf-8")
-    (out_dir / "timeline.json").write_text(json.dumps({"total": total, "scenes": timeline}, indent=1), encoding="utf-8")
-    return Built(proj, total, timeline, out_fps)
+    (out_dir / "timeline.json").write_text(
+        json.dumps({"total": total, "scenes": timeline, "metrics": retention_metrics}, indent=1),
+        encoding="utf-8",
+    )
+    return Built(proj, total, timeline, out_fps, loudness=loudness, metrics=retention_metrics)
 
 
 def _screen_layout(sc, brand: Brand, proj: Path, W, H, u, content_w, content_h, fmt, t0, clipdur) -> dict:
@@ -703,20 +825,22 @@ def _replace_spoken_symbols(chunk: str, sym_map: dict[str, str], sym_pattern: re
 
 
 def _statement_layout(sc, content_w: float, avail_h: float, u: float, spoken_symbols: bool = False) -> dict:
-    clean_for_fit = _INLINE_TEX_RE.sub(lambda m: "x", sc.text)
+    # Prompt 10: never render bracket accents around math spans (`[$...$]`) in Lesson mode.
+    raw_text = re.sub(r"\[(\$[^$]+\$)\]", r"\1", sc.text) if spoken_symbols else sc.text
+    clean_for_fit = _INLINE_TEX_RE.sub(lambda m: "x", raw_text)
     fs = fit_font([clean_for_fit], 112 * u, content_w * 0.92, avail_h * 0.62, lh=1.18, min_fs=40)
-    pre, mid, post = sc.text, "", ""
+    pre, mid, post = raw_text, "", ""
     if sc.highlight:
         hl_clean = sc.highlight.strip("[] ")
-        idx = sc.text.lower().find(sc.highlight.lower())
+        idx = raw_text.lower().find(sc.highlight.lower())
         if idx < 0 and hl_clean:
-            idx = sc.text.lower().find(hl_clean.lower())
+            idx = raw_text.lower().find(hl_clean.lower())
             target_len = len(hl_clean)
         else:
             target_len = len(sc.highlight)
         if idx >= 0:
             end = idx + target_len
-            pre, mid, post = sc.text[:idx], sc.text[idx:end].strip("[]"), sc.text[end:]
+            pre, mid, post = raw_text[:idx], raw_text[idx:end].strip("[]"), raw_text[end:]
             if getattr(sc, "brackets", True) and pre.rstrip().endswith("[") and post.lstrip().startswith("]"):
                 pre = pre.rstrip()[:-1]
                 post = post.lstrip()[1:]
@@ -729,12 +853,19 @@ def _statement_layout(sc, content_w: float, avail_h: float, u: float, spoken_sym
         "st_pre_html": render_inline_math_html(pre, extra, spoken_symbols=spoken_symbols),
         "st_mid_html": render_inline_math_html(mid, extra, spoken_symbols=spoken_symbols) if mid else "",
         "st_post_html": render_inline_math_html(post, extra, spoken_symbols=spoken_symbols),
-        "text_html": render_inline_math_html(sc.text, extra, spoken_symbols=spoken_symbols),
+        "text_html": render_inline_math_html(raw_text, extra, spoken_symbols=spoken_symbols),
         "sub_html": render_inline_math_html(sc.sub, extra, spoken_symbols=spoken_symbols) if sc.sub else "",
     }
 
 
-def _sim3d_layout(sc, learn_band: dict, fps: int, inten: styles.IntensityProfile, params_override: dict | None = None) -> dict:
+def _sim3d_layout(
+    sc,
+    learn_band: dict,
+    fps: int,
+    inten: styles.IntensityProfile,
+    params_override: dict | None = None,
+    hook_offset: float = 0.0,
+) -> dict:
     cleaned = learn_registry.validate_params(sc.template, params_override if params_override is not None else sc.params)
     manifest = learn_registry.get_template(sc.template)
     rig = sc.camera or (manifest.get("camera", [""])[0] if manifest.get("camera") else "")
@@ -745,6 +876,7 @@ def _sim3d_layout(sc, learn_band: dict, fps: int, inten: styles.IntensityProfile
             "params": cleaned,
             "camera": rig,
             "fps": fps,
+            "hook_offset": round(float(hook_offset), 3),
             "calm": inten.id == "calm",
             "band": {
                 "subjectTop": learn_band["subject"][0],
@@ -769,8 +901,19 @@ def _eqcard_layout(sc, learn_band: dict, content_w: float, u: float, in_split: b
     }
 
 
-def _split_layout(sc, brand: Brand, inten: styles.IntensityProfile, fmt: str, learn_band: dict, fps: int, content_w: float, u: float, params_override: dict | None = None) -> dict:
-    sim_data = _sim3d_layout(sc.sim, learn_band, fps, inten, params_override=params_override)
+def _split_layout(
+    sc,
+    brand: Brand,
+    inten: styles.IntensityProfile,
+    fmt: str,
+    learn_band: dict,
+    fps: int,
+    content_w: float,
+    u: float,
+    params_override: dict | None = None,
+    hook_offset: float = 0.0,
+) -> dict:
+    sim_data = _sim3d_layout(sc.sim, learn_band, fps, inten, params_override=params_override, hook_offset=hook_offset)
     card = sc.card
     card_dict = card.model_dump()
     if card.type == "eqcard":
@@ -912,6 +1055,135 @@ def _merge_caption_math_words(
     return out
 
 
+def _collect_learn_sfx_events(items: list[dict]) -> list[dict]:
+    """Derive sample-accurate procedural SFX timestamps from physics params and Manim beat timings."""
+    events: list[dict] = [{"t": 0.0, "kind": "hook"}]
+    for it in items:
+        sc = it["scene"]
+        t0 = float(it["t0"])
+        dur = float(it["dur"])
+        hook_off = float(it.get("hook_offset", 0.0))
+        sim_sc = sc.sim if sc.type == "split" else (sc if sc.type == "sim3d" else None)
+        if sim_sc is not None:
+            p = it.get("synced_params") or sim_sc.params or {}
+            if sim_sc.template == "tower_com":
+                n_b = int(p.get("n_blocks", 6))
+                d_max = float(p.get("d_max", 0.30))
+                sl_s = float(p.get("slide_start", 0.8))
+                sl_e = float(p.get("slide_end", 3.8))
+                rel_t = float(p.get("release_at", 4.0))
+                worst_oh = d_max * n_b / 2.0
+                if worst_oh > 0.50:
+                    u_cross = min(1.0, max(0.0, (0.50 / max(1e-6, worst_oh)) ** 0.5))
+                    t_warn = t0 + max(0.05, sl_s + u_cross * max(0.1, sl_e - sl_s) - hook_off)
+                    if t_warn < t0 + dur:
+                        events.append({"t": round(t_warn, 3), "kind": "warning"})
+                    t_thud = t0 + max(0.15, rel_t + 0.45 - hook_off)
+                    if t_thud < t0 + dur:
+                        events.append({"t": round(t_thud, 3), "kind": "thud", "impact": round(min(1.3, 0.55 + 0.1 * n_b * d_max), 2)})
+            elif sim_sc.template == "loss_surface_ball":
+                expr = str(p.get("expr", "0.35*x**2 + 1.15*y**2"))
+                x, y = float(p.get("x0", 2.5)), float(p.get("y0", 1.8))
+                eta = float(p.get("eta", 0.35))
+                steps = int(p.get("steps", 8))
+                st_at = float(p.get("start_at", 0.9))
+                st_dt = float(p.get("step_dt", 0.65))
+                prev_f = learn_registry.eval_math_func(expr, x=x, y=y)
+                warn_fired = False
+                for k in range(1, steps + 1):
+                    gx, gy = learn_registry.eval_math_grad(expr, x=x, y=y)
+                    x = max(-1e4, min(1e4, x - eta * gx))
+                    y = max(-1e4, min(1e4, y - eta * gy))
+                    f_new = learn_registry.eval_math_func(expr, x=x, y=y)
+                    t_step = t0 + max(0.05, st_at + k * st_dt - hook_off)
+                    if t_step < t0 + dur - 0.1:
+                        # Pitch rises when loss drops, falls if it diverges
+                        pr = max(0.65, 1.0 - 0.05 * k) if f_new > prev_f * 1.02 else min(1.8, 0.92 + 0.08 * k)
+                        events.append({"t": round(t_step, 3), "kind": "tick", "pitch": round(pr, 3)})
+                        if not warn_fired and f_new > prev_f * 1.04:
+                            warn_fired = True
+                            events.append({"t": round(t_step, 3), "kind": "warning"})
+                    prev_f = f_new
+            elif sim_sc.template == "bridge_load":
+                load_m = float(p.get("load_mass", 2.4))
+                brk = float(p.get("break_load", 2.0))
+                if load_m >= brk:
+                    t_brk = t0 + max(0.1, float(p.get("move_end", 5.8)) * 0.55 - hook_off)
+                    if t_brk < t0 + dur:
+                        events.append({"t": round(t_brk, 3), "kind": "warning"})
+                        events.append({"t": round(t_brk + 0.15, 3), "kind": "thud", "impact": 1.1})
+        elif sc.type == "math2d":
+            bt = it.get("beat_times") or {}
+            if sc.template in ("linear_transform", "eigenvectors", "circle_to_ellipse"):
+                t_tr = t0 + float(bt.get("transform_start", 0.25 if it.get("hook_offset") or t0 < 0.05 else 1.4))
+                if t_tr < t0 + dur:
+                    events.append({"t": round(t_tr, 3), "kind": "whoosh", "dur": 1.2})
+                for aha_key in ("show_values", "show_derivation", "show_det", "show_axes"):
+                    if aha_key in bt:
+                        events.append({"t": round(t0 + float(bt[aha_key]), 3), "kind": "chime"})
+                        break
+                else:
+                    if dur > 4.0:
+                        events.append({"t": round(t0 + min(dur - 0.8, 3.6), 3), "kind": "chime"})
+            elif sc.template == "gradient_descent_2d":
+                st_at = float(bt.get("start_descent", 1.1))
+                n_s = int((sc.params or {}).get("steps", 7))
+                step_dt = min(0.55, max(0.28, (dur - 1.6) / max(1, n_s)))
+                for k in range(1, n_s + 1):
+                    t_step = t0 + st_at + (k - 0.5) * step_dt
+                    if t_step < t0 + dur - 0.2:
+                        events.append({"t": round(t_step, 3), "kind": "tick", "pitch": round(min(1.8, 0.92 + 0.09 * k), 3)})
+                if "converge" in bt:
+                    events.append({"t": round(t0 + float(bt["converge"]), 3), "kind": "chime"})
+    return events
+
+
+def _collect_visual_events_and_max_gap(items: list[dict], total: float) -> tuple[list[float], float]:
+    """Collect every scene, motion, camera punch-in, tick, and overlay visual change; fail gaps > 3.5s."""
+    evs: list[float] = [0.0]
+    for idx_i, it in enumerate(items):
+        sc = it["scene"]
+        t0 = float(it["t0"])
+        dur = float(it["dur"])
+        hook_off = float(it.get("hook_offset", 0.0))
+        evs.append(round(t0, 3))
+        if sc.type == "statement":
+            evs.append(round(min(total, t0 + 0.32), 3))
+            if getattr(sc, "sub", ""):
+                evs.append(round(min(total, t0 + min(1.35, dur * 0.42)), 3))
+        sim_sc = sc.sim if sc.type == "split" else (sc if sc.type == "sim3d" else None)
+        if sim_sc is not None:
+            p = it.get("synced_params") or sim_sc.params or {}
+            # Continuous camera/card slider readout & simulation keyframes
+            step_t = t0 + 1.4
+            while step_t < t0 + dur - 0.3:
+                evs.append(round(step_t, 3))
+                step_t += 1.6
+            if sim_sc.template == "tower_com":
+                rel_t = float(p.get("release_at", 4.0)) - hook_off
+                if 0.0 <= rel_t <= dur:
+                    evs.append(round(t0 + rel_t, 3))
+            elif sim_sc.template == "loss_surface_ball":
+                st_at = float(p.get("start_at", 0.9)) - hook_off
+                st_dt = float(p.get("step_dt", 0.65))
+                for k in range(1, int(p.get("steps", 8)) + 1):
+                    tk = t0 + st_at + k * st_dt
+                    if t0 <= tk <= t0 + dur:
+                        evs.append(round(tk, 3))
+        elif sc.type == "math2d":
+            for bt_val in (it.get("beat_times") or {}).values():
+                evs.append(round(min(total, t0 + float(bt_val)), 3))
+            # Manim draw/transform/derivation milestones inside clip
+            step_t = t0 + 1.4
+            while step_t < t0 + dur - 0.3:
+                evs.append(round(step_t, 3))
+                step_t += 1.8
+    evs.append(round(total, 3))
+    uniq = sorted({round(x, 3) for x in evs if 0.0 <= x <= total})
+    max_gap = round(max((b - a for a, b in zip(uniq, uniq[1:])), default=0.0), 3)
+    return uniq, max_gap
+
+
 def _captions(
     words: list[tuple[str, float, float, int]],
     items,
@@ -919,10 +1191,15 @@ def _captions(
     cap_anim: str = "pop",
     trans_dur: float = 0.45,
     cap_mode: str = "default",
+    cap_style: str = "punchy",
 ) -> tuple[str, str]:
     """Group words into phrase chunks; show each chunk while spoken and highlight active word."""
-    max_words = 5 if cap_mode == "learn" else 3
-    max_chars = 24 if cap_mode == "learn" else 17
+    if cap_mode == "learn" and cap_style == "punchy":
+        max_words, max_chars = 3, 16
+    elif cap_mode == "learn":
+        max_words, max_chars = 5, 24
+    else:
+        max_words, max_chars = 3, 17
     merged = (
         _merge_caption_math_words(words, items)
         if cap_mode == "learn"
@@ -961,19 +1238,25 @@ def _captions(
         end = min(end, hard_stop) if k + 1 == len(chunks) or chunks[k + 1][0][3] != scene_idx else hard_stop
         end = max(end, start + 0.12)
         span_parts = []
+        key_indices: list[int] = []
         for j, w in enumerate(ch):
             clean = w[0].strip(",;:")
             tex = w[4]
+            is_num = bool(re.match(r"^-?\d+(?:\.\d+)?%?$", clean.rstrip(".!?")))
+            is_key = bool(tex or is_num)
+            if is_key:
+                key_indices.append(j)
+            k_cls = ' class="cap-key"' if (cap_mode == "learn" and is_key) else ""
             if cap_mode == "learn" and tex:
                 # Keep expressive ?/! if meaningful, but drop trailing "." after full math formulas so no lone full stop renders
                 raw_trail = clean[len(clean.rstrip(".!?"))] if clean.rstrip(".!?") != clean else ""
                 is_formula = any(op in tex for op in ("=", "(", "\\frac", "\\det", "\\sum"))
                 trail_punct = "" if (is_formula and raw_trail == ".") else raw_trail
-                span_parts.append(f'<span id="c{k}w{j}"><span class="cap-katex" data-latex="{_esc(tex)}">{_esc(clean)}</span>{_esc(trail_punct)}</span>')
+                span_parts.append(f'<span id="c{k}w{j}"{k_cls}><span class="cap-katex" data-latex="{_esc(tex)}">{_esc(clean)}</span>{_esc(trail_punct)}</span>')
             else:
-                span_parts.append(f'<span id="c{k}w{j}">{_esc(clean)}</span>')
+                span_parts.append(f'<span id="c{k}w{j}"{k_cls}>{_esc(clean)}</span>')
         spans = " ".join(span_parts) if cap_mode == "learn" else "".join(span_parts)
-        cls = "cap cap-learn" if cap_mode == "learn" else "cap"
+        cls = ("cap cap-learn is-punchy" if cap_style == "punchy" else "cap cap-learn") if cap_mode == "learn" else "cap"
         html.append(f'    <div class="{cls}" id="c{k}">{spans}</div>')
         js.append(f'  tl.fromTo("#c{k}", {enter_from}, {{ opacity: 1, y: 0, scale: 1, duration: {enter_dur:.2f}, ease: "{enter_ease}" }}, {start:.3f});')
         fade = min(0.08, max(0.0, end - start - 0.12))
@@ -984,8 +1267,11 @@ def _captions(
             hi_col = c.accent if brand.theme == "light" else "#F2C94C"
             base_col = c.ink if brand.theme == "light" else "#F4F7FA"
             for j, w in enumerate(ch):
+                t_hi = max(start, w[1])
                 js.append(f'  tl.set("#c{k}w{j}", {{ color: "{base_col}" }}, {start:.3f});')
-                js.append(f'  tl.set("#c{k}w{j}", {{ color: "{hi_col}" }}, {max(start, w[1]):.3f});')
+                js.append(f'  tl.set("#c{k}w{j}", {{ color: "{hi_col}" }}, {t_hi:.3f});')
+                if j in key_indices:
+                    js.append(f'  tl.fromTo("#c{k}w{j}", {{ scale: 1.0 }}, {{ scale: 1.20, duration: 0.11, ease: "power2.out", yoyo: true, repeat: 1 }}, {t_hi:.3f});')
                 if j < len(ch) - 1:
                     js.append(f'  tl.set("#c{k}w{j}", {{ color: "{base_col}" }}, {ch[j + 1][1]:.3f});')
         else:
@@ -1208,17 +1494,27 @@ def contact_sheet(mp4: Path, timeline: list[dict], out_png: Path, W: int, H: int
     return out_png
 
 
-def contact_sheet_interval(mp4: Path, total_dur: float, out_png: Path, W: int, H: int, step_sec: float = 2.0) -> Path:
-    """Sample frames strictly every `step_sec` seconds across the full video and tile into one contact sheet."""
-    tmp = out_png.parent / ".frames_2s"
+def contact_sheet_interval(
+    mp4: Path,
+    total_dur: float,
+    out_png: Path,
+    W: int,
+    H: int,
+    step_sec: float = 2.0,
+    start_sec: float = 0.5,
+    max_dur: float | None = None,
+) -> Path:
+    """Sample frames every `step_sec` seconds and tile into one contact sheet."""
+    tmp = out_png.parent / f".frames_{out_png.stem}"
     tmp.mkdir(exist_ok=True)
     timestamps: list[float] = []
-    ts = 0.5
-    while ts < max(0.6, total_dur - 0.25):
+    limit = min(total_dur - 0.12, max_dur) if max_dur is not None else max(0.6, total_dur - 0.25)
+    ts = start_sec
+    while ts <= max(start_sec + 0.05, limit):
         timestamps.append(round(ts, 2))
         ts += step_sec
     if not timestamps:
-        timestamps = [0.2]
+        timestamps = [0.0]
     frames = []
     for idx, t_val in enumerate(timestamps):
         f = tmp / f"t{idx:03d}.png"

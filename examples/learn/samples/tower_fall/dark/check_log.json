@@ -1,6 +1,6 @@
 {
  "topic": "Why does a tower fall?",
- "notes_chars": 62,
+ "notes_chars": 604,
  "ok": true,
  "problems": [],
  "katex_checks": [
@@ -16,57 +16,72 @@
   },
   {
    "where": "scene 1 slider[0]",
-   "latex": "d",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
    "where": "scene 1 readout[0]",
-   "latex": "\\bar{x}",
+   "latex": "\\text{worst}",
    "ok": true
   },
   {
-   "where": "scene 1 readout[1]",
-   "latex": "edge",
-   "ok": true
-  },
-  {
-   "where": "scene 2 caption_latex[x]",
-   "latex": "\\bar{x}",
+   "where": "scene 2 caption_latex[d]",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
    "where": "scene 2 eqcard.latex",
-   "latex": "\\bar{x} \\leq 0.50",
+   "latex": "\\text{worst} = 0.42 \\le 0.50",
    "ok": true
   },
   {
    "where": "scene 2 slider[0]",
-   "latex": "d",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
    "where": "scene 2 readout[0]",
+   "latex": "\\text{worst}",
+   "ok": true
+  },
+  {
+   "where": "scene 3 caption_latex[x]",
    "latex": "\\bar{x}",
    "ok": true
   },
   {
-   "where": "scene 3 overlay_latex",
-   "latex": "n = 5, \\ d_max = 0.28",
+   "where": "scene 3 eqcard.latex",
+   "latex": "\\text{worst} = 0.525 > 0.50",
    "ok": true
   },
   {
-   "where": "scene 4 overlay_latex",
-   "latex": "\\bar{x} > 0.50 \\implies \\text{collapse}",
+   "where": "scene 3 slider[0]",
+   "latex": "d_{\\max}",
    "ok": true
   },
   {
-   "where": "scene 5 text inline math",
-   "latex": "\\bar{x}",
+   "where": "scene 3 readout[0]",
+   "latex": "\\text{worst}",
    "ok": true
   },
   {
-   "where": "scene 5 highlight inline math",
-   "latex": "\\bar{x}",
+   "where": "scene 4 caption_latex[d]",
+   "latex": "d",
+   "ok": true
+  },
+  {
+   "where": "scene 4 eqcard.latex",
+   "latex": "\\text{worst} = \\frac{d(k+1)}{2} \\le 0.50",
+   "ok": true
+  },
+  {
+   "where": "scene 4 slider[0]",
+   "latex": "d_{\\max}",
+   "ok": true
+  },
+  {
+   "where": "scene 4 readout[0]",
+   "latex": "\\text{worst}",
    "ok": true
   }
  ],
@@ -79,11 +94,25 @@
    "where": "scene 1 eqcard.latex"
   },
   {
-   "step": "\\bar{x} \\leq 0.50",
+   "step": "\\text{worst} = 0.42 \\le 0.50",
    "checked": false,
    "ok": null,
-   "note": "unchecked (symbolic notation)",
+   "note": "unchecked (symbolic/matrix notation)",
    "where": "scene 2 eqcard.latex"
+  },
+  {
+   "step": "\\text{worst} = 0.525 > 0.50",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 3 eqcard.latex"
+  },
+  {
+   "step": "\\text{worst} = \\frac{d(k+1)}{2} \\le 0.50",
+   "checked": false,
+   "ok": null,
+   "note": "unchecked (symbolic/matrix notation)",
+   "where": "scene 4 eqcard.latex"
   }
  ],
  "precompute_traces": [
@@ -106,6 +135,18 @@
      "start": 0,
      "end": 0.75
     },
+    "worst_overhang": {
+     "min": 0,
+     "max": 0.9,
+     "start": 0,
+     "end": 0.9
+    },
+    "worst_level": {
+     "min": 1,
+     "max": 1,
+     "start": 1,
+     "end": 1
+    },
     "base_edge": {
      "min": 0.5,
      "max": 0.5,
@@ -123,9 +164,58 @@
     "t": 8.5,
     "d": 0.3,
     "com_x": 0.75,
+    "worst_overhang": 0.9,
+    "worst_level": 1,
     "base_edge": 0.5,
     "fallen": 1
    },
+   "checkpoints": [
+    {
+     "t": 0,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 2.04,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 4.08,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    },
+    {
+     "t": 6.12,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    },
+    {
+     "t": 8.5,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    }
+   ],
    "scene": 1
   },
   {
@@ -147,6 +237,18 @@
      "start": 0,
      "end": 0.35000000000000003
     },
+    "worst_overhang": {
+     "min": 0,
+     "max": 0.42000000000000004,
+     "start": 0,
+     "end": 0.42000000000000004
+    },
+    "worst_level": {
+     "min": 1,
+     "max": 1,
+     "start": 1,
+     "end": 1
+    },
     "base_edge": {
      "min": 0.5,
      "max": 0.5,
@@ -164,9 +266,58 @@
     "t": 8.5,
     "d": 0.14,
     "com_x": 0.35000000000000003,
+    "worst_overhang": 0.42000000000000004,
+    "worst_level": 1,
     "base_edge": 0.5,
     "fallen": 0
    },
+   "checkpoints": [
+    {
+     "t": 0,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 2.04,
+     "d": 0.14,
+     "com_x": 0.35000000000000003,
+     "worst_overhang": 0.42000000000000004,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 4.08,
+     "d": 0.14,
+     "com_x": 0.35000000000000003,
+     "worst_overhang": 0.42000000000000004,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 6.12,
+     "d": 0.14,
+     "com_x": 0.35000000000000003,
+     "worst_overhang": 0.42000000000000004,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 8.5,
+     "d": 0.14,
+     "com_x": 0.35000000000000003,
+     "worst_overhang": 0.42000000000000004,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    }
+   ],
    "scene": 2
   },
   {
@@ -178,15 +329,27 @@
    "signals": {
     "d": {
      "min": 0,
-     "max": 0.28,
+     "max": 0.15,
      "start": 0,
-     "end": 0.28
+     "end": 0.15
     },
     "com_x": {
      "min": 0,
-     "max": 0.56,
+     "max": 0.45,
      "start": 0,
-     "end": 0.56
+     "end": 0.45
+    },
+    "worst_overhang": {
+     "min": 0,
+     "max": 0.525,
+     "start": 0,
+     "end": 0.525
+    },
+    "worst_level": {
+     "min": 1,
+     "max": 1,
+     "start": 1,
+     "end": 1
     },
     "base_edge": {
      "min": 0.5,
@@ -203,31 +366,92 @@
    },
    "final_sample": {
     "t": 8.5,
-    "d": 0.28,
-    "com_x": 0.56,
+    "d": 0.15,
+    "com_x": 0.45,
+    "worst_overhang": 0.525,
+    "worst_level": 1,
     "base_edge": 0.5,
     "fallen": 1
    },
+   "checkpoints": [
+    {
+     "t": 0,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 2.04,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 4.08,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    },
+    {
+     "t": 6.12,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    },
+    {
+     "t": 8.5,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 1
+    }
+   ],
    "scene": 3
   },
   {
    "template": "tower_com",
    "events_fired": [
     "slide_start",
-    "release"
+    "balanced"
    ],
    "signals": {
     "d": {
      "min": 0,
-     "max": 0.18,
+     "max": 0.12,
      "start": 0,
-     "end": 0.18
+     "end": 0.12
     },
     "com_x": {
      "min": 0,
-     "max": 0.63,
+     "max": 0.3,
      "start": 0,
-     "end": 0.63
+     "end": 0.3
+    },
+    "worst_overhang": {
+     "min": 0,
+     "max": 0.36,
+     "start": 0,
+     "end": 0.36
+    },
+    "worst_level": {
+     "min": 1,
+     "max": 1,
+     "start": 1,
+     "end": 1
     },
     "base_edge": {
      "min": 0.5,
@@ -237,106 +461,125 @@
     },
     "fallen": {
      "min": 0,
-     "max": 1,
+     "max": 0,
      "start": 0,
-     "end": 1
+     "end": 0
     }
    },
    "final_sample": {
     "t": 8.5,
-    "d": 0.18,
-    "com_x": 0.63,
+    "d": 0.12,
+    "com_x": 0.3,
+    "worst_overhang": 0.36,
+    "worst_level": 1,
     "base_edge": 0.5,
-    "fallen": 1
+    "fallen": 0
    },
+   "checkpoints": [
+    {
+     "t": 0,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 2.04,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 4.08,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 6.12,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    },
+    {
+     "t": 8.5,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "base_edge": 0.5,
+     "fallen": 0
+    }
+   ],
    "scene": 4
   }
  ],
+ "loss_tables": [],
+ "hook_word_count": 4,
+ "reveal_est_pct": 65.7,
+ "max_visual_gap_est_s": 2.62,
  "number_trace": [
   {
-   "where": "scene_2.narration",
+   "where": "scene_5.on_screen",
    "raw": "0.50",
    "canon": "0.5",
-   "text": "If we reduce the step size so the total x-bar stays below 0.50, gravity pulls downward inside the base and the tower remains completely stable.",
+   "text": "Every sub-stack's overhang must stay [<= 0.50]",
    "status": "traced",
    "source": "source:topic/notes"
   },
   {
-   "where": "scene_4.narration",
+   "where": "scene_5.on_screen",
    "raw": "0.50",
    "canon": "0.5",
-   "text": "Zooming in on the base edge, an eight block stack with larger overhang pushes x-bar past 0.50 and triggers an immediate structural collapse.",
-   "status": "traced",
-   "source": "source:topic/notes"
-  },
-  {
-   "where": "scene_4.on_screen",
-   "raw": "0.50",
-   "canon": "0.5",
-   "text": "Crossing the 0.50 tipping boundary",
+   "text": "<= 0.50",
    "status": "traced",
    "source": "source:topic/notes"
   }
  ],
- "text_only_runtime_pct": 11.5,
- "estimated_runtime_s": 38.33,
+ "text_only_runtime_pct": 10.8,
+ "estimated_runtime_s": 36.84,
  "level": "beginner",
  "duration": 40.0,
  "format": "portrait",
  "provider": "gemini",
  "model": "gemini-flash-lite-latest",
- "rounds_used": 4,
+ "rounds_used": 3,
  "round_history": [
   {
    "round": 1,
    "ok": false,
    "problems": [
-    "Scene 2 template check/precompute failed: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'.",
-    "Estimated video length is 30.5s vs 40s target (must be 34.0s-46.0s, +/-15%). Add a meaningful visual contrast beat (another `split`/`sim3d`/`math2d` scene with different params, never padding) and ~27 more spoken words across visual scenes.",
-    "Scene 2: Param 'release_at'=99.0 exceeds maximum 9.0 for 'tower_com'."
+    "Scene 4 repeats 'tower_com' with the exact same outcome ((0, 0, 0)) and camera as scene 2. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`).",
+    "Closing takeaway scene 5 has 12 words; keep closing statement narration to <= 11 words so it stays crisp."
    ]
   },
   {
    "round": 2,
    "ok": false,
    "problems": [
-    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
-    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
-    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
+    "Scene 4 repeats 'tower_com' with the exact same outcome ((1, 0, 0)) and camera as scene 1. Show a contrasting regime (e.g. standing vs falling, converging vs overshooting) or a distinct camera angle (`orbit_slow` or `edge_closeup`)."
    ]
   },
   {
    "round": 3,
-   "ok": false,
-   "problems": [
-    "Number \"0.55\" in scene 2 narration \"If we reduce the step size so the total x-bar stays below 0.\" is not in the source content. Remove it or use a real one.",
-    "Untraced number '0.55' in scene_2.narration (\"If we reduce the step size so the total x-bar stays below 0.\") \u2014 must come from notes, template params, precomputed signals, or numpy/sympy."
-   ]
-  },
-  {
-   "round": 4,
    "ok": true,
    "problems": []
   }
  ],
  "critic_verdicts": [
   {
-   "round": 2,
-   "ok": false,
-   "problems": [
-    "Scene 1 narration/caption uses the technical term 'center of mass' without a brief plain-English definition.",
-    "Scene 2 narration states 'below zero-point-five' using spelled-out words rather than clean KaTeX or standard numerical representation.",
-    "Scene 5 takeaway states 'while x-bar stays above its base support', which is physically incorrect; it must stay *within* or *over* the base footprint/edge, not 'above' in terms of height."
-   ],
-   "verdict": {
-    "misconception_risk": "issue",
-    "missing_definition": "issue",
-    "unanswered_hook": "ok",
-    "unclear_takeaway": "issue"
-   }
-  },
-  {
-   "round": 4,
+   "round": 3,
    "ok": true,
    "problems": [],
    "verdict": {
@@ -347,49 +590,329 @@
    }
   }
  ],
+ "hook_type": "question",
+ "hook_options": [
+  {
+   "hook_type": "wrong_intuition",
+   "hook_text": "Safe overall doesn't mean stable.",
+   "narration": "This stack looks safe, yet it's about to collapse.",
+   "words": 9,
+   "scores": {
+    "curiosity": 3,
+    "clarity": 3,
+    "honesty": 5,
+    "total": 11
+   },
+   "note": "A bit abstract, but accurate and understandable.",
+   "selected": false
+  },
+  {
+   "hook_type": "question",
+   "hook_text": "Why did this tower crash?",
+   "narration": "Average balance isn't enough. What's the hidden rule?",
+   "words": 8,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 5,
+    "honesty": 5,
+    "total": 14
+   },
+   "note": "Clear question that sets up the physics of balance.",
+   "selected": true
+  },
+  {
+   "hook_type": "stakes",
+   "hook_text": "One hidden overhang brings it down.",
+   "narration": "Forget the whole tower. Every single sub-stack matters.",
+   "words": 8,
+   "scores": {
+    "curiosity": 4,
+    "clarity": 4,
+    "honesty": 5,
+    "total": 13
+   },
+   "note": "Engaging stakes regarding center of mass/overhangs.",
+   "selected": false
+  }
+ ],
  "band_audit": {
   "ok": true,
   "violations": [],
   "samples": [
    {
-    "t": 4.27,
+    "t": 3.96,
     "active": [
      "s0"
     ]
    },
    {
-    "t": 12.82,
+    "t": 11.87,
     "active": [
      "s1"
     ]
    },
    {
-    "t": 21.37,
+    "t": 19.79,
     "active": [
      "s2"
     ]
    },
    {
-    "t": 29.92,
+    "t": 27.7,
     "active": [
      "s3"
     ]
    },
    {
-    "t": 38.47,
+    "t": 35.62,
     "active": [
-     "s3"
+     "s3",
+     "s4"
     ]
    }
   ]
  },
+ "tower_live_signals": [
+  {
+   "scene": 1,
+   "t0": 0,
+   "dur": 7.343,
+   "samples": [
+    {
+     "t": 0.05,
+     "d": 0.278,
+     "com_x": 0.695,
+     "worst_overhang": 0.834,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 1.848,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 3.646,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 5.445,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "fallen": 1,
+     "badge": "falling"
+    },
+    {
+     "t": 7.243,
+     "d": 0.3,
+     "com_x": 0.75,
+     "worst_overhang": 0.9,
+     "worst_level": 1,
+     "fallen": 1,
+     "badge": "falling"
+    }
+   ]
+  },
+  {
+   "scene": 2,
+   "t0": 7.343,
+   "dur": 7.301,
+   "samples": [
+    {
+     "t": 7.393,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 9.181,
+     "d": 0.137,
+     "com_x": 0.342,
+     "worst_overhang": 0.41,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 10.968,
+     "d": 0.14,
+     "com_x": 0.35,
+     "worst_overhang": 0.42,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 12.756,
+     "d": 0.14,
+     "com_x": 0.35,
+     "worst_overhang": 0.42,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 14.544,
+     "d": 0.14,
+     "com_x": 0.35,
+     "worst_overhang": 0.42,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    }
+   ]
+  },
+  {
+   "scene": 3,
+   "t0": 14.644,
+   "dur": 12.003,
+   "samples": [
+    {
+     "t": 14.694,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 17.657,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 20.62,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 23.584,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "past the edge, about to tip"
+    },
+    {
+     "t": 26.547,
+     "d": 0.15,
+     "com_x": 0.45,
+     "worst_overhang": 0.525,
+     "worst_level": 1,
+     "fallen": 1,
+     "badge": "falling"
+    }
+   ]
+  },
+  {
+   "scene": 4,
+   "t0": 26.647,
+   "dur": 8.796,
+   "samples": [
+    {
+     "t": 26.697,
+     "d": 0,
+     "com_x": 0,
+     "worst_overhang": 0,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 28.858,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 31.02,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 33.181,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    },
+    {
+     "t": 35.343,
+     "d": 0.12,
+     "com_x": 0.3,
+     "worst_overhang": 0.36,
+     "worst_level": 1,
+     "fallen": 0,
+     "badge": "stable"
+    }
+   ]
+  }
+ ],
  "frame_audit": {
   "ok": true,
-  "sampled": 85,
+  "sampled": 79,
   "blank_frames": []
  },
  "requested_duration": 40.0,
- "actual_duration": 42.77,
- "built_total": 42.74,
- "planner_model": "gemini/gemini-flash-lite-latest"
+ "actual_duration": 39.6,
+ "built_total": 39.58,
+ "planner_model": "gemini/gemini-flash-lite-latest",
+ "retention_metrics": {
+  "first_spoken_word_s": 0.14,
+  "max_visual_gap_s": 2.781,
+  "reveal_t0": 26.65,
+  "reveal_pct": 67.3,
+  "visual_events_count": 32,
+  "sfx_events_count": 5,
+  "hook_type": "question",
+  "loop_ending": true,
+  "loudness": {
+   "lufs": -14.1,
+   "true_peak_dbtp": -0.95,
+   "lra": 3.0,
+   "threshold": -24.37,
+   "offset": 0.1
+  }
+ },
+ "mp4_loudness": {
+  "lufs": -14.11,
+  "true_peak_dbtp": -0.96,
+  "lra": 3.0,
+  "threshold": -24.39,
+  "offset": 0.1
+ }
 }
